@@ -785,6 +785,38 @@ export const ALERT_ID = {
 	EVENT: "evt-",
 } as const;
 
+/** Buttons on an alert (notification action identifiers) */
+export enum AlertAction {
+	MARK_WATCHED = "mark_watched",
+}
+/** expo-notifications task that runs an alert's button with the app in the background or closed */
+export const ALERT_ACTION_TASK = "alert-action";
+/** Notification category prefix: one category per button label (letters, digits and _ only) */
+export const ALERT_MARK_CATEGORY = "alert_mark";
+/** A mark from an alert gives up after this long (a retry can't count twice, see onlyIfNext) */
+export const ALERT_MARK_TIMEOUT_MS = 20_000;
+/** Headless start: how long the saved session may take to come back */
+export const ALERT_AUTH_WAIT_MS = 5_000;
+
+/** What a tap on "Mark watched" came to */
+export enum AlertMarkResult {
+	MARKED = "marked",
+	/** Watched already (here, on another device, or by an earlier tap): nothing written */
+	ALREADY = "already",
+	/** Not tracked any more: nothing written */
+	NOT_TRACKED = "not_tracked",
+	/** Signed out, or another account than the alert was planned for */
+	SIGNED_OUT = "signed_out",
+	FAILED = "failed",
+}
+
+/** Season bar of an episode alert: one letter per episode of the season */
+export const SEASON_BAR = { WATCHED: "w", NEW: "n", REST: "o" } as const;
+/** Longer seasons get no bar (the segments would be hairlines) */
+export const SEASON_BAR_MAX = 60;
+/** Episode rows an expanded alert has room for (Android cuts the card at 256dp) */
+export const ALERT_LIST_ROWS = 3;
+
 /** Why the alerts are being planned */
 export enum ReplanSource {
 	FOREGROUND = "foreground",

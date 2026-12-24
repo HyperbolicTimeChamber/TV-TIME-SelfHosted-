@@ -27,7 +27,8 @@
 			"googleServicesFile": "./google-services.json",
 			"adaptiveIcon": {
 				"backgroundColor": "#0D0D0D",
-				"foregroundImage": "./assets/icon-foreground.png"
+				"foregroundImage": "./assets/icon-foreground.png",
+				"monochromeImage": "./assets/icon-monochrome.png"
 			},
 			"predictiveBackGestureEnabled": false,
 			"package": "com.tvtimerevived.app",

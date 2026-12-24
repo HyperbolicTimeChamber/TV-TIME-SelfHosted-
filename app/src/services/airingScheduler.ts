@@ -5,6 +5,8 @@ import { Platform } from "react-native";
 import {
 	AIRING_CHANNEL,
 	ALERT_ID,
+	ALERT_MARK_CATEGORY,
+	AlertAction,
 	AlertPriority,
 	AlertType,
 	CacheKey,
@@ -18,9 +20,8 @@ import { readSavedTracking } from "../hooks/trackingStore";
 import {
 	anyAlertOn,
 	buildAiringPlan,
-	episodeCode,
-	AIRING_TODAY,
-	moreEpisodes,
+	newEpisodes,
+	premiereText,
 	mergeOverrides,
 	oneOffTime,
 	pruneOverrides,
@@ -168,8 +169,29 @@ async function planTitles(uid: string) {
 	return { docs, titles };
 }
 
-/** Notification data; `lines` / `bigPicture` / `bigPictureLogo` / `bigPictureCaption` / `bigPictureHeading` drive the patched Android styles (expo-notifications patch) */
-function alertData(a: PlannedAlert, channel = ""): Record<string, string | number> {
+/** Category of a "Mark watched" button: Android ties the button's text to the category, so each label has its own */
+export const markCategory = (label: string) =>
+	`${ALERT_MARK_CATEGORY}_${label.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+
+/** Categories made this session */
+const categories = new Set<string>();
+
+async function ensureMarkCategory(label: string): Promise<string> {
+	const id = markCategory(label);
+	if (!categories.has(id)) {
+		await Notifications.setNotificationCategoryAsync(id, [
+			{ identifier: AlertAction.MARK_WATCHED, buttonTitle: label, options: { opensAppToForeground: false } },
+		]);
+		categories.add(id);
+	}
+	return id;
+}
+
+/**
+ * Notification data. The patched Android builder draws the card from `bigPicture*` (picture card), `list*` (list
+ * card), `bar` (season bar) and `lines` (plain rows); `uid`, `markSeason` and `markEpisode` are for the button
+ */
+function alertData(a: PlannedAlert, channel = "", uid = ""): Record<string, string | number> {
 	return {
 		alert: a.type,
 		// Which channel it was scheduled on: a look change reschedules it onto the new one
@@ -183,7 +205,18 @@ function alertData(a: PlannedAlert, channel = ""): Record<string, string | numbe
 			: {}),
 		...(a.image?.logoPath ? { bigPictureLogo: `${TMDB_IMAGE_BASE}/w500${a.image.logoPath}` } : {}),
 		...(a.image?.caption?.length ? { bigPictureCaption: a.image.caption.join("\n") } : {}),
-		...(a.image?.heading ? { bigPictureHeading: a.image.heading } : {}),
+		...(a.list
+			? {
+					list: JSON.stringify(a.list.rows),
+					...(a.list.text ? { listText: a.list.text } : {}),
+					...(a.list.posterPath ? { listPoster: `${TMDB_IMAGE_BASE}/w185${a.list.posterPath}` } : {}),
+				}
+			: {}),
+		...(a.bar ? { bar: a.bar } : {}),
+		...(a.mark ? { markLabel: a.mark.label, uid } : {}),
+		...(a.mark?.episode != null && a.mark.season != null
+			? { markSeason: a.mark.season, markEpisode: a.mark.episode }
+			: {}),
 	};
 }
 
@@ -194,7 +227,7 @@ function sameData(current: Record<string, unknown> | undefined, wanted: Record<s
 	return true;
 }
 
-async function applyPlan(plan: PlannedAlert[], channel: string): Promise<{ scheduled: number; cancelled: number }> {
+async function applyPlan(plan: PlannedAlert[], channel: string, uid: string): Promise<{ scheduled: number; cancelled: number }> {
 	const existing = (await Notifications.getAllScheduledNotificationsAsync()).filter((r) => isOurs(r.identifier));
 	const byId = new Map(existing.map((r) => [r.identifier, r]));
 	const wanted = new Set(plan.map((a) => a.id));
@@ -207,7 +240,7 @@ async function applyPlan(plan: PlannedAlert[], channel: string): Promise<{ sched
 	}
 	for (const a of plan) {
 		const current = byId.get(a.id);
-		const data = alertData(a, channel);
+		const data = alertData(a, channel, uid);
 		if (
 			current &&
 			current.content.title === a.title &&
@@ -221,7 +254,12 @@ async function applyPlan(plan: PlannedAlert[], channel: string): Promise<{ sched
 		}
 		await Notifications.scheduleNotificationAsync({
 			identifier: a.id,
-			content: { title: a.title, body: a.body, data },
+			content: {
+				title: a.title,
+				body: a.body,
+				data,
+				...(a.mark ? { categoryIdentifier: await ensureMarkCategory(a.mark.label) } : {}),
+			},
 			trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.fireAt, channelId: channel },
 		});
 		scheduled++;
@@ -276,6 +314,8 @@ async function doReplan(source: ReplanSource): Promise<ReplanResult> {
 	if (source !== ReplanSource.BACKGROUND) {
 		const { setAiringTaskEnabled } = await import("./airingTask");
 		await setAiringTaskEnabled(anyAlertOn(prefs)).catch(() => {});
+		const { setAlertActionTaskEnabled } = await import("./alertActionTask");
+		await setAlertActionTaskEnabled(anyAlertOn(prefs)).catch(() => {});
 	}
 	const permission = await Notifications.getPermissionsAsync();
 	if (!permission.granted) return none;
@@ -291,7 +331,7 @@ async function doReplan(source: ReplanSource): Promise<ReplanResult> {
 			: now;
 	const plan = buildAiringPlan({ now, titles, prefs, overrides, lastOpenMs });
 	const channel = await ensureChannel(prefs.look);
-	const applied = await applyPlan(plan, channel);
+	const applied = await applyPlan(plan, channel, uid);
 	await postTitleEvents(titles, prefs, now, channel).catch(() => {});
 	// Day-ahead corrections: follow the tracked titles' topics (none while every alert is off)
 	if (source !== ReplanSource.BACKGROUND) {
@@ -403,21 +443,31 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 		kind: "episode" | "premiere" | "finale",
 		count = 1,
 	): Partial<PlannedAlert> => {
-		if (plain) return {};
+		const card: Partial<PlannedAlert> = {
+			list: { ...(!plain && t?.posterPath ? { posterPath: t.posterPath } : {}), rows: [] },
+			mark: { label: "Mark watched", season: s, episode: e },
+		};
+		if (plain) return card;
 		const st = still(t, s, e);
 		const backdropFirst = kind !== "episode" || spoiler;
 		const picturePath = spoiler ? t?.backdropPath : backdropFirst ? (t?.backdropPath ?? st) : (st ?? t?.backdropPath);
-		if (!picturePath) return {};
-		const n = epName(t, s, e).replace(/^ · /, "");
-		const code = episodeCode(s, e);
-		const first = kind === "premiere" ? `Season ${s} Premiere` : kind === "finale" ? `Season ${s} Finale` : n ? `${code} · ${n}` : code;
+		if (!picturePath) return card;
+		const now = Date.now();
+		const first =
+			count > 1
+				? `All ${count} episodes of season ${s}`
+				: kind === "premiere"
+					? premiereText(s, now, now)
+					: kind === "finale"
+						? `Season ${s} finale${epName(t, s, e)}`
+						: row(t, s, e);
 		return {
+			...card,
 			image: {
 				picturePath,
 				...(picturePath === st ? { still: true } : {}),
 				...(t?.logoPath ? { logoPath: t.logoPath } : {}),
-				caption: [first, ...(count > 1 ? [moreEpisodes(count - 1)] : [])],
-				heading: AIRING_TODAY,
+				caption: [first],
 			},
 		};
 	};
@@ -450,18 +500,28 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 			title: name(0, "Show A"),
 			body: row(shows[0], a0.s, a0.e),
 			...art(shows[0], a0.s, a0.e, "episode"),
+			bar: "wwwnoooo",
 		}),
 		make("episodes", "Several episodes", "Three at once, expanded rows", {
 			type: AlertType.EPISODE,
 			title: name(1, "Show B"),
-			body: "3 new episodes",
+			body: newEpisodes(3),
 			lines: [row(shows[1], b0.s, b0.e), row(shows[1], b0.s, b0.e + 1), row(shows[1], b0.s, b0.e + 2)],
-			...art(shows[1] ?? shows[0], b0.s, b0.e, "episode", 3),
+			list: {
+				...(!plain && shows[1]?.posterPath ? { posterPath: shows[1].posterPath } : {}),
+				rows: [0, 1, 2].map((i) => ({
+					code: `E${b0.e + i}`,
+					name: epName(shows[1], b0.s, b0.e + i).replace(/^ · /, "") || `Episode ${b0.e + i}`,
+					detail: "48m",
+				})),
+			},
+			bar: "wwwnnnoo",
+			mark: { label: `Mark E${b0.e} watched`, season: b0.s, episode: b0.e },
 		}),
 		make("premiere", "Season premiere", "Backdrop with the season on it", {
 			type: AlertType.PREMIERE,
 			title: name(1, "Show B"),
-			body: `Season 2 premiere${epName(shows[1], 2, 1)}`,
+			body: premiereText(2, Date.now(), Date.now()),
 			...art(shows[1], 2, 1, "premiere"),
 		}),
 		make("finale", "Season finale", "The last episode of a season", {
@@ -469,13 +529,16 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 			title: name(0, "Show A"),
 			body: `Season 1 finale${epName(shows[0], 1, 8)}`,
 			...art(shows[0], 1, 8, "finale"),
+			bar: "wwwwwwwn",
 		}),
-		make("batch", "A whole season", "Eight episodes, rows then \"+3 more\"", {
+		make("batch", "A whole season", "Eight episodes at once", {
 			type: AlertType.PREMIERE,
 			title: batchShow?.title ?? "Show C",
-			body: "8 new episodes",
+			body: "All 8 episodes of season 1",
 			lines: [...batch.slice(0, 5), "+3 more"],
 			...art(batchShow, 1, 1, "premiere", 8),
+			bar: "nnnnnnnn",
+			mark: { label: "Mark E1 watched", season: 1, episode: 1 },
 		}),
 		make("morning", "Overnight group", "Several shows held by quiet hours", {
 			type: AlertType.MORNING,
@@ -488,13 +551,22 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 			title: movieTitle,
 			body: "Out today",
 			...(!plain && movie?.backdropPath
-				? { image: { picturePath: movie.backdropPath, ...(movie.logoPath ? { logoPath: movie.logoPath } : {}) } }
+				? {
+						image: {
+							picturePath: movie.backdropPath,
+							...(movie.logoPath ? { logoPath: movie.logoPath } : {}),
+							caption: ["Out today"],
+						},
+					}
 				: {}),
+			list: { rows: [] },
+			mark: { label: "Mark watched" },
 		}),
 		make("reminder", "Movie reminder", "A week before release", {
 			type: AlertType.MOVIE_REMINDER,
 			title: movieTitle,
 			body: "Out in 7 days",
+			list: { ...(!plain && movie?.posterPath ? { posterPath: movie.posterPath } : {}), rows: [] },
 		}),
 		make("headsup", "Premiere heads-up", "The day before", {
 			type: AlertType.HEADSUP,
@@ -557,7 +629,13 @@ export async function sendSampleAlert(sample: SampleAlert, prefs: NotifyPrefs): 
 	const a = sample.alert;
 	await Notifications.scheduleNotificationAsync({
 		identifier: `${DEBUG_ALERT_ID}-sample-${sample.key}`,
-		content: { title: a.title, body: a.body, data: alertData(a, channel) },
+		content: {
+			title: a.title,
+			body: a.body,
+			// Real titles: `sample` keeps the button from writing anything
+			data: { ...alertData(a, channel), sample: "1" },
+			...(a.mark ? { categoryIdentifier: await ensureMarkCategory(a.mark.label) } : {}),
+		},
 		trigger: { channelId: channel },
 	});
 	return true;

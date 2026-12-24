@@ -1,7 +1,9 @@
 import { AlertType, MediaType } from "../enums";
-import { DAY_NAMES } from "./notifyConfig";
+import { dayLabel } from "./dayLabel";
 import { isEndedStatus, type AiringOverride, type PlanTitle } from "./airingPlan";
 import { localDateStr } from "./todayStr";
+
+export { dayLabel } from "./dayLabel";
 
 /**
  * One-off alerts that come from a change rather than a schedule: a tracked show ends, a new season appears in
@@ -25,14 +27,6 @@ export interface TitleEvent {
 	mediaType: MediaType;
 	title: string;
 	body: string;
-}
-
-const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "Fri 20 Nov" */
-export function dayLabel(date: string): string {
-	const [y, m, d] = date.split("-").map(Number);
-	return `${DAY_NAMES[new Date(y, m - 1, d).getDay()]} ${d} ${MONTH_NAMES[m - 1]}`;
 }
 
 /** "8:00 pm" */

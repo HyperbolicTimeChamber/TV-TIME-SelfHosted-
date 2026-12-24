@@ -138,7 +138,7 @@ test("a batch drop of one title at one time is one alert", () => {
 	const out = plan([show(1, "Scrubs", eps)], { prefs: prefs(noDigest) });
 	assert.equal(out.length, 1);
 	assert.equal(out[0].title, "Scrubs");
-	assert.equal(out[0].body, "8 new episodes");
+	assert.equal(out[0].body, "All 8 episodes of season 1");
 	assert.equal(out[0].type, AlertType.PREMIERE); // contains E1, premieres on
 	// Expanded list caps at 6 rows, the rest fold into "+N more"
 	assert.equal(out[0].lines?.length, 6);
@@ -146,40 +146,73 @@ test("a batch drop of one title at one time is one alert", () => {
 	assert.equal(out[0].lines?.[5], "+3 more");
 });
 
-test("episode alerts: still + S01E04, premiere: backdrop + Season N Premiere, several add N episodes", () => {
-	const withArt = (t: ReturnType<typeof show>) => ({
-		...t,
-		backdropPath: "/bd.jpg",
-		logoPath: "/logo.png",
-		seasons: t.seasons.map((s) => ({ ...s, episodes: s.episodes.map((e) => ({ ...e, stillPath: `/still${e.episodeNumber}.jpg` })) })),
-	});
-	const one = plan([withArt(show(1, "A", [ep(4, "2026-11-20", 18)]))], { prefs: prefs(noDigest) })[0];
-	assert.deepEqual(one.image, {
-		picturePath: "/still4.jpg",
-		still: true,
-		logoPath: "/logo.png",
-		caption: ["S01E04 · Name 4"],
-		heading: "Airing today",
-	});
-	const two = plan([withArt(show(1, "A", [ep(4, "2026-11-20", 18), ep(5, "2026-11-20", 18)]))], { prefs: prefs(noDigest) })[0];
-	assert.deepEqual(two.image?.caption, ["S01E04 · Name 4", "1 more episode"]);
-	assert.equal(two.lines?.length, 2); // fallback when the picture can't be downloaded
-	const prem = plan([withArt(show(1, "A", [ep(1, "2026-11-20", 18), ep(2, "2026-11-20", 18)]))], { prefs: prefs(noDigest) })[0];
-	assert.deepEqual(prem.image, {
-		picturePath: "/bd.jpg",
-		logoPath: "/logo.png",
-		caption: ["Season 1 Premiere", "1 more episode"],
-		heading: "Airing today",
-	});
-	// No art cached → no picture
-	assert.equal(plan([show(1, "A", [ep(4, "2026-11-20", 18)])], { prefs: prefs(noDigest) })[0].image, undefined);
+const withArt = (t: ReturnType<typeof show>) => ({
+	...t,
+	backdropPath: "/bd.jpg",
+	logoPath: "/logo.png",
+	posterPath: "/poster.jpg",
+	seasons: t.seasons.map((s) => ({
+		...s,
+		episodes: s.episodes.map((e) => ({ ...e, stillPath: `/still${e.episodeNumber}.jpg`, runtime: 40 + e.episodeNumber })),
+	})),
 });
 
-test("a movie release alert carries its backdrop and logo; the reminder doesn't", () => {
-	const film = { ...movie(9, "Film", "2026-11-26"), backdropPath: "/bd.jpg", logoPath: "/logo.png" };
+test("cards: an episode shows its still, a premiere the backdrop, several episodes a list", () => {
+	const one = plan([withArt(show(1, "A", [ep(4, "2026-11-20", 18)]))], { prefs: prefs(noDigest) })[0];
+	assert.deepEqual(one.image, { picturePath: "/still4.jpg", still: true, logoPath: "/logo.png", caption: ["S1 E4 · Name 4"] });
+	assert.deepEqual(one.list, { posterPath: "/poster.jpg", rows: [] }); // when the picture can't be downloaded
+	assert.deepEqual(one.mark, { label: "Mark watched", season: 1, episode: 4 });
+	const eps = [4, 5, 6, 7].map((n) => ep(n, n < 6 ? "2026-11-20" : "2026-11-27", 18));
+	const two = plan([withArt(show(1, "A", eps))], { prefs: prefs(noDigest) })[0];
+	assert.equal(two.image, undefined);
+	assert.equal(two.body, "2 new episodes");
+	assert.deepEqual(two.list?.rows, [
+		{ code: "E4", name: "Name 4", detail: "44m" },
+		{ code: "E5", name: "Name 5", detail: "45m" },
+	]);
+	assert.equal(two.mark?.label, "Mark E4 watched");
+	assert.equal(two.lines?.length, 2);
+	const prem = plan([withArt(show(1, "A", [ep(1, "2026-11-20", 18), ep(2, "2026-11-20", 18), ep(3, "2026-11-27", 18)]))], { prefs: prefs(noDigest) })[0];
+	assert.deepEqual(prem.image, { picturePath: "/bd.jpg", logoPath: "/logo.png", caption: ["Season 1 starts today", "2 new episodes"] });
+	// No art cached → no picture, the list card carries it
+	const bare = plan([show(1, "A", [ep(4, "2026-11-20", 18)])], { prefs: prefs(noDigest) })[0];
+	assert.equal(bare.image, undefined);
+	assert.deepEqual(bare.list, { rows: [] });
+});
+
+test("the list folds what doesn't fit into one row", () => {
+	const eps = Array.from({ length: 6 }, (_, i) => ep(i + 2, "2026-11-20", 18));
+	const [a] = plan([show(1, "A", [...eps, ep(8, "2026-11-27", 18)])], { prefs: prefs(noDigest) });
+	assert.deepEqual(a.list?.rows.map((r) => r.name), ["Name 2", "Name 3", "+4 more"]);
+});
+
+test("season bar: watched before the pointer, new in the alert, the rest", () => {
+	const eps = Array.from({ length: 6 }, (_, i) => ep(i + 1, `2026-11-${10 + i * 3}`, 18)); // 10, 13, 16, 19 …
+	const out = plan([show(1, "A", eps, 1, WatchStatus.WATCHING, { season: 1, episode: 3 })], { prefs: prefs(noDigest) });
+	assert.deepEqual(out.map((a) => a.bar), ["wwnooo", "wwonoo", "wwoono", "wwooon"]);
+	// Specials, one-episode and endless seasons have none
+	assert.equal(plan([show(1, "A", [ep(2, "2026-11-20", 18)])], { prefs: prefs(noDigest) })[0].bar, undefined);
+	const long = Array.from({ length: 61 }, (_, i) => ep(i + 1, i === 60 ? "2026-11-20" : "2026-01-01", 18));
+	assert.equal(plan([show(1, "A", long, 1, WatchStatus.WATCHING, { season: 1, episode: 61 })], { prefs: prefs(noDigest) })[0].bar, undefined);
+});
+
+test("a premiere held overnight says it has started", () => {
+	const t = show(1, "A", [ep(1, "2026-11-17", 23), ep(2, "2026-11-24", 20)], 2);
+	const [a] = plan([t], { prefs: prefs(noDigest) });
+	assert.equal(a.fireAt, at("2026-11-18", 9));
+	assert.equal(a.body, "Season 2 has started");
+});
+
+test("a movie release alert carries its backdrop, logo and button; the reminder its cover and date", () => {
+	const film = { ...movie(9, "Film", "2026-11-26"), backdropPath: "/bd.jpg", logoPath: "/logo.png", posterPath: "/p.jpg" };
 	const out = plan([film], { prefs: prefs(noDigest) });
-	assert.deepEqual(out.find((a) => a.type === AlertType.MOVIE)?.image, { picturePath: "/bd.jpg", logoPath: "/logo.png" });
-	assert.equal(out.find((a) => a.type === AlertType.MOVIE_REMINDER)?.image, undefined);
+	const release = out.find((a) => a.type === AlertType.MOVIE);
+	assert.deepEqual(release?.image, { picturePath: "/bd.jpg", logoPath: "/logo.png", caption: ["Out today"] });
+	assert.deepEqual(release?.mark, { label: "Mark watched" });
+	const reminder = out.find((a) => a.type === AlertType.MOVIE_REMINDER);
+	assert.equal(reminder?.image, undefined);
+	assert.equal(reminder?.mark, undefined);
+	assert.deepEqual(reminder?.list, { posterPath: "/p.jpg", rows: [], text: "Out Thu 26 Nov" });
 	assert.equal(plan([movie(9, "Film", "2026-11-26")], { prefs: prefs(noDigest) })[0].image, undefined);
 });
 
@@ -187,7 +220,7 @@ test("premieres / new episodes switches decide E1 and the rest", () => {
 	const t = show(1, "A", [ep(1, "2026-11-17", 20), ep(2, "2026-11-18", 20)], 2);
 	const both = plan([t], { prefs: prefs(noDigest) });
 	assert.deepEqual(both.map((a) => a.type), [AlertType.PREMIERE, AlertType.EPISODE]);
-	assert.equal(both[0].body, "Season 2 premiere · Name 1");
+	assert.equal(both[0].body, "Season 2 starts today");
 	// premieres off + new episodes on: E1 is a plain new episode
 	const noPrem = plan([t], { prefs: prefs({ ...noDigest, [NotificationKind.PREMIERES]: false }) });
 	assert.deepEqual(noPrem.map((a) => a.type), [AlertType.EPISODE, AlertType.EPISODE]);

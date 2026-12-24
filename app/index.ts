@@ -7,6 +7,7 @@ import { isLightTheme, useThemeVersion } from './src/theme';
 import { handleUpdateMessage } from './src/services/updateNotifications';
 import { configureAlertDisplay, handleAiringMessage } from './src/services/airingScheduler';
 import './src/services/airingTask';
+import './src/services/alertActionTask';
 
 // The theme has to be applied before any styled module loads (StyleSheet.create copies colors
 // at import), so the real app is required only once the saved theme is in place. The native
