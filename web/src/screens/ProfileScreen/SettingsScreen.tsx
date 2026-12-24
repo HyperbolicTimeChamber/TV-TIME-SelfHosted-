@@ -46,6 +46,8 @@ import {
 } from "../../components/ModalArt";
 import PoweredByTmdb from "../../components/PoweredByTmdb";
 import { APP_VERSION_LABEL } from "@app/utils/appVersion";
+import { requireOnline } from "@app/utils/requireOnline";
+import { useLocalProfileStore } from "@app/stores/localProfileStore";
 import styles from "./styles/SettingsScreen.module.scss";
 
 /** Swipe right farther than this to go back (as on the app) */
@@ -114,7 +116,7 @@ export default function SettingsScreen() {
 	const isEmailUser = user?.providerData.some((p) => p.providerId === "password") ?? false;
 
 	const changePassword = async () => {
-		if (!user?.email) return;
+		if (!user?.email || !requireOnline()) return;
 		try {
 			await resetPassword(user.email);
 			message.success("Reset email sent — check your inbox.");
@@ -124,7 +126,7 @@ export default function SettingsScreen() {
 	};
 
 	const runExport = async (options: AccountExportOptions) => {
-		if (exportJob.current) return;
+		if (exportJob.current || !requireOnline()) return;
 		const jobId = newJobId();
 		exportJob.current = jobId;
 		setExporting(options);
@@ -177,7 +179,7 @@ export default function SettingsScreen() {
 
 	const runImport = async () => {
 		const file = importFile;
-		if (!file || !user) return;
+		if (!file || !user || !requireOnline()) return;
 		setImportFile(null);
 		setImporting(true);
 		const jobId = newJobId();
@@ -244,10 +246,13 @@ export default function SettingsScreen() {
 	const [deleteError, setDeleteError] = useState<string | null>(null);
 
 	const deleteAccount = async () => {
+		if (!requireOnline()) return;
 		setDeleting(true);
 		setDeleteError(null);
 		try {
 			await foregroundCall(() => httpsCallable(getFunctions(), CloudFunction.DELETE_ACCOUNT)({}));
+			// The name and photo kept in this browser go with the account
+			if (user) await useLocalProfileStore.getState().clear(user.uid);
 			await signOut();
 			navigate(Paths.SEARCH, { replace: true });
 		} catch (err) {
@@ -275,20 +280,39 @@ export default function SettingsScreen() {
 			</div>
 
 			<section className={styles.section}>
+				<h2 className={styles.sectionTitle}>Preferences</h2>
+				<button className={styles.row} onClick={() => navigate(Paths.APPEARANCE)}>
+					Appearance
+				</button>
+				<button className={styles.row} onClick={() => navigate(Paths.PROFILE_PREFS)}>
+					Profile
+				</button>
+				<button className={styles.row} onClick={() => navigate(Paths.HOME_PREFS)}>
+					Home
+				</button>
+				<button className={styles.row} onClick={() => navigate(Paths.CALENDAR_PREFS)}>
+					Calendar
+				</button>
+				<button className={styles.row} onClick={() => navigate(Paths.NOTIFICATIONS)}>
+					Notifications
+				</button>
+			</section>
+
+			<section className={styles.section}>
 				<h2 className={styles.sectionTitle}>Data</h2>
 				<button className={styles.row} onClick={() => navigate(Paths.IMPORT)}>
 					{hasCompletedImport ? "Re-sync TV Time Data" : "Import TV Time Data"}
 				</button>
 				<button
 					className={styles.row}
-					onClick={() => setExportSheetVisible(true)}
+					onClick={() => requireOnline() && setExportSheetVisible(true)}
 					disabled={!!exporting}
 				>
 					Export My Data
 				</button>
 				<button
 					className={styles.row}
-					onClick={() => fileInput.current?.click()}
+					onClick={() => requireOnline() && fileInput.current?.click()}
 					disabled={importing}
 				>
 					Import Data
@@ -323,6 +347,7 @@ export default function SettingsScreen() {
 				<button
 					className={`${styles.row} ${styles.deleteText}`}
 					onClick={() => {
+						if (!requireOnline()) return;
 						setDeleteError(null);
 						setDeleteVisible(true);
 					}}
@@ -344,8 +369,11 @@ export default function SettingsScreen() {
 				hint="You can sign back in any time — your watchlist and history stay saved."
 				confirmLabel="Log Out"
 				onConfirm={async () => {
+					// Signing back in needs a connection (app parity)
+					if (!requireOnline()) return;
 					setLogoutVisible(false);
 					await signOut();
+
 					navigate(Paths.SEARCH, { replace: true });
 				}}
 				onClose={() => setLogoutVisible(false)}

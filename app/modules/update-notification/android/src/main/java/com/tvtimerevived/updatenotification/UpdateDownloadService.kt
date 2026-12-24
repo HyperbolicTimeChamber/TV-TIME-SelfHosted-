@@ -41,8 +41,13 @@ class UpdateDownloadService : Service() {
     }
   }
 
-  @Volatile private var cancelled = false
-  @Volatile private var running = false
+  /**
+   * The download under way; null = none. Cancel and a new start replace it, and a download only touches the card,
+   * the files and the flags while it's still the current one: a quick Cancel → Upgrade used to find the old
+   * download still winding down, start nothing and leave its card on "Starting…" for good
+   */
+  private class Job
+  @Volatile private var current: Job? = null
   /** Release notes, for the expanded "downloaded" card */
   private var notes = ""
 
@@ -51,10 +56,16 @@ class UpdateDownloadService : Service() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     when (intent?.action) {
       ACTION_CANCEL -> {
-        cancelled = true
+        synchronized(this) {
+          current = null
+          downloading = false
+        }
         emit("cancelled")
-        // Started (as a foreground service) only to cancel: it must go foreground before stopping
-        if (!running) startInForeground("", 0, "")
+        // Every start comes from startForegroundService, so it must go foreground before stopping —
+        // always, not only when idle: a download finishing at the same moment has already left the
+        // foreground while `running` is still true, and stopping then crashes the app
+        // (ForegroundServiceDidNotStartInTimeException)
+        startInForeground("", 0, "")
         finish(removeCard = true)
       }
       ACTION_DOWNLOAD -> {
@@ -62,14 +73,23 @@ class UpdateDownloadService : Service() {
         val version = intent.getStringExtra(EXTRA_VERSION) ?: ""
         val size = intent.getLongExtra(EXTRA_SIZE, 0L)
         notes = intent.getStringExtra(EXTRA_NOTES) ?: ""
+        if (url == null) {
+          startInForeground("", 0, "")
+          if (current == null) finish(removeCard = true)
+          return START_NOT_STICKY
+        }
         startInForeground(version, 0, "Starting…")
-        if (url == null || running) return START_NOT_STICKY
-        running = true
-        downloading = true
-        cancelled = false
-        thread(name = "update-download") { download(url, version, size) }
+        val job = synchronized(this) {
+          if (current != null) return START_NOT_STICKY
+          downloading = true
+          Job().also { current = it }
+        }
+        thread(name = "update-download") { download(job, url, version, size) }
       }
-      else -> stopSelf()
+      else -> {
+        startInForeground("", 0, "")
+        finish(removeCard = true)
+      }
     }
     return START_NOT_STICKY
   }
@@ -82,9 +102,17 @@ class UpdateDownloadService : Service() {
 
   private fun mb(bytes: Long) = String.format(Locale.US, "%.1f", bytes / 1_048_576.0)
 
-  private fun download(url: String, version: String, expectedSize: Long) {
+  /** Runs `block` only while `job` is the current download (Cancel can't slip in between) */
+  private fun ifCurrent(job: Job, block: () -> Unit): Boolean = synchronized(this) {
+    if (current !== job) return false
+    block()
+    true
+  }
+
+  private fun download(job: Job, url: String, version: String, expectedSize: Long) {
     val target = UpdateNotifications.apkFile(this)
-    val partial = File(cacheDir, "${UpdateNotifications.APK_FILE}.part")
+    // Its own file: a cancelled download may still be closing the previous one
+    val partial = File(cacheDir, "${UpdateNotifications.APK_FILE}.${System.nanoTime()}.part")
     try {
       val connection = (URL(url).openConnection() as HttpURLConnection).apply {
         instanceFollowRedirects = true
@@ -92,13 +120,14 @@ class UpdateDownloadService : Service() {
         readTimeout = 30_000
       }
       if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
-      val total = connection.contentLengthLong.takeIf { it > 0 } ?: expectedSize
+      val length = connection.contentLengthLong
+      val total = length.takeIf { it > 0 } ?: expectedSize
       var written = 0L
       var lastPaint = 0L
       connection.inputStream.use { input ->
         partial.outputStream().use { output ->
           val buffer = ByteArray(64 * 1024)
-          while (!cancelled) {
+          while (current === job) {
             val read = input.read(buffer)
             if (read < 0) break
             output.write(buffer, 0, read)
@@ -107,29 +136,38 @@ class UpdateDownloadService : Service() {
             if (total > 0 && now - lastPaint >= PROGRESS_INTERVAL_MS) {
               lastPaint = now
               val percent = ((written * 100) / total).toInt().coerceIn(0, 99)
-              startInForeground(version, percent, "${mb(written)} of ${mb(total)} MB")
-              emit("progress", mapOf("fraction" to (written.toDouble() / total).coerceAtMost(0.99)))
+              // Cancelled during the read: don't repaint the card the cancel just removed
+              if (ifCurrent(job) { startInForeground(version, percent, "${mb(written)} of ${mb(total)} MB") }) {
+                emit("progress", mapOf("fraction" to (written.toDouble() / total).coerceAtMost(0.99)))
+              }
             }
           }
         }
       }
-      if (cancelled) {
-        partial.delete()
-        return
+      if (length > 0 && written < length && current === job) throw IllegalStateException("Cut short at $written of $length")
+      val done = ifCurrent(job) {
+        target.delete()
+        if (!partial.renameTo(target)) throw IllegalStateException("Couldn't save the download")
+        end()
+        finish(removeCard = true)
+        // The APK is in: a card that can't be shown must not keep the drawer from installing it
+        runCatching { UpdateNotifications.showDownloaded(this, version, notes) }
       }
-      target.delete()
-      partial.renameTo(target)
-      finish(removeCard = true)
-      UpdateNotifications.showDownloaded(this, version, notes)
-      emit("done", mapOf("uri" to android.net.Uri.fromFile(target).toString()))
+      if (done) emit("done", mapOf("uri" to android.net.Uri.fromFile(target).toString()))
     } catch (_: Exception) {
-      partial.delete()
-      finish(removeCard = true)
-      emit("failed")
+      val failed = ifCurrent(job) {
+        end()
+        finish(removeCard = true)
+      }
+      if (failed) emit("failed")
     } finally {
-      running = false
-      downloading = false
+      partial.delete()
     }
+  }
+
+  private fun end() {
+    current = null
+    downloading = false
   }
 
   private fun finish(removeCard: Boolean) {

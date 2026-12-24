@@ -298,6 +298,13 @@ export interface TrackingWriteOpts {
 	incrementRewatch?: boolean;
 	/** Absolute rewatch run number to store (wins over incrementRewatch) */
 	rewatchCount?: number;
+	/** A first watch (watchlist card, show not rewatching): an episode already watched only moves
+	 *  the pointer. A stale card's tap (an old saved card) counted it twice and read as a rewatch */
+	firstWatchOnly?: boolean;
+	/** Only while the tracking doc still points at this episode (checked in the transaction): a mark
+	 *  from an alert may be hours old, or arrive twice, and must neither count again nor move the
+	 *  pointer back. Otherwise nothing is written and the call returns false */
+	onlyIfNext?: { season: number; episode: number };
 	/** markSeasonWatchedCF only: how long before now this batch's last episode counts as
 	 *  finished, when one catch-up spans several calls (see batchEndOffsets) */
 	endOffsetMs?: number;
@@ -325,43 +332,66 @@ export async function markEpisodeWatched(
 	nextEpisodeName: string | null = null,
 	nextEpisodeAirDate: string | null = null,
 	opts: TrackingWriteOpts = {},
-) {
+): Promise<boolean> {
 	const docId = episodeDocId(tmdbShowId, season, episode);
 	const epRef = doc(watchedEpisodesRef(userId), docId);
+	/** False when firstWatchOnly found the episode already watched (nothing counted) */
+	let counted = true;
 
 	// Every write here is an increment or a merge; the one read keeps the episode's watch times
 	// (its first watch, and the watch this one replaces as its last — see watchTimesOnMark)
 	await runTransaction(db, async (tx) => {
 		const before = await tx.get(epRef);
+		counted = !(
+			opts.firstWatchOnly && ((before.data()?.watchCount as number | undefined) ?? 0) >= 1
+		);
+		if (opts.onlyIfNext) {
+			const pointer = (
+				await tx.get(doc(trackingRef(userId), showDocId(tmdbShowId, MediaType.TV)))
+			).data()?.nextEpisode as { season: number; episode: number } | null | undefined;
+			if (
+				pointer?.season !== opts.onlyIfNext.season ||
+				pointer?.episode !== opts.onlyIfNext.episode
+			) {
+				counted = false;
+				return;
+			}
+		}
 		const watchedNow = Timestamp.now();
-		tx.set(
-			epRef,
-			{
-				tmdbShowId,
-				season,
-				episode,
-				episodeTitle,
-				runtime,
-				watchCount: increment(1),
-				...watchTimesOnMark(before.data() as EpisodeWatchTimes<Timestamp> | undefined, watchedNow),
-			},
-			{ merge: true },
-		);
-
-		// Episodes and Watch Time both count every watch, rewatches included. Counting only
-		// unique episodes here made the stat drift: unwatching one play of a rewatched episode
-		// still decrements it (see unwatch below), so a rewatch + unwatch left it one short.
-		// The bulk season mark and the movie paths already count every play.
-		tx.set(
-			userRef(userId),
-			{
-				stats: {
-					episodesWatched: increment(1),
-					totalMinutes: increment(runtime),
+		if (counted)
+			tx.set(
+				epRef,
+				{
+					tmdbShowId,
+					season,
+					episode,
+					episodeTitle,
+					runtime,
+					watchCount: increment(1),
+					...watchTimesOnMark(
+						before.data() as EpisodeWatchTimes<Timestamp> | undefined,
+						watchedNow,
+					),
 				},
-			},
-			{ merge: true },
-		);
+				{ merge: true },
+			);
+
+		if (counted) {
+			// Episodes and Watch Time both count every watch, rewatches included. Counting only
+			// unique episodes here made the stat drift: unwatching one play of a rewatched episode
+			// still decrements it (see unwatch below), so a rewatch + unwatch left it one short.
+			// The bulk season mark and the movie paths already count every play.
+			tx.set(
+				userRef(userId),
+				{
+					stats: {
+						episodesWatched: increment(1),
+						totalMinutes: increment(runtime),
+					},
+				},
+				{ merge: true },
+			);
+		}
 
 		if (!skipTrackingUpdate) {
 			const now = Timestamp.now();
@@ -380,9 +410,9 @@ export async function markEpisodeWatched(
 			else if (opts.incrementRewatch) trackingUpdate.rewatchCount = increment(1);
 			tx.update(doc(trackingRef(userId), showDocId(tmdbShowId, MediaType.TV)), {
 				...trackingUpdate,
-				...historyOnWatch(runtime, 1, now, { season, episode }),
+				...(counted ? historyOnWatch(runtime, 1, now, { season, episode }) : {}),
 			});
-		} else {
+		} else if (counted) {
 			// Pointer stays put, but the watch still counts for Watch History
 			tx.set(
 				doc(trackingRef(userId), showDocId(tmdbShowId, MediaType.TV)),
@@ -391,6 +421,7 @@ export async function markEpisodeWatched(
 			);
 		}
 	});
+	if (!counted) return false;
 	trackEpisodeMarked(tmdbShowId, showDocId(tmdbShowId, MediaType.TV), docId, episode);
 	emitHistoryChange({
 		userId,
@@ -410,6 +441,7 @@ export async function markEpisodeWatched(
 						: { rewatchDelta: opts.incrementRewatch ? 1 : 0 }),
 				}),
 	});
+	return true;
 }
 
 /** Unwatching back to a hole in the first watch ends any rewatch (a show can't be rewatched
@@ -1088,46 +1120,61 @@ export async function markMovieWatched(
 	userId: string,
 	tmdbId: number,
 	runtime: number,
-): Promise<void> {
+	/** firstWatchOnly: a movie already watched, or no longer tracked, is left alone (returns false) */
+	opts: { firstWatchOnly?: boolean } = {},
+): Promise<boolean> {
 	runtime = await resolveMovieRuntime(tmdbId, runtime);
-	const batch = writeBatch(db);
 	const movieRef = doc(watchedMoviesRef(userId), String(tmdbId));
 	const tRef = doc(trackingRef(userId), showDocId(tmdbId, MediaType.MOVIE));
 	const now = serverTimestamp();
 
-	batch.set(
-		movieRef,
-		{
-			tmdbId,
-			lastWatchedAt: now,
-			runtime: runtime || 0,
-			watchCount: increment(1),
-		},
-		{ merge: true },
-	);
-
-	batch.set(
-		tRef,
-		{
-			status: WatchStatus.COMPLETED,
-			lastWatchedAt: now,
-			priorityDate: now,
-			...historyOnWatch(runtime || 0),
-		},
-		{ merge: true },
-	);
-	batch.set(
-		userRef(userId),
-		{
-			stats: {
-				moviesWatched: increment(1),
-				totalMinutes: increment(runtime || 0),
+	/** Same three writes in a batch or a transaction */
+	const write = (w: { set: (ref: any, data: any, options: { merge: true }) => unknown }) => {
+		w.set(
+			movieRef,
+			{
+				tmdbId,
+				lastWatchedAt: now,
+				runtime: runtime || 0,
+				watchCount: increment(1),
 			},
-		},
-		{ merge: true },
-	);
+			{ merge: true },
+		);
+		w.set(
+			tRef,
+			{
+				status: WatchStatus.COMPLETED,
+				lastWatchedAt: now,
+				priorityDate: now,
+				...historyOnWatch(runtime || 0),
+			},
+			{ merge: true },
+		);
+		w.set(
+			userRef(userId),
+			{
+				stats: {
+					moviesWatched: increment(1),
+					totalMinutes: increment(runtime || 0),
+				},
+			},
+			{ merge: true },
+		);
+	};
 
-	await batch.commit();
+	if (opts.firstWatchOnly) {
+		let counted = true;
+		await runTransaction(db, async (tx) => {
+			const [watched, tracked] = [await tx.get(movieRef), await tx.get(tRef)];
+			counted = ((watched.data()?.watchCount as number | undefined) ?? 0) < 1 && !!tracked.data();
+			if (counted) write(tx);
+		});
+		if (!counted) return false;
+	} else {
+		const batch = writeBatch(db);
+		write(batch);
+		await batch.commit();
+	}
 	emitHistoryChange({
 		userId,
 		tmdbId,
@@ -1137,6 +1184,7 @@ export async function markMovieWatched(
 		playsDelta: 1,
 		status: WatchStatus.COMPLETED,
 	});
+	return true;
 }
 
 export async function decrementMovieWatchCount(

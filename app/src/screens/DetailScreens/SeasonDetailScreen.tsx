@@ -11,10 +11,11 @@ import {
 	incrementDailyWatch,
 } from "../../hooks";
 import { useAuthStore } from "../../stores";
+import { requireOnline } from "../../utils/requireOnline";
 import { useQueryClient } from "@tanstack/react-query";
 import { Timestamp } from "@react-native-firebase/firestore";
 import { markEpisodeWatched, addToTracking, getSeasonDetails as fetchSeason } from "../../services";
-import { colors, spacing, typography } from "../../theme";
+import { colors, spacing, typography, themedStyles } from "../../theme";
 import { HomeStackParamList, TMDBEpisode, MediaType } from "../../types";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -49,6 +50,7 @@ export default function SeasonDetailScreen() {
 	const pendingAction = useRef<(() => Promise<void>) | null>(null);
 
 	const handleAddAndMark = useCallback(async () => {
+		if (!requireOnline()) return;
 		if (!user?.uid) return;
 		setAddModalLoading(true);
 		setAddModalError(null);
@@ -77,6 +79,7 @@ export default function SeasonDetailScreen() {
 
 	const doMarkWatched = useCallback(
 		async (ep: TMDBEpisode) => {
+			if (!requireOnline()) return;
 			if (!user?.uid || marking !== null) return;
 
 			setMarking(ep.episode_number);
@@ -171,6 +174,7 @@ export default function SeasonDetailScreen() {
 
 	const handleMarkWatched = useCallback(
 		(ep: TMDBEpisode) => {
+			if (!requireOnline()) return;
 			if (!watchlistItem) {
 				pendingAction.current = () => doMarkWatched(ep);
 				setAddModalError(null);
@@ -256,7 +260,7 @@ export default function SeasonDetailScreen() {
 	);
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
 	list: {
 		flex: 1,
 		backgroundColor: colors.background,
@@ -307,4 +311,4 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.border,
 		marginLeft: spacing.lg,
 	},
-});
+}));

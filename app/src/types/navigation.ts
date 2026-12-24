@@ -47,6 +47,12 @@ export type CalendarStackParamList = {
 export type ProfileStackParamList = {
 	ProfileMain: undefined;
 	Settings: undefined;
+	Appearance: undefined;
+	Notifications: undefined;
+	NotificationTitles: undefined;
+	ProfilePrefs: undefined;
+	HomePrefs: undefined;
+	CalendarPrefs: undefined;
 	ImportData: undefined;
 	WatchHistory: undefined;
 	Lists: undefined;

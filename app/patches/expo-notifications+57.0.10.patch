@@ -1,0 +1,647 @@
+diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
+index 610d303..78e6c8d 100644
+--- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
++++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
+@@ -24,6 +24,7 @@ import expo.modules.notifications.service.NotificationsService
+ import expo.modules.notifications.service.NotificationsService.Companion.createNotificationResponseIntent
+ import expo.modules.notifications.service.delegates.SharedPreferencesNotificationCategoriesStore
+ import java.io.IOException
++import org.json.JSONArray
+ import kotlin.math.max
+ import kotlin.math.min
+ 
+@@ -106,7 +107,10 @@ open class ExpoNotificationBuilder(
+     builder.setSubText(content.subText)
+     // Sets the text/contentText as the bigText to allow the notification to be expanded and the
+     // entire text to be viewed.
+-    builder.setStyle(NotificationCompat.BigTextStyle().bigText(content.text))
++    // PATCH(watchloom): airing alerts carry a card (WatchloomAlertCards) or `lines` (an expanded episode list)
++    if (!applyWatchloomStyle(builder, content)) {
++      builder.setStyle(NotificationCompat.BigTextStyle().bigText(content.text))
++    }
+ 
+     color?.let { builder.color = it.toInt() }
+     notificationContent.badgeCount?.toInt()?.let { builder.setNumber(it) }
+@@ -147,7 +151,10 @@ open class ExpoNotificationBuilder(
+       )
+     )
+ 
+-    if (notificationContent.containsImage()) {
++    // PATCH(watchloom): a bigPicture alert already set its large icon
++    if (notificationContent.body?.optString("bigPicture", "").isNullOrEmpty().not()) {
++      // keep it
++    } else if (notificationContent.containsImage()) {
+       val bitmap = notificationContent.getImage(context)
+       bitmap?.let { builder.setLargeIcon(it) }
+     } else {
+@@ -156,6 +163,23 @@ open class ExpoNotificationBuilder(
+     return builder.build()
+   }
+ 
++  // PATCH(watchloom): rich styles for airing alerts; false → the default BigText style
++  private suspend fun applyWatchloomStyle(builder: NotificationCompat.Builder, content: INotificationContent): Boolean {
++    val data = content.body ?: return false
++    if (WatchloomAlertCards.apply(context, builder, data, content.title, content.text)) return true
++    val lines = data.optString("lines", "")
++    if (lines.isNotEmpty()) {
++      val list = runCatching { JSONArray(lines) }.getOrNull()
++      if (list != null && list.length() > 0) {
++        val style = NotificationCompat.InboxStyle().setBigContentTitle(content.title)
++        for (i in 0 until list.length()) style.addLine(list.optString(i))
++        builder.setStyle(style)
++        return true
++      }
++    }
++    return false
++  }
++
+   private fun applySoundsAndVibrations(content: INotificationContent, builder: NotificationCompat.Builder) {
+     val shouldPlaySound = shouldPlaySound()
+     val shouldVibrate = shouldVibrate()
+diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomAlertCards.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomAlertCards.kt
+new file mode 100644
+index 0000000..83cf4e0
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomAlertCards.kt
+@@ -0,0 +1,327 @@
++package expo.modules.notifications.notifications.presentation.builders
++
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.BitmapFactory
++import android.graphics.BitmapShader
++import android.graphics.Canvas
++import android.graphics.LinearGradient
++import android.graphics.Matrix
++import android.graphics.Paint
++import android.graphics.RectF
++import android.graphics.Shader
++import android.graphics.Typeface
++import android.text.TextPaint
++import android.text.TextUtils
++import android.view.View
++import android.widget.RemoteViews
++import androidx.core.app.NotificationCompat
++import expo.modules.notifications.R
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.async
++import kotlinx.coroutines.coroutineScope
++import kotlinx.coroutines.withContext
++import kotlinx.coroutines.withTimeoutOrNull
++import org.json.JSONArray
++import org.json.JSONObject
++import java.net.URL
++import kotlin.math.max
++import kotlin.math.min
++import kotlin.math.roundToInt
++
++/**
++ * PATCH(watchloom): the airing alerts' cards, drawn inside Android's own notification frame.
++ *
++ *  - picture card (`bigPicture`, `bigPictureLogo`, `bigPictureCaption`): the art with the title logo and the
++ *    caption at its bottom left, on a dark fade
++ *  - list card (`list` rows, `listText`, `listPoster`): title and text beside the cover, then the episodes; also
++ *    what a picture card becomes when its picture can't be downloaded
++ *  - `bar`, under either: the season, one segment per episode (w = watched, n = new, o = the rest)
++ *
++ * Android cuts an expanded card at 256dp, button row included: the picture and the row count are kept under that.
++ * The data comes from the app's scheduler (airingScheduler.ts alertData), possibly an older build's: anything
++ * missing or malformed is left out, and `apply` returns false when nothing could be drawn
++ */
++object WatchloomAlertCards {
++  private const val PICTURE_RATIO = 2.55f
++  private const val PICTURE_MIN_WIDTH = 480
++  private const val PICTURE_MAX_WIDTH = 1024
++  private const val MAX_ROWS = 3
++  private const val IMAGE_TIMEOUT_MS = 8000
++  /** Images are decoded no larger than about this: a full-size still is over 30 MB in memory */
++  private const val IMAGE_MAX_SIDE = 1280
++
++  class Row(val code: String, val name: String, val detail: String)
++
++  class Card(
++    val title: String,
++    val text: String,
++    val listText: String,
++    val caption: List<String>,
++    /** Null: the alert has no list card */
++    val rows: List<Row>?,
++    val bar: String,
++  )
++
++  fun parse(data: JSONObject, title: String?, text: String?): Card {
++    val rows = data.optString("list", "").takeIf { it.isNotEmpty() }?.let { json ->
++      runCatching {
++        val list = JSONArray(json)
++        (0 until list.length()).mapNotNull { i ->
++          val row = list.optJSONObject(i) ?: return@mapNotNull null
++          Row(row.optString("code"), row.optString("name"), row.optString("detail")).takeIf { it.name.isNotBlank() }
++        }
++      }.getOrDefault(emptyList())
++    }
++    val body = text.orEmpty()
++    return Card(
++      title = title.orEmpty(),
++      text = body,
++      listText = data.optString("listText", "").ifBlank { body },
++      caption = data.optString("bigPictureCaption", "").split("\n").filter { it.isNotBlank() }.take(2),
++      rows = rows,
++      bar = data.optString("bar", "").takeIf { bar -> bar.length in 2..60 && bar.all { it in "wno" } }.orEmpty(),
++    )
++  }
++
++  /** Downloads what the card needs and puts it on `builder`; false → the caller's plain styles */
++  suspend fun apply(context: Context, builder: NotificationCompat.Builder, data: JSONObject, title: String?, text: String?): Boolean {
++    val card = parse(data, title, text)
++    val pictureUrl = data.optString("bigPicture", "")
++    if (pictureUrl.isNotEmpty()) {
++      val (picture, logo) = coroutineScope {
++        val picture = async { download(pictureUrl) }
++        val logo = async { download(data.optString("bigPictureLogo", "")) }
++        // No picture → no reason to wait for the logo
++        val first = picture.await()
++        first to (if (first == null) null.also { logo.cancel() } else logo.await())
++      }
++      if (picture != null && draws { applyPicture(context, builder, card, picture, logo) }) return true
++    }
++    if (card.rows == null) return false
++    val poster = download(data.optString("listPoster", ""))
++    return draws { applyList(context, builder, card, poster) }
++  }
++
++  /** Drawing must never cost the alert itself: out of memory or a broken image → the next simpler style */
++  private inline fun draws(block: () -> Unit): Boolean = try {
++    block()
++    true
++  } catch (e: Exception) {
++    false
++  } catch (e: OutOfMemoryError) {
++    false
++  }
++
++  private suspend fun download(url: String): Bitmap? {
++    if (!url.startsWith("https://")) return null
++    return withTimeoutOrNull(IMAGE_TIMEOUT_MS.toLong()) {
++      withContext(Dispatchers.IO) {
++        try {
++          val connection = URL(url).openConnection().apply {
++            connectTimeout = IMAGE_TIMEOUT_MS
++            readTimeout = IMAGE_TIMEOUT_MS
++          }
++          decode(connection.getInputStream().use { it.readBytes() })
++        } catch (e: Exception) {
++          null
++        } catch (e: OutOfMemoryError) {
++          null
++        }
++      }
++    }
++  }
++
++  fun decode(bytes: ByteArray): Bitmap? {
++    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
++    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
++    val side = max(bounds.outWidth, bounds.outHeight)
++    if (side <= 0) return null
++    var sample = 1
++    while (side / (sample * 2) >= IMAGE_MAX_SIDE) sample *= 2
++    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
++  }
++
++  // ---- the two cards -------------------------------------------------------------------------------
++
++  fun applyPicture(context: Context, builder: NotificationCompat.Builder, card: Card, source: Bitmap, logo: Bitmap?) {
++    val still = thumb(context, source, 80f, 45f, 8f)
++    val caption = card.caption.ifEmpty { listOf(card.text).filter { it.isNotBlank() } }
++    val expanded = RemoteViews(context.packageName, R.layout.watchloom_alert_picture).apply {
++      setImageViewBitmap(R.id.watchloom_picture, composePicture(source, logo, card.title, caption))
++      // The words are in the picture: a screen reader gets them from here
++      setContentDescription(R.id.watchloom_picture, (listOf(card.title) + caption).joinToString(", "))
++      setBar(context, this, card.bar)
++    }
++    setViews(builder, collapsed(context, card, null, still), expanded)
++  }
++
++  fun applyList(context: Context, builder: NotificationCompat.Builder, card: Card, poster: Bitmap?) {
++    val cover = poster?.let { thumb(context, it, 32f, 48f, 5f) }
++    val expanded = RemoteViews(context.packageName, R.layout.watchloom_alert_list).apply {
++      setTextViewText(R.id.watchloom_title, card.title)
++      setTextViewText(R.id.watchloom_text, card.listText)
++      setThumb(this, cover, null)
++      removeAllViews(R.id.watchloom_rows)
++      val rows = fitRows(card.rows.orEmpty(), context.resources.configuration.fontScale)
++      for (row in rows) {
++        addView(
++          R.id.watchloom_rows,
++          RemoteViews(context.packageName, R.layout.watchloom_alert_row).apply {
++            setTextViewText(R.id.watchloom_row_code, row.code)
++            setViewVisibility(R.id.watchloom_row_code, if (row.code.isBlank()) View.GONE else View.VISIBLE)
++            setTextViewText(R.id.watchloom_row_name, row.name)
++            setTextViewText(R.id.watchloom_row_detail, row.detail)
++          },
++        )
++      }
++      setViewVisibility(R.id.watchloom_rows, if (rows.isEmpty()) View.GONE else View.VISIBLE)
++      setBar(context, this, card.bar)
++    }
++    setViews(builder, collapsed(context, card, cover, null), expanded)
++  }
++
++  private fun setViews(builder: NotificationCompat.Builder, small: RemoteViews, big: RemoteViews) {
++    builder.setCustomContentView(small)
++    builder.setCustomHeadsUpContentView(small)
++    builder.setCustomBigContentView(big)
++    builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
++  }
++
++  private fun collapsed(context: Context, card: Card, cover: Bitmap?, still: Bitmap?) =
++    RemoteViews(context.packageName, R.layout.watchloom_alert_collapsed).apply {
++      setTextViewText(R.id.watchloom_title, card.title)
++      setTextViewText(R.id.watchloom_text, card.text)
++      setThumb(this, cover, still)
++    }
++
++  private fun setThumb(views: RemoteViews, cover: Bitmap?, still: Bitmap?) {
++    val bitmap = still ?: cover
++    if (bitmap != null) views.setImageViewBitmap(R.id.watchloom_thumb, bitmap)
++    views.setViewVisibility(R.id.watchloom_thumb, if (bitmap == null) View.GONE else View.VISIBLE)
++  }
++
++  /** Large system text makes the rows taller: fewer of them fit under Android's limit */
++  fun fitRows(rows: List<Row>, fontScale: Float): List<Row> {
++    val fits = if (fontScale >= 1.5f) 1 else if (fontScale > 1.15f) 2 else MAX_ROWS
++    if (rows.size <= fits) return rows
++    // An overflow row from the planner ("+6 more") already stands for several episodes
++    val folded = Regex("""^\+(\d+) more$""").find(rows.last().name)?.groupValues?.get(1)?.toIntOrNull()
++    val total = if (folded != null) rows.size - 1 + folded else rows.size
++    val shown = rows.take(fits - 1)
++    return shown + Row("", "+${total - shown.size} more", "")
++  }
++
++  // ---- season bar ----------------------------------------------------------------------------------
++
++  /** Three masks of the same row, tinted by the layout, so each follows the light / dark notification shade */
++  private fun setBar(context: Context, views: RemoteViews, bar: String) {
++    views.setViewVisibility(R.id.watchloom_bar, if (bar.isEmpty()) View.GONE else View.VISIBLE)
++    if (bar.isEmpty()) return
++    views.setImageViewBitmap(R.id.watchloom_bar_watched, barMask(context, bar, 'w'))
++    views.setImageViewBitmap(R.id.watchloom_bar_new, barMask(context, bar, 'n'))
++    views.setImageViewBitmap(R.id.watchloom_bar_rest, barMask(context, bar, 'o'))
++    views.setContentDescription(
++      R.id.watchloom_bar,
++      "${bar.count { it == 'w' }} of ${bar.length} watched, ${bar.count { it == 'n' }} new",
++    )
++  }
++
++  fun barMask(context: Context, bar: String, letter: Char): Bitmap {
++    val density = context.resources.displayMetrics.density
++    val w = (320 * density).roundToInt().coerceIn(320, PICTURE_MAX_WIDTH)
++    val h = max(1, (w * 4f / 320f).roundToInt())
++    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
++    val canvas = Canvas(out)
++    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
++    // 4dp gaps, narrower for long seasons so the segments stay wider than the gaps
++    val gap = min(h.toFloat(), w.toFloat() / bar.length / 3f)
++    val segment = (w - gap * (bar.length - 1)) / bar.length
++    bar.forEachIndexed { i, c ->
++      if (c == letter) {
++        val left = i * (segment + gap)
++        canvas.drawRoundRect(RectF(left, 0f, left + segment, h.toFloat()), h / 2f, h / 2f, paint)
++      }
++    }
++    return out
++  }
++
++  // ---- bitmaps -------------------------------------------------------------------------------------
++
++  private fun thumb(context: Context, source: Bitmap, wDp: Float, hDp: Float, radiusDp: Float): Bitmap {
++    val metrics = context.resources.displayMetrics
++    val d = metrics.density
++    return rounded(source, max(1, (wDp * d).roundToInt()), max(1, (hDp * d).roundToInt()), radiusDp * d).apply {
++      // The view wraps the bitmap: its density makes that exactly wDp x hDp
++      this.density = metrics.densityDpi
++    }
++  }
++
++  /** `source` center-cropped to w x h with rounded corners */
++  private fun rounded(source: Bitmap, w: Int, h: Int, radius: Float): Bitmap {
++    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
++    val scale = max(w.toFloat() / source.width, h.toFloat() / source.height)
++    val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
++      shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
++        setLocalMatrix(
++          Matrix().apply {
++            setScale(scale, scale)
++            postTranslate((w - source.width * scale) / 2, (h - source.height * scale) / 2)
++          },
++        )
++      }
++    }
++    Canvas(out).drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, paint)
++    return out
++  }
++
++  /** The art with the logo (the title in letters when there's none) and the caption at the bottom left */
++  fun composePicture(source: Bitmap, logo: Bitmap?, title: String, caption: List<String>): Bitmap {
++    val w = source.width.coerceIn(PICTURE_MIN_WIDTH, PICTURE_MAX_WIDTH)
++    val h = (w / PICTURE_RATIO).roundToInt()
++    val radius = w * 0.037f
++    val out = rounded(source, w, h, radius)
++    val canvas = Canvas(out)
++    val frame = RectF(0f, 0f, w.toFloat(), h.toFloat())
++    fun shade(x0: Float, y0: Float, x1: Float, y1: Float, from: Int, middle: Int) {
++      val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        shader = LinearGradient(x0, y0, x1, y1, intArrayOf(from, middle, 0), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
++      }
++      canvas.drawRoundRect(frame, radius, radius, paint)
++    }
++    // Dark from the text's corner outwards; the art's right side stays clear
++    shade(0f, h.toFloat(), w * 0.75f, h * 0.7f, 0xE6000000.toInt(), 0x80000000.toInt())
++    shade(0f, h.toFloat(), 0f, h * 0.35f, 0xB3000000.toInt(), 0x4D000000)
++
++    val pad = w * 0.045f
++    val room = w - pad * 2
++    var bottom = h - pad
++    // Caption, from the last row up: the first row is the larger one
++    for (i in caption.indices.reversed()) {
++      val paint = text(h * if (i == 0) 0.115f else 0.098f, i == 0, if (i == 0) 0xFFFFFFFF.toInt() else 0xE0FFFFFF.toInt())
++      canvas.drawText(fit(caption[i], paint, room), pad, bottom - paint.descent(), paint)
++      bottom -= paint.descent() - paint.ascent()
++    }
++    if (caption.isNotEmpty()) bottom -= h * 0.03f
++    if (logo != null && logo.width > 0 && logo.height > 0) {
++      val scale = min(w * 0.52f / logo.width, h * 0.38f / logo.height)
++      val lw = max(1f, logo.width * scale)
++      val lh = max(1f, logo.height * scale)
++      canvas.drawBitmap(logo, null, RectF(pad, bottom - lh, pad + lw, bottom), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
++    } else if (title.isNotBlank()) {
++      val paint = text(h * 0.19f, true, 0xFFFFFFFF.toInt())
++      canvas.drawText(fit(title, paint, room), pad, bottom - paint.descent(), paint)
++    }
++    return out
++  }
++
++  private fun text(size: Float, bold: Boolean, ink: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
++    color = ink
++    textSize = size
++    typeface = Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
++    setShadowLayer(size * 0.15f, 0f, size * 0.05f, 0x99000000.toInt())
++  }
++
++  private fun fit(value: String, paint: TextPaint, room: Float) =
++    TextUtils.ellipsize(value.replace('\n', ' '), paint, room, TextUtils.TruncateAt.END).toString()
++}
+diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_collapsed.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_collapsed.xml
+new file mode 100644
+index 0000000..657d9aa
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_collapsed.xml
+@@ -0,0 +1,38 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): collapsed airing alert, texts left, the still or cover right -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:gravity="center_vertical"
++    android:orientation="horizontal">
++
++    <LinearLayout
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_weight="1"
++        android:orientation="vertical">
++
++        <TextView
++            android:id="@+id/watchloom_title"
++            style="@style/TextAppearance.Compat.Notification.Title"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:ellipsize="end"
++            android:maxLines="1" />
++
++        <TextView
++            android:id="@+id/watchloom_text"
++            style="@style/TextAppearance.Compat.Notification"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:ellipsize="end"
++            android:maxLines="1" />
++    </LinearLayout>
++
++    <ImageView
++        android:id="@+id/watchloom_thumb"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="12dp"
++        android:importantForAccessibility="no" />
++</LinearLayout>
+diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_list.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_list.xml
+new file mode 100644
+index 0000000..d916dc4
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_list.xml
+@@ -0,0 +1,82 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): expanded list card: title and text beside the cover, the episode rows, the season bar -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:orientation="vertical">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:gravity="center_vertical"
++        android:orientation="horizontal">
++
++        <LinearLayout
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:orientation="vertical">
++
++            <TextView
++                android:id="@+id/watchloom_title"
++                style="@style/TextAppearance.Compat.Notification.Title"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:ellipsize="end"
++                android:maxLines="1" />
++
++            <TextView
++                android:id="@+id/watchloom_text"
++                style="@style/TextAppearance.Compat.Notification"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:ellipsize="end"
++                android:maxLines="1" />
++        </LinearLayout>
++
++        <ImageView
++            android:id="@+id/watchloom_thumb"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_marginStart="12dp"
++            android:importantForAccessibility="no" />
++    </LinearLayout>
++
++    <LinearLayout
++        android:id="@+id/watchloom_rows"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="2dp"
++        android:orientation="vertical" />
++
++    <FrameLayout
++        android:id="@+id/watchloom_bar"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="8dp">
++
++        <ImageView
++            android:id="@+id/watchloom_bar_rest"
++            android:layout_width="match_parent"
++            android:layout_height="4dp"
++            android:importantForAccessibility="no"
++            android:scaleType="fitXY"
++            android:tint="@color/watchloom_bar_rest" />
++
++        <ImageView
++            android:id="@+id/watchloom_bar_watched"
++            android:layout_width="match_parent"
++            android:layout_height="4dp"
++            android:importantForAccessibility="no"
++            android:scaleType="fitXY"
++            android:tint="@color/watchloom_bar_watched" />
++
++        <ImageView
++            android:id="@+id/watchloom_bar_new"
++            android:layout_width="match_parent"
++            android:layout_height="4dp"
++            android:importantForAccessibility="no"
++            android:scaleType="fitXY"
++            android:tint="@color/watchloom_bar_new" />
++    </FrameLayout>
++</LinearLayout>
+diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_picture.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_picture.xml
+new file mode 100644
+index 0000000..2e0c6a0
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_picture.xml
+@@ -0,0 +1,48 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): expanded picture card: the composed art, the season bar under it -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:orientation="vertical">
++
++    <!-- maxHeight: on a wide screen (tablet, landscape) the art would push the button row off the card -->
++    <ImageView
++        android:id="@+id/watchloom_picture"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="4dp"
++        android:adjustViewBounds="true"
++        android:maxHeight="128dp"
++        android:scaleType="fitStart" />
++
++    <FrameLayout
++        android:id="@+id/watchloom_bar"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="8dp">
++
++        <ImageView
++            android:id="@+id/watchloom_bar_rest"
++            android:layout_width="match_parent"
++            android:layout_height="4dp"
++            android:importantForAccessibility="no"
++            android:scaleType="fitXY"
++            android:tint="@color/watchloom_bar_rest" />
++
++        <ImageView
++            android:id="@+id/watchloom_bar_watched"
++            android:layout_width="match_parent"
++            android:layout_height="4dp"
++            android:importantForAccessibility="no"
++            android:scaleType="fitXY"
++            android:tint="@color/watchloom_bar_watched" />
++
++        <ImageView
++            android:id="@+id/watchloom_bar_new"
++            android:layout_width="match_parent"
++            android:layout_height="4dp"
++            android:importantForAccessibility="no"
++            android:scaleType="fitXY"
++            android:tint="@color/watchloom_bar_new" />
++    </FrameLayout>
++</LinearLayout>
+diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_row.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_row.xml
+new file mode 100644
+index 0000000..a8e84d2
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_row.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): one episode of the list card -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:layout_marginTop="4dp"
++    android:orientation="horizontal">
++
++    <TextView
++        android:id="@+id/watchloom_row_code"
++        style="@style/TextAppearance.Compat.Notification"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginEnd="8dp"
++        android:alpha="0.7"
++        android:minWidth="22dp"
++        android:maxLines="1" />
++
++    <TextView
++        android:id="@+id/watchloom_row_name"
++        style="@style/TextAppearance.Compat.Notification"
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_weight="1"
++        android:ellipsize="end"
++        android:maxLines="1" />
++
++    <TextView
++        android:id="@+id/watchloom_row_detail"
++        style="@style/TextAppearance.Compat.Notification"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="8dp"
++        android:alpha="0.7"
++        android:maxLines="1" />
++</LinearLayout>
+diff --git a/node_modules/expo-notifications/android/src/main/res/values-night/watchloom_colors.xml b/node_modules/expo-notifications/android/src/main/res/values-night/watchloom_colors.xml
+new file mode 100644
+index 0000000..f2a88f4
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/values-night/watchloom_colors.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): season bar on the dark card -->
++<resources>
++  <color name="watchloom_bar_watched">#FFFFFF</color>
++  <color name="watchloom_bar_new">#E50914</color>
++  <color name="watchloom_bar_rest">#4A4A4F</color>
++</resources>
+diff --git a/node_modules/expo-notifications/android/src/main/res/values/watchloom_colors.xml b/node_modules/expo-notifications/android/src/main/res/values/watchloom_colors.xml
+new file mode 100644
+index 0000000..17b9afb
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/values/watchloom_colors.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): season bar (alerts sit on the system's light or dark card) -->
++<resources>
++  <color name="watchloom_bar_watched">#111114</color>
++  <color name="watchloom_bar_new">#E50914</color>
++  <color name="watchloom_bar_rest">#D4D4DB</color>
++</resources>

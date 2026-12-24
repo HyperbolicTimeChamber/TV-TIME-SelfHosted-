@@ -5,7 +5,7 @@ import { CheckmarkButton, SwipeableCard } from "../../../components";
 import { WATCHLIST_CHECK_CIRCLE, WATCHLIST_CHECK_TICK } from "../../../components/CheckmarkButton";
 import { withHaptic } from "../../../utils/haptics";
 import PosterImage from "../../../components/PosterImage";
-import { colors, spacing } from "../../../theme";
+import { colors, spacing, themedStyles } from "../../../theme";
 import CardInfo, { CARD_MAX_FONT_SCALE, cardStyles } from "../../../components/CardInfo";
 import { WatchedEpisode } from "../../../types";
 import { EnrichedTrackingItem } from "../../../hooks";
@@ -16,7 +16,7 @@ interface Props {
 	/** Row body → the episode popup on this row's episode */
 	onPress: (episode: WatchedEpisode, show: EnrichedTrackingItem) => void;
 	onCheckmarkPress: (episode: WatchedEpisode) => void;
-	onSwipeLeft: (episode: WatchedEpisode) => Promise<void>;
+	onSwipeLeft: (episode: WatchedEpisode) => Promise<boolean | void>;
 	/** `false` = nothing changed (the swipe snaps back). Left out: no Unwatch swipe (a rewatch's
 	 *  floor — the watch belongs to an earlier run) */
 	onSwipeRight?: (episode: WatchedEpisode) => Promise<boolean | void>;
@@ -96,7 +96,7 @@ export default memo(function WatchedEpisodeRow({
 }, similarProps);
 
 // Previously Watched: the whole card at half strength, the poster dimmer still
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
 	container: { opacity: 0.5 },
 	poster: { opacity: 0.6 },
 	mutedPill: { borderColor: colors.textMuted },
@@ -105,4 +105,4 @@ const styles = StyleSheet.create({
 		alignSelf: "center",
 		paddingRight: spacing.md,
 	},
-});
+}));

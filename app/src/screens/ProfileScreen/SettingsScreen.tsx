@@ -17,7 +17,7 @@ import { getCrashlytics, recordError } from "@react-native-firebase/crashlytics"
 import { getAuth, sendPasswordResetEmail } from "@react-native-firebase/auth";
 import { useAuthStore } from "../../stores";
 import { foregroundCall } from "../../services/callQueue";
-import { colors, spacing, typography } from "../../theme";
+import { colors, spacing, typography, themedStyles } from "../../theme";
 import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { CircleBackButton, CIRCLE_BUTTON_SIZE } from "../../components/CircleButton";
 import { ConfirmModal } from "../../components";
@@ -49,10 +49,12 @@ import {
 	type AccountImportResult,
 } from "../../services/accountExport";
 import { pickJsonFile } from "../../services/customListsFiles";
+import { clearLocalProfile } from "../../services/profilePhoto";
 import { CloudFunction, ProfileStackParamList, Route } from "../../types";
 import { ACCOUNT_IMPORT_MAX_BYTES, ReleaseChannel, UPDATE_CHANNEL } from "../../enums";
 import { INSTALLED_BUILD, UPDATES_SUPPORTED } from "../../services/appUpdate";
 import { showUpdateNotification } from "../../services/updateNotifications";
+import { scheduleFakeAiring, sendSampleAlerts } from "../../services/airingScheduler";
 import { offeredRelease, useUpdateStore } from "../../stores/updateStore";
 import {
 	describeAccountExport,
@@ -67,6 +69,7 @@ import { useCustomLists } from "../../hooks/useCustomLists";
 import { trackedIdsQuery } from "../../hooks/useTrackedIds";
 import { emitShowRemoved } from "../../utils";
 import { useQueryClient } from "@tanstack/react-query";
+import { requireOnline } from "../../utils/requireOnline";
 
 /** Why a picked import file can't be read */
 const IMPORT_FILE_ERRORS = {
@@ -135,7 +138,7 @@ export default function SettingsScreen() {
 
 	const handleChangePassword = useCallback(async () => {
 		const email = user?.email;
-		if (!email) return;
+		if (!email || !requireOnline()) return;
 		try {
 			await sendPasswordResetEmail(getAuth(), email);
 			Alert.alert("Reset Email Sent", "Check your inbox for a password reset link.");
@@ -145,7 +148,7 @@ export default function SettingsScreen() {
 	}, [user?.email]);
 
 	const handleTestFCM = useCallback(async () => {
-		if (testingFCM) return;
+		if (testingFCM || !requireOnline()) return;
 		setTestingFCM(true);
 		try {
 			const functions = getFunctions();
@@ -159,7 +162,7 @@ export default function SettingsScreen() {
 	}, [testingFCM]);
 
 	const runExport = useCallback(async (options: AccountExportOptions) => {
-		if (exportJob.current) return;
+		if (exportJob.current || !requireOnline()) return;
 		const jobId = newJobId();
 		exportJob.current = jobId;
 		setExporting(options);
@@ -196,6 +199,7 @@ export default function SettingsScreen() {
 	}, []);
 
 	const pickImportFile = useCallback(async () => {
+		if (!requireOnline()) return;
 		const picked = await pickJsonFile(ACCOUNT_IMPORT_MAX_BYTES);
 		if (!picked.ok) {
 			if (picked.reason !== "canceled")
@@ -216,7 +220,7 @@ export default function SettingsScreen() {
 
 	const runImport = useCallback(async () => {
 		const file = importFile;
-		if (!file || !user) return;
+		if (!file || !user || !requireOnline()) return;
 		setImportFile(null);
 		setImporting(true);
 		const jobId = newJobId();
@@ -293,12 +297,14 @@ export default function SettingsScreen() {
 	const [deleteError, setDeleteError] = useState<string | null>(null);
 
 	const handleDeleteAccount = useCallback(async () => {
+		if (!requireOnline()) return;
 		setDeletingAccount(true);
 		setDeleteError(null);
 		try {
 			const functions = getFunctions();
 			// Returns once the auth user is gone; the data purge carries on server-side
 			await foregroundCall(() => httpsCallable(functions, CloudFunction.DELETE_ACCOUNT)({}));
+			if (user) await clearLocalProfile(user.uid);
 			await signOut();
 		} catch (err: any) {
 			recordError(
@@ -309,7 +315,7 @@ export default function SettingsScreen() {
 			setDeleteError(err.message || "Failed to delete account.");
 			setDeletingAccount(false);
 		}
-	}, [signOut]);
+	}, [signOut, user]);
 
 	return (
 		// Swipe right from anywhere slides the page off, back to the profile
@@ -326,6 +332,37 @@ export default function SettingsScreen() {
 					<View style={styles.headerSpacer} />
 				</View>
 				<View style={styles.section}>
+					<Text style={styles.sectionTitle}>Preferences</Text>
+					<TouchableOpacity style={styles.row} onPress={() => navigation.navigate(Route.APPEARANCE)}>
+						<Text style={styles.rowText}>Appearance</Text>
+					</TouchableOpacity>
+					<TouchableOpacity
+						style={styles.row}
+						onPress={() => navigation.navigate(Route.PROFILE_PREFS)}
+					>
+						<Text style={styles.rowText}>Profile</Text>
+					</TouchableOpacity>
+					<TouchableOpacity
+						style={styles.row}
+						onPress={() => navigation.navigate(Route.HOME_PREFS)}
+					>
+						<Text style={styles.rowText}>Home</Text>
+					</TouchableOpacity>
+					<TouchableOpacity
+						style={styles.row}
+						onPress={() => navigation.navigate(Route.CALENDAR_PREFS)}
+					>
+						<Text style={styles.rowText}>Calendar</Text>
+					</TouchableOpacity>
+					<TouchableOpacity
+						style={styles.row}
+						onPress={() => navigation.navigate(Route.NOTIFICATIONS)}
+					>
+						<Text style={styles.rowText}>Notifications</Text>
+					</TouchableOpacity>
+				</View>
+
+				<View style={styles.section}>
 					<Text style={styles.sectionTitle}>Data</Text>
 					<TouchableOpacity
 						style={styles.row}
@@ -337,7 +374,7 @@ export default function SettingsScreen() {
 					</TouchableOpacity>
 					<TouchableOpacity
 						style={styles.row}
-						onPress={() => setExportSheetVisible(true)}
+						onPress={() => requireOnline() && setExportSheetVisible(true)}
 						disabled={!!exporting}
 					>
 						<Text style={styles.rowText}>Export My Data</Text>
@@ -376,6 +413,7 @@ export default function SettingsScreen() {
 					<TouchableOpacity
 						style={styles.row}
 						onPress={() => {
+							if (!requireOnline()) return;
 							setDeleteError(null);
 							setDeleteVisible(true);
 						}}
@@ -397,8 +435,12 @@ export default function SettingsScreen() {
 					hint="You can sign back in any time — your watchlist and history stay saved."
 					confirmLabel="Log Out"
 					onConfirm={() => {
+						// Signing back in needs a connection: offline it would lock the user out of
+						// the cached app until they're online again
+						if (!requireOnline()) return;
 						setLogoutVisible(false);
 						signOut();
+
 					}}
 					onClose={() => setLogoutVisible(false)}
 				/>
@@ -521,11 +563,13 @@ function UpdateTestSection() {
 			{row("Stop Simulation", () => simulate(null), !simulation)}
 			{row("Reset \"Not Now\"", clearSkip)}
 			{row("Show Update Notification", () => offered && showUpdateNotification(offered), !offered)}
+			{row("Schedule Fake Airing In 2 Min", () => scheduleFakeAiring().catch(() => {}))}
+			{row("Send Sample Alerts", () => sendSampleAlerts().catch(() => {}))}
 		</View>
 	);
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
 	container: {
 		flex: 1,
 		backgroundColor: colors.background,
@@ -578,4 +622,4 @@ const styles = StyleSheet.create({
 		fontSize: 15,
 		color: colors.destructiveRed,
 	},
-});
+}));

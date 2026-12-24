@@ -15,9 +15,9 @@ import java.io.File
 /**
  * The app's own update notifications, drawn with custom layouts so they wear its theme (Android
  * picks every colour itself in the standard templates):
- *  - offer: "V x.y.z is available" + notes, a red Install button (starts UpdateDownloadService)
+ *  - offer: "Version x.y.z is ready" + notes, a red Upgrade button (starts UpdateDownloadService)
  *  - progress (the service's foreground card): dark, white text, red bar, red Cancel; expanded,
- *    the drawer's dial spins above the bar
+ *    the drawer's dial spins beside the numbers
  *  - downloaded: "Tap to install" + a red Install button, straight to Android's installer
  */
 object UpdateNotifications {
@@ -65,14 +65,21 @@ object UpdateNotifications {
     }
   }
 
-  private fun card(context: Context, layout: Int, title: String, body: String, action: String, onAction: PendingIntent?) =
+  private fun card(context: Context, layout: Int, title: String, body: String, action: String, onAction: PendingIntent?, size: String = "") =
     RemoteViews(context.packageName, layout).apply {
       setTextViewText(R.id.update_title, title)
       setTextViewText(R.id.update_body, body)
       setViewVisibility(R.id.update_body, if (body.isBlank()) android.view.View.GONE else android.view.View.VISIBLE)
       setTextViewText(R.id.update_action, action)
+      if (layout == R.layout.update_card_big) {
+        setTextViewText(R.id.update_size, size)
+        setViewVisibility(R.id.update_size, if (size.isBlank()) android.view.View.GONE else android.view.View.VISIBLE)
+      }
       if (onAction != null) setOnClickPendingIntent(R.id.update_action, onAction)
     }
+
+  /** "61 MB"; empty when the release doesn't say */
+  private fun sizeText(bytes: Long) = if (bytes > 0) "${maxOf(1L, Math.round(bytes / 1_048_576.0))} MB" else ""
 
   private fun notify(context: Context, builder: NotificationCompat.Builder) {
     if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
@@ -85,8 +92,8 @@ object UpdateNotifications {
 
   fun showOffer(context: Context, version: String, notes: String, apkUrl: String, size: Long) {
     ensureChannel(context)
-    val title = "v$version is available"
-    val body = notes.lineSequence().firstOrNull { it.isNotBlank() } ?: "Tap Install to download the update."
+    val title = "Version $version is ready"
+    val body = notes.lineSequence().firstOrNull { it.isNotBlank() } ?: "Tap Upgrade to download the update."
     val install = serviceIntent(context, UpdateDownloadService.ACTION_DOWNLOAD) {
       putExtra(UpdateDownloadService.EXTRA_URL, apkUrl)
       putExtra(UpdateDownloadService.EXTRA_VERSION, version)
@@ -99,8 +106,8 @@ object UpdateNotifications {
       .setContentTitle(title)
       .setContentText(body)
       .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-      .setCustomContentView(card(context, R.layout.update_card_small, title, body, "Install", install))
-      .setCustomBigContentView(card(context, R.layout.update_card_big, title, notes.trim().ifEmpty { body }, "Install", install))
+      .setCustomContentView(card(context, R.layout.update_card_small, title, body, "Upgrade", install))
+      .setCustomBigContentView(card(context, R.layout.update_card_big, title, notes.trim().ifEmpty { body }, "Upgrade", install, sizeText(size)))
       .setContentIntent(openApp(context))
       .setAutoCancel(true)
     notify(context, builder)
@@ -110,12 +117,13 @@ object UpdateNotifications {
   fun progress(context: Context, version: String, percent: Int, detail: String): android.app.Notification {
     ensureChannel(context)
     val cancel = serviceIntent(context, UpdateDownloadService.ACTION_CANCEL)
+    val title = if (version.isBlank()) "Downloading" else "Downloading $version"
     fun views(layout: Int) = RemoteViews(context.packageName, layout).apply {
-      setTextViewText(R.id.update_title, if (layout == R.layout.update_progress_big) "Upgrading" else "Downloading v$version")
-      setTextViewText(R.id.update_percent, detail)
+      setTextViewText(R.id.update_title, title)
+      setTextViewText(R.id.update_percent, "$percent%")
       setProgressBar(R.id.update_progress, 100, percent, false)
       if (layout == R.layout.update_progress_big) {
-        setTextViewText(R.id.update_version, "Downloading v$version")
+        setTextViewText(R.id.update_detail, detail)
         setOnClickPendingIntent(R.id.update_action, cancel)
       }
     }
@@ -123,7 +131,7 @@ object UpdateNotifications {
       .setSmallIcon(smallIcon(context))
       .setColor(CARD_DARK)
       .setColorized(true)
-      .setContentTitle("Upgrading")
+      .setContentTitle(title)
       .setStyle(NotificationCompat.DecoratedCustomViewStyle())
       .setCustomContentView(views(R.layout.update_progress_small))
       .setCustomBigContentView(views(R.layout.update_progress_big))
@@ -150,7 +158,7 @@ object UpdateNotifications {
       context, 11, installIntent(context, apkFile(context)),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
-    val title = "v$version downloaded"
+    val title = "Version $version downloaded"
     // The red Install says what to do: the card shows the release notes, no "Tap to install"
     val firstLine = notes.lineSequence().firstOrNull { it.isNotBlank() } ?: ""
     val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -214,7 +222,7 @@ object UpdateNotifications {
    */
   fun cleanupInstalledApk(context: Context) {
     if (UpdateDownloadService.downloading) return
-    File(context.cacheDir, "$APK_FILE.part").delete()
+    context.cacheDir.listFiles { f -> f.name.startsWith(APK_FILE) && f.name.endsWith(".part") }?.forEach { it.delete() }
     val apk = apkFile(context)
     if (!apk.exists()) return
     val pm = context.packageManager

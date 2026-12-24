@@ -15,6 +15,7 @@ import {
 	insertWatchedEpisodeCache,
 	insertWatchedMovieCache,
 	isShowVisible,
+	pendingRelease,
 	sortByPriority,
 	useUpcomingMutations,
 	incrementDailyWatch,
@@ -40,7 +41,26 @@ import {
 	isFinaleEpisode,
 	adjacentPointer,
 } from "../../../utils";
-import { mergeCachedShows, promoteShows } from "../../../utils/watchlistOrder";
+import { findNextEpisodeInCatalog } from "../../../utils/nextEpisode";
+import {
+	addAiredCards,
+	unreachedCount,
+	mergeCachedShows,
+	promoteShows,
+	showCardIds,
+	unseenCardIds,
+	changedCardCount,
+	isBulkCardChange,
+	cardEntryMode,
+	cardEntryOrder,
+	type CardRelease,
+} from "../../../utils/watchlistOrder";
+import {
+	CARD_ENTRY_MAX_PENDING_MS,
+	CARD_ENTRY_RUN_MS,
+	CardEntryMode,
+	PENDING_CARD_LIMIT,
+} from "../../../enums";
 import { coldStartHistory, safeHistory } from "../../../utils/watchedHistory";
 import {
 	MediaType,
@@ -51,9 +71,10 @@ import {
 	WatchedMovie,
 } from "../../../types";
 import type { WatchlistListItem } from "../../../types/watchlist";
-import { nextEpisodeAirStamp } from "../../../utils/airTime";
+import { hasAired, nextEpisodeAirStamp } from "../../../utils/airTime";
 import { fetchEpisodeRuntime } from "../../../services/tmdb";
 import { useAuthStore } from "../../../stores";
+import { requireOnline } from "../../../utils/requireOnline";
 import { batchEndOffsets, staggerFinishTimes } from "../../../utils/stagger";
 
 /** Only schedule the air-time re-check for episodes airing within a day */
@@ -61,8 +82,17 @@ const AIR_RECHECK_MAX_MS = 86_400_000;
 /** Between arming the card glide for cards reaching their air time and showing them: armed in
  *  the same commit as the move, the glide didn't run (the rows jumped) */
 const AIR_ARM_LEAD_MS = 120;
+/** A card that joined at launch is held until the first load is over, then this long: with the
+ *  launch's work still running, the rows took their new place frames before their glide started */
+const CARD_RELEASE_QUIET_MS = 500;
+/** Longest it's held if the first load never reports finished */
+const CARD_RELEASE_MAX_HOLD_MS = 8000;
+/** Longest it then waits for the JS thread to go idle */
+const CARD_RELEASE_MAX_WAIT_MS = 2000;
 
 const ACTIVE_CACHE_LIMIT = 100;
+/** Fewer cards than this on "What's Up Next" → load the next tracking page */
+const AUTO_LOAD_MIN_CARDS = 10;
 
 /** Compute remaining aired episodes after nextEp */
 function computeRemaining(item: EnrichedTrackingItem, today: string): number | null {
@@ -70,51 +100,17 @@ function computeRemaining(item: EnrichedTrackingItem, today: string): number | n
 	const catalog = item.catalogShow;
 	if (!nextEp || !catalog?.seasons) return null;
 	let count = 0;
+	const now = Date.now();
 	for (const s of catalog.seasons) {
 		if (s.seasonNumber < nextEp.season) continue;
 		for (const e of s.episodes) {
 			if (s.seasonNumber === nextEp.season && e.episodeNumber <= nextEp.episode) continue;
-			if (e.airDate && e.airDate <= today) count++;
+			// Same aired test as the card's own visibility (exact time first, else the day): a
+			// sibling released with the next episode counts the moment that one shows
+			if (hasAired(e.airStamp, e.airDate, today, now)) count++;
 		}
 	}
 	return count > 0 ? count : null;
-}
-
-/** Find the episode after a given one in catalog */
-function findNextEpisodeInCatalog(
-	catalog: any,
-	season: number,
-	episode: number,
-): {
-	season: number;
-	episode: number;
-	title: string | null;
-	airDate: string | null;
-	runtime: number;
-} | null {
-	const catalogSeason = catalog?.seasons?.find((s: any) => s.seasonNumber === season);
-	const nextInSeason = catalogSeason?.episodes?.find((e: any) => e.episodeNumber === episode + 1);
-	if (nextInSeason) {
-		return {
-			season,
-			episode: nextInSeason.episodeNumber,
-			title: nextInSeason.title || null,
-			airDate: nextInSeason.airDate || null,
-			runtime: nextInSeason.runtime || 0,
-		};
-	}
-	const nextCatalogSeason = catalog?.seasons?.find((s: any) => s.seasonNumber === season + 1);
-	if (nextCatalogSeason?.episodes?.length > 0) {
-		const ep = nextCatalogSeason.episodes[0];
-		return {
-			season: season + 1,
-			episode: ep.episodeNumber ?? 1,
-			title: ep.title || null,
-			airDate: ep.airDate || null,
-			runtime: ep.runtime || 0,
-		};
-	}
-	return null;
 }
 
 /** Build a flat card item with all computed fields baked in */
@@ -166,6 +162,8 @@ function restoreQuery(queryClient: QueryClient, key: readonly unknown[], before:
 }
 
 export type CardItem = ReturnType<typeof buildCardItem>;
+/** A card saved with the watchlist before its episode was out */
+type PendingCard = CardRelease & { card: CardItem };
 
 /**
  * Daily reorder: cached cards whose next episode has aired since the cache was
@@ -240,6 +238,21 @@ export type CacheableWatchlistListItem =
 			posterPath: string | null;
 			tmdbId: number;
 	  };
+
+/** Rows and what they show that a change can animate (order, cards' episodes, watch counts) */
+function listShapeKey(list: readonly CacheableWatchlistListItem[]): string {
+	return list
+		.map((i) =>
+			i.type === "sectionHeader"
+				? `h${i.title}`
+				: i.type === "show"
+					? `s${i.card.tmdbId}:${i.card.nextEpisode?.season ?? 0}-${i.card.nextEpisode?.episode ?? 0}`
+					: i.type === "watchedEpisode"
+						? `e${i.episode.id}:${i.episode.watchCount ?? 0}`
+						: `m${i.movie.id}:${i.movie.watchCount ?? 0}`,
+		)
+		.join("|");
+}
 
 export function useWatchlistData(userId: string | undefined) {
 	const {
@@ -339,7 +352,10 @@ export function useWatchlistData(userId: string | undefined) {
 	const [cachedList, setCachedList] = useState<CacheableWatchlistListItem[] | null>(null);
 	const [reordering, setReordering] = useState(false);
 	const cacheRestored = useRef(false);
-	const cachedActiveCount = useRef(0);
+	// The saved list's show cards (tmdb ids), set once at restore
+	const savedShowIds = useRef<ReadonlySet<number>>(new Set());
+	// The saved list's cards, until the live pages have caught up with it (null after)
+	const [savedCardIds, setSavedCardIds] = useState<ReadonlySet<number> | null>(null);
 
 	useEffect(() => {
 		if (!userId || cacheRestored.current) return;
@@ -356,20 +372,39 @@ export function useWatchlistData(userId: string | undefined) {
 				}
 
 				const today = todayStr();
+				// Episodes that came out while the app was closed: drawn with the first frame
+				const pending: PendingCard[] = cached.pending ?? [];
+				const isOut = (p: PendingCard) => hasAired(p.airStamp, p.airDate, today);
+				const aired = pending
+					.filter(isOut)
+					.sort((a, b) => (b.airDate ?? "").localeCompare(a.airDate ?? ""))
+					.map((p) => ({ type: "show" as const, card: { ...p.card, remaining: null } }));
+				const savedList: CacheableWatchlistListItem[] = addAiredCards<CacheableWatchlistListItem>(
+					cached.list,
+					aired,
+					{ type: "sectionHeader", title: "What's Up Next" },
+				);
 				if (cached.date === today) {
 					// Same day — use cache as-is
-					setCachedList(cached.list);
-					cachedActiveCount.current = cached.list.filter((i: any) => i.type === "show").length;
+					setCachedList(savedList);
+					savedShowIds.current = showCardIds(savedList);
+					setSavedCardIds(savedShowIds.current);
 				} else {
 					// Different day — reorder: promote newly-airable shows to top
 					setReordering(true);
-					const reordered = reorderCachedList(cached.list, today);
+					const reordered = reorderCachedList(savedList, today);
 					setCachedList(reordered);
-					cachedActiveCount.current = reordered.filter((i: any) => i.type === "show").length;
+					savedShowIds.current = showCardIds(reordered);
+					setSavedCardIds(savedShowIds.current);
 					// Persist with today's date
 					AsyncStorage.setItem(
 						CacheKey.WATCHLIST_ACTIVE,
-						JSON.stringify({ userId, date: today, list: reordered }),
+						JSON.stringify({
+							userId,
+							date: today,
+							list: reordered,
+							pending: pending.filter((p) => !isOut(p)),
+						}),
 					).catch(() => {});
 					setReordering(false);
 				}
@@ -466,6 +501,9 @@ export function useWatchlistData(userId: string | undefined) {
 
 	// Re-check visibility when the next not-yet-aired episode reaches its air time (within a day)
 	const [airClock, setAirClock] = useState(0);
+	// Cards that reached their air time together, waiting to come in one at a time (the entry
+	// queue below); a catch-up of WATCHLIST_BULK_CHANGE_CARDS or more comes in as one swap instead
+	const [airQueue, setAirQueue] = useState<ReadonlySet<number>>(new Set());
 	useEffect(() => {
 		const now = Date.now();
 		let next = Infinity;
@@ -478,13 +516,18 @@ export function useWatchlistData(userId: string | undefined) {
 		if (next - now > AIR_RECHECK_MAX_MS) return;
 		const timer = setTimeout(
 			() => {
-				// Cards this re-check brings into "What's Up Next" grow in (noted before the list sees
-				// them — it picks its animations while rendering the new rows)
-				for (const item of items) {
-					if (!isShowVisible(item)) continue;
-					const stamp = nextEpisodeAirStamp(item.nextEpisode, item.catalogShow);
-					const t = stamp ? Date.parse(stamp) : NaN;
-					if (t > now) noteListChange(item.tmdbId);
+				// Cards this re-check brings into "What's Up Next" wait in the entry queue, which lets
+				// them in one at a time (each grows in); a catch-up comes in as one swap
+				const joining = items
+					.filter((item) => {
+						if (!isShowVisible(item)) return false;
+						const stamp = nextEpisodeAirStamp(item.nextEpisode, item.catalogShow);
+						const t = stamp ? Date.parse(stamp) : NaN;
+						return t > now;
+					})
+					.map((item) => item.tmdbId);
+				if (cardEntryMode(joining.length) === CardEntryMode.STAGED) {
+					setAirQueue((prev) => new Set([...prev, ...joining]));
 				}
 				showTimer = setTimeout(() => setAirClock((c) => c + 1), AIR_ARM_LEAD_MS);
 			},
@@ -646,7 +689,22 @@ export function useWatchlistData(userId: string | undefined) {
 
 	// The live pages have caught up with last session's list (or there are no more pages): the
 	// saved cards can stop holding the bottom of the list
-	const liveCaughtUp = !hasMoreTracking || sortedActive.length >= cachedActiveCount.current;
+	// Titles whose tracking doc has loaded this session (kept after a removal: it was reached)
+	const reachedIds = useRef(new Set<number>());
+	const reachedCount = useMemo(() => {
+		for (const i of items) reachedIds.current.add(i.tmdbId);
+		return reachedIds.current.size;
+	}, [items]);
+	// Saved cards whose page hasn't loaded yet. Counted by id, not by how many cards are shown: a
+	// card marked off made the live list one short of the saved one for good, the session never
+	// "caught up", the saved copy came back with its old episode and the list was never saved
+	// again (a restart showed it too, and its tap counted the episode twice)
+	const unreachedSaved = useMemo(
+		() => unreachedCount(savedShowIds.current, reachedIds.current),
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- refs, versioned by these
+		[reachedCount, cachedList],
+	);
+	const liveCaughtUp = !hasMoreTracking || unreachedSaved === 0;
 
 	// --- Persist list cache when live data updates (only cached tier, not volatile) ---
 	useEffect(() => {
@@ -691,12 +749,23 @@ export function useWatchlistData(userId: string | undefined) {
 			}
 		}
 
+		// Cards not out yet, ready for a launch after they air
+		const pending: PendingCard[] = items
+			.flatMap((item) => {
+				const release = pendingRelease(item);
+				if (!release) return [];
+				const { catalogShow: _catalogShow, ...card } = buildCardItem(item, todayStr());
+				return [{ ...release, card: card as CardItem }];
+			})
+			.sort((a, b) => (a.airDate ?? "~").localeCompare(b.airDate ?? "~"))
+			.slice(0, PENDING_CARD_LIMIT);
+
 		AsyncStorage.setItem(
 			CacheKey.WATCHLIST_ACTIVE,
-			JSON.stringify({ userId, date: todayStr(), list: cacheList }),
+			JSON.stringify({ userId, date: todayStr(), list: cacheList, pending }),
 		).catch(() => {});
 		if (cachedList) setCachedList(null);
-	}, [userId, allLoading, orderedLive, cachedList, liveCaughtUp, epHistory, movieHistory, hasMoreEps, hasMoreMovies]);
+	}, [userId, allLoading, orderedLive, items, cachedList, liveCaughtUp, epHistory, movieHistory, hasMoreEps, hasMoreMovies]);
 
 	// Confirmed by the live listeners: first load done, no page pending, none left
 	const liveExhausted = !allLoading && !loadingMoreTracking && !hasMoreTracking;
@@ -708,15 +777,131 @@ export function useWatchlistData(userId: string | undefined) {
 		).catch(() => {});
 	}, [userId, allLoading, loadingMoreTracking, hasMoreTracking]);
 
+	// A card the saved list didn't have (its episode aired while the app was closed) grows in like
+	// one reaching its air time. While it's held the list has its glide on (cardsHeld), so the rows
+	// can move with it when it's let through a moment later; shown at once, they jumped (AIR_ARM_LEAD_MS)
+	const [releasedCards, setReleasedCards] = useState<ReadonlySet<number>>(new Set());
+	const heldCards = useMemo(() => {
+		const unseen = unseenCardIds(savedCardIds, releasedCards, orderedLive);
+		if (unseen.size === 0 || !savedCardIds) return unseen;
+		// A big catch-up isn't held: the whole change lands as one list swap (WATCHLIST_BULK_CHANGE_CARDS)
+		const changes = changedCardCount(savedCardIds, showCardIds(orderedLive), liveCaughtUp);
+		return isBulkCardChange(changes) ? new Set<number>() : unseen;
+	}, [savedCardIds, releasedCards, orderedLive, liveCaughtUp]);
+	const firstLoadDone = !allLoading && liveCaughtUp;
+
+	// --- Entry queue: cards joining together come in one at a time ---
+	// Waiting: the launch's held cards and the ones that reached their air time together, in list
+	// order (cardEntryOrder: top first; ones the live list lost are dropped). Each is let through
+	// alone: noted (its grow-in + the rows' glide arm), shown, then the list is held still for its
+	// run (CARD_ENTRY_RUN_MS, `entryRun`) — anything that changes meanwhile (a live update, the
+	// user's own mark / unwatch) is shown when the run is over, and the next card waits a further
+	// run if that changed the list. Five or more waiting come in at once (one swap). A queue that
+	// keeps restarting lets everything in after CARD_ENTRY_MAX_PENDING_MS
+	const liveCardIds = useMemo(() => showCardIds(orderedLive), [orderedLive]);
+	const pendingEntry = useMemo(() => {
+		const all = new Set(heldCards);
+		for (const id of airQueue) if (liveCardIds.has(id)) all.add(id);
+		return all;
+	}, [heldCards, airQueue, liveCardIds]);
+	const entryOrder = useMemo(() => cardEntryOrder(pendingEntry, orderedLive), [pendingEntry, orderedLive]);
+	const entryKey = entryOrder.join();
+	const [entryRun, setEntryRun] = useState<number | null>(null);
+	const entryToken = useRef(0);
+	/** The list changed while the last run held it still: the next card waits a run */
+	const changedDuringRun = useRef(false);
+	/** When the list last changed shape (set below, where the shown list is worked out) */
+	const shapeChangedAt = useRef(0);
+	/** Launch held cards wait for the first load before the first one comes in */
+	const launchStarted = useRef(false);
+	// Read in the effect below through a ref: the set is rebuilt on every live update, and as a
+	// dependency it restarted the wait each time
+	const heldRef = useRef(heldCards);
+	heldRef.current = heldCards;
+	const letIn = useCallback((ids: readonly number[]) => {
+		setAirQueue((prev) => {
+			if (!ids.some((id) => prev.has(id))) return prev;
+			const next = new Set(prev);
+			for (const id of ids) next.delete(id);
+			return next;
+		});
+		setReleasedCards((prev) => new Set([...prev, ...ids]));
+	}, []);
+	useEffect(() => {
+		if (!entryKey || entryRun !== null) return;
+		const ids = entryKey.split(",").map(Number);
+		const launchWait = !launchStarted.current && ids.some((id) => heldRef.current.has(id));
+		const delay = launchWait
+			? firstLoadDone
+				? CARD_RELEASE_QUIET_MS
+				: CARD_RELEASE_MAX_HOLD_MS
+			: changedDuringRun.current
+				? CARD_ENTRY_RUN_MS
+				: 0;
+		let idle: number | undefined;
+		let armed: ReturnType<typeof setTimeout> | undefined;
+		const start = setTimeout(() => {
+			launchStarted.current = true;
+			changedDuringRun.current = false;
+			// A catch-up: all at once, no animation (the list sees a bulk change)
+			if (cardEntryMode(ids.length) === CardEntryMode.SWAP) {
+				letIn(ids);
+				return;
+			}
+			const id = ids[0];
+			noteListChange(id);
+			// Shown once the JS thread is free: on a busy one the card's view came about a second
+			// after the rows had moved, over a blank gap
+			const show = () => {
+				// Not on top of another change: one the list just took (a mark, a live update) gets
+				// its run first
+				const since = Date.now() - shapeChangedAt.current;
+				if (since < CARD_ENTRY_RUN_MS) {
+					armed = setTimeout(show, CARD_ENTRY_RUN_MS - since);
+					return;
+				}
+				entryToken.current += 1;
+				setEntryRun(entryToken.current);
+				letIn([id]);
+			};
+			armed = setTimeout(() => {
+				if (typeof requestIdleCallback === "function") {
+					idle = requestIdleCallback(show, { timeout: CARD_RELEASE_MAX_WAIT_MS });
+				} else show();
+			}, AIR_ARM_LEAD_MS);
+		}, delay);
+		return () => {
+			clearTimeout(start);
+			if (armed !== undefined) clearTimeout(armed);
+			if (idle !== undefined) cancelIdleCallback(idle);
+		};
+	}, [entryKey, entryRun, firstLoadDone, noteListChange, letIn]);
+	// Failsafe: nothing waits forever
+	useEffect(() => {
+		if (!entryKey) return;
+		const ids = entryKey.split(",").map(Number);
+		const t = setTimeout(() => letIn(ids), CARD_ENTRY_MAX_PENDING_MS);
+		return () => clearTimeout(t);
+	}, [entryKey, letIn]);
+	// A card added later in the session isn't one of these
+	useEffect(() => {
+		if (savedCardIds && !allLoading && liveCaughtUp && heldCards.size === 0) setSavedCardIds(null);
+	}, [savedCardIds, allLoading, liveCaughtUp, heldCards]);
+
 	// --- Effective display: blend cached shows + live previously watched ---
 	const rawDisplayList = useMemo(() => {
-		if (!cachedList) return orderedLive;
-		if (orderedLive.length === 0) return cachedList;
+		const live =
+			pendingEntry.size === 0
+				? orderedLive
+				: orderedLive.filter((i) => i.type !== "show" || !pendingEntry.has(i.card.tmdbId));
+		if (!cachedList) return live;
+		if (live.length === 0) return cachedList;
 		// Live pages arrive a few at a time: the saved cards they haven't reached yet keep their
 		// saved spot, so the list doesn't shrink to the first page and grow back (cards vanishing,
 		// then returning). They drop out as the live ones take over (liveCaughtUp)
-		return mergeCachedShows(cachedList, orderedLive);
-	}, [cachedList, orderedLive]);
+		return mergeCachedShows(cachedList, live, reachedIds.current);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- reachedIds is versioned by reachedCount
+	}, [cachedList, orderedLive, pendingEntry, reachedCount]);
 	const effectiveLoading = reordering || (allLoading && !cachedList);
 
 	// Apply optimistic card patches (and hide cards a mark just took off — leftUpNext)
@@ -734,19 +919,22 @@ export function useWatchlistData(userId: string | undefined) {
 		});
 	}, [rawDisplayList, optimisticCards, leftUpNext]);
 
-	// The live list caught up (the card's gone from it too) → stop hiding it, so a later unwatch
-	// brings it back
+	// The list caught up (the card's gone from what it would draw) → stop hiding it, so a later
+	// unwatch brings it back. Checked against the drawn list, not the live one: a card still drawn
+	// from the saved list (its live page not loaded yet) was never live, so the hide was dropped
+	// at once and the saved copy came back until the live doc arrived and took it off again
 	useEffect(() => {
 		if (leftUpNext.size === 0) return;
-		const live = new Set(sortedActive.map((i) => i.tmdbId));
-		const confirmed = [...leftUpNext].filter((id) => !live.has(id));
+		const drawn = new Set<number>();
+		for (const i of rawDisplayList) if (i.type === "show") drawn.add(i.card.tmdbId);
+		const confirmed = [...leftUpNext].filter((id) => !drawn.has(id));
 		if (confirmed.length === 0) return;
 		setLeftUpNext((prev) => {
 			const next = new Set(prev);
 			for (const id of confirmed) next.delete(id);
 			return next;
 		});
-	}, [sortedActive, leftUpNext]);
+	}, [rawDisplayList, leftUpNext]);
 
 	// Clear optimistic patches when listener provides matching data
 	useEffect(() => {
@@ -777,9 +965,44 @@ export function useWatchlistData(userId: string | undefined) {
 		});
 	}, [items, optimisticCards, loading]);
 
+	// A staged card's run: the list shown stays as it was when the card came in (with the
+	// promotions count the list animates marks by), so nothing lands mid-run; what changed
+	// meanwhile is shown when the run ends
+	const frozenRun = useRef<{ token: number; list: typeof displayList; promotions: number } | null>(
+		null,
+	);
+	if (entryRun === null) frozenRun.current = null;
+	else if (frozenRun.current?.token !== entryRun) {
+		frozenRun.current = { token: entryRun, list: displayList, promotions };
+	}
+	const shownList = frozenRun.current?.list ?? displayList;
+	const shownPromotions = frozenRun.current?.promotions ?? promotions;
+	const latestDisplay = useRef({ list: displayList, promotions });
+	latestDisplay.current = { list: displayList, promotions };
+	// When the list last changed shape (a staged card waits for a quiet list: see the entry queue)
+	const shownShape = `${promotions}|${listShapeKey(displayList)}`;
+	const lastShape = useRef(shownShape);
+	if (lastShape.current !== shownShape) {
+		lastShape.current = shownShape;
+		shapeChangedAt.current = Date.now();
+	}
+	useEffect(() => {
+		if (entryRun === null) return;
+		const t = setTimeout(() => {
+			const held = frozenRun.current;
+			changedDuringRun.current =
+				!!held &&
+				(held.promotions !== latestDisplay.current.promotions ||
+					listShapeKey(held.list) !== listShapeKey(latestDisplay.current.list));
+			setEntryRun(null);
+		}, CARD_ENTRY_RUN_MS);
+		return () => clearTimeout(t);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- the run's own timer
+	}, [entryRun]);
+
 	// --- Convert to WatchlistListItem for renderItem ---
 	const listData: WatchlistListItem[] = useMemo(() => {
-		return displayList.map((item) => {
+		return shownList.map((item) => {
 			if (item.type === "sectionHeader") return item;
 			if (item.type === "watchedMovie") {
 				const show =
@@ -821,16 +1044,15 @@ export function useWatchlistData(userId: string | undefined) {
 				item: item.card as unknown as EnrichedTrackingItem,
 			};
 		});
-	}, [displayList, showMap]);
+	}, [shownList, showMap]);
 
 	// --- Auto-load more if fewer visible items than cached ---
 	useEffect(() => {
-		const target = Math.max(10, cachedActiveCount.current);
 		if (
 			!loading &&
 			hasMoreTracking &&
 			!loadingMoreTracking &&
-			sortedActive.length < target &&
+			(sortedActive.length < AUTO_LOAD_MIN_CARDS || unreachedSaved > 0) &&
 			items.length > 0
 		) {
 			loadMoreTracking();
@@ -840,6 +1062,7 @@ export function useWatchlistData(userId: string | undefined) {
 		hasMoreTracking,
 		loadingMoreTracking,
 		sortedActive.length,
+		unreachedSaved,
 		items.length,
 		loadMoreTracking,
 	]);
@@ -856,6 +1079,7 @@ export function useWatchlistData(userId: string | undefined) {
 
 	const handleMarkWatched = useCallback(
 		async (item: EnrichedTrackingItem) => {
+			if (!requireOnline()) return;
 			if (!userId) return;
 			noteListChange(item.tmdbId);
 			// One frame for the list to arm its glide before this mark moves the cards
@@ -981,7 +1205,7 @@ export function useWatchlistData(userId: string | undefined) {
 				watchCount: markedCount(item.tmdbId),
 			});
 			try {
-				await markEpisodeWatched(
+				const counted = await markEpisodeWatched(
 					userId,
 					item.tmdbId,
 					currentEp.season,
@@ -993,7 +1217,16 @@ export function useWatchlistData(userId: string | undefined) {
 					false,
 					nextEpisodeName,
 					nextEpisodeAirDate,
+					{
+						firstWatchOnly:
+							item.status !== WatchStatus.REWATCHING && item.status !== WatchStatus.PAUSED_REWATCH,
+					},
 				);
+				// Already watched (a stale card): the pointer moved on, the row it has stays as it was
+				if (!counted) {
+					restoreQuery(queryClient, allEpsKey, allEpsBefore);
+					restoreQuery(queryClient, showEpsKey, showEpsBefore);
+				}
 
 				// Optimistic UI: apply nextNext as new next immediately
 				if (nextEpisode) {
@@ -1056,6 +1289,7 @@ export function useWatchlistData(userId: string | undefined) {
 
 	const handleMarkWatchedThrough = useCallback(
 		async (tmdbId: number, targetSeason: number, targetEpisode: number) => {
+			if (!requireOnline()) return;
 			if (!userId) return;
 			const item = items.find((i) => i.tmdbId === tmdbId);
 			if (!item || !item.catalogShow) return;
@@ -1166,6 +1400,7 @@ export function useWatchlistData(userId: string | undefined) {
 
 	const handleUnmarkEpisode = useCallback(
 		async (tmdbId: number, season: number, episode: number) => {
+			if (!requireOnline()) return;
 			if (!userId) return;
 			noteListChange(tmdbId);
 			const item = items.find((i) => i.tmdbId === tmdbId);
@@ -1256,6 +1491,7 @@ export function useWatchlistData(userId: string | undefined) {
 
 	const handleCarouselMarkWatched = useCallback(
 		async (tmdbId: number, season: number, episode: number, cardRuntime?: number | null) => {
+			if (!requireOnline()) return;
 			if (!userId) return;
 			const item = items.find((i) => i.tmdbId === tmdbId);
 			if (!item) return;
@@ -1318,6 +1554,7 @@ export function useWatchlistData(userId: string | undefined) {
 	/** Rewatch only: skip the current episode — pointer moves on, nothing marked watched */
 	const handleSkipEpisode = useCallback(
 		async (tmdbId: number, season: number, episode: number) => {
+			if (!requireOnline()) return;
 			if (!userId) return;
 			const item = items.find((i) => i.tmdbId === tmdbId);
 			if (!item || item.status !== WatchStatus.REWATCHING) return;
@@ -1395,6 +1632,7 @@ export function useWatchlistData(userId: string | undefined) {
 
 	const handleStopWatching = useCallback(
 		async (item: EnrichedTrackingItem) => {
+			if (!requireOnline()) return;
 			if (!userId) return;
 			// Noted before the write, in a render of its own: the card then leaves shrinking (app
 			// listMotion; web reads its exit animation from the card's last render before removal)
@@ -1412,6 +1650,7 @@ export function useWatchlistData(userId: string | undefined) {
 	// come back to. Its long press removes it from tracking instead (as its page's Remove)
 	const handleRemoveFromWatchlist = useCallback(
 		async (item: EnrichedTrackingItem) => {
+			if (!requireOnline()) return;
 			if (!userId) return;
 			noteLeftList(item.tmdbId);
 			await removeFromTracking(userId, item.tmdbId, item.mediaType);
@@ -1452,11 +1691,12 @@ export function useWatchlistData(userId: string | undefined) {
 		/** Cards that stayed on screen → heal their missing data (see useWatchlist) */
 		healShown,
 		listData,
-		promotions,
+		promotions: shownPromotions,
 		wasJustMarked,
 		wasJustLeft,
 		noteListChange,
 		listChangeArm,
+		cardsHeld: pendingEntry.size > 0 || entryRun !== null,
 		loading: effectiveLoading,
 		// Everything fetched (confirmed now, or by the last session while this one still loads):
 		// only then can an empty "What's Up Next" really mean "all caught up". Until then the

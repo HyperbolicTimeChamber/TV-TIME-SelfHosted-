@@ -62,14 +62,24 @@ import {
 } from "@react-native-firebase/messaging";
 import { getFirestore, doc, setDoc } from "@react-native-firebase/firestore";
 import { useAuthStore, useUiStore } from "./src/stores";
+import { useAppPrefsStore } from "./src/stores/appPrefsStore";
 import { handleUpdateMessage, subscribeToUpdates } from "./src/services/updateNotifications";
+import * as Notifications from "expo-notifications";
+import { handleAiringMessage } from "./src/services/airingScheduler";
+import { trackNotificationOpened } from "./src/services/mixpanel";
+import { useAiringReplan } from "./src/hooks/useAiringReplan";
+import { useAlertMarks } from "./src/hooks/useAlertMarks";
+import { handleAlertAction } from "./src/services/alertActionTask";
+import { alertTarget } from "./src/utils/airingPush";
 import UpdatePrompt, { useReleaseWatch, useUpdateForced } from "./src/components/UpdateGate";
 import LoginScreen from "./src/screens/LoginScreen";
 import ImportDataScreen from "./src/screens/ImportDataScreen";
-import AppNavigator from "./src/navigation/AppNavigator";
-import { OfflineOverlay } from "./src/components";
-import { colors } from "./src/theme";
-import { AppOpenSource, FATAL_AUTH_ERRORS, QueryKey } from "./src/enums";
+import AppNavigator, { openFromAlert } from "./src/navigation/AppNavigator";
+import { NoInternetModal } from "./src/components/modals";
+import { colors, themedStyles, useThemeVersion } from "./src/theme";
+import { AppOpenSource, FATAL_AUTH_ERRORS, OFFLINE_DELAY_MS, QueryKey } from "./src/enums";
+import { createConnectivityGate } from "./src/utils/connectivityGate";
+import { onReconnect, reportConnectivity, retryFailedQueries } from "./src/utils/reconnectRetry";
 import {
 	initMixpanel,
 	identifyUser,
@@ -77,6 +87,7 @@ import {
 	trackAppOpened,
 	flushAnalytics,
 } from "./src/services/mixpanel";
+import { setVersionUserProperties } from "./src/services/analytics";
 import appConfig from "./app.json";
 
 // Keep native splash visible until auth resolves
@@ -100,7 +111,8 @@ const queryClient = new QueryClient({
 // server before it could open
 queryClient.setQueryDefaults([QueryKey.WATCHED_EPISODES], { gcTime: Infinity });
 
-const PERSIST_PREFIXES = ["upcomingEpisodes", "catalog"];
+// Trending too: the Search page has something to show offline (cold start without a network)
+const PERSIST_PREFIXES: string[] = ["upcomingEpisodes", "catalog", QueryKey.TRENDING];
 
 const asyncStoragePersister = createAsyncStoragePersister({
 	storage: AsyncStorage,
@@ -155,12 +167,40 @@ async function verifySession(user: User) {
  */
 function AppContent() {
 	useReleaseWatch();
+	const alertUid = useAuthStore((s) => s.user?.uid ?? null);
+	useAiringReplan(alertUid);
+	useAlertMarks();
+	// A tapped alert → its title's page (or Upcoming); a cold start from one is handled once
+	useEffect(() => {
+		const open = (response: Notifications.NotificationResponse) => {
+			// A button on the alert: handled in place, no page to open
+			if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) {
+				handleAlertAction(response).catch(() => {});
+				return;
+			}
+			const target = alertTarget(response.notification.request.content.data);
+			if (!target) return;
+			trackNotificationOpened(target.alert);
+			openFromAlert(target.show);
+		};
+		const initial = Notifications.getLastNotificationResponse();
+		if (initial) {
+			open(initial);
+			Notifications.clearLastNotificationResponse();
+		}
+		const subscription = Notifications.addNotificationResponseReceivedListener(open);
+		return () => subscription.remove();
+	}, []);
 	// An update push while the app is open: notify here too (the background handler in index.ts only
 	// runs with the app in the background / closed, and the drawer only comes up on launch)
 	useEffect(
 		() =>
 			onMessage(getMessaging(), (message) => {
-				handleUpdateMessage(message);
+				handleAiringMessage(message)
+					.then((handled) => {
+						if (!handled) handleUpdateMessage(message);
+					})
+					.catch(() => {});
 			}),
 		[],
 	);
@@ -171,6 +211,8 @@ function AppContent() {
 				<AppScreens />
 			</View>
 			<UpdatePrompt />
+			{/* Offline actions (requireOnline) — browsing cached screens is never blocked */}
+			<NoInternetModal />
 		</>
 	);
 }
@@ -184,6 +226,12 @@ function AppScreens() {
 		userFlagsLoading,
 		hasCompletedImport,
 	} = useAuthStore();
+	// Which Home tab opens first and whether Calendar is on — read before the navigator mounts
+	const appPrefsLoaded = useAppPrefsStore((s) => s.loaded);
+	const calendarEnabled = useAppPrefsStore((s) => s.prefs.calendarEnabled);
+	useEffect(() => {
+		useAppPrefsStore.getState().load();
+	}, []);
 
 	// Listen for background add failures (CF rollback)
 	useEffect(() => {
@@ -207,7 +255,7 @@ function AppScreens() {
 		return <LoginScreen />;
 	}
 
-	if (appTmdbApiKeyLoading || userFlagsLoading) {
+	if (appTmdbApiKeyLoading || userFlagsLoading || !appPrefsLoaded) {
 		return (
 			<View style={styles.loading}>
 				<LoadingSpinner />
@@ -232,10 +280,10 @@ function AppScreens() {
 	}
 
 	return (
-		<>
-			<AppNavigator />
-			<OfflineOverlay />
-		</>
+		// Calendar on / off changes the number of tabs: the native pager can't take a page added or
+		// removed under it (its position fell out of step with the tab bar), so the navigator is
+		// rebuilt — it picks up its saved state, as on a theme change
+		<AppNavigator key={String(calendarEnabled)} />
 	);
 }
 
@@ -263,6 +311,9 @@ function SplashView() {
 }
 
 export default function App() {
+	// Remounts the app content on a theme change (styles and inline colors are read again); auth, queries
+	// and the navigation state live outside it
+	const themeVersion = useThemeVersion();
 	// Non-blocking: text falls back to the system font until these load
 	useFonts({ SmoochSans_400Regular, SmoochSans_500Medium, Handjet_800ExtraBold, VT323_400Regular });
 	const setUser = useAuthStore((s) => s.setUser);
@@ -270,6 +321,7 @@ export default function App() {
 
 	useEffect(() => {
 		initMixpanel();
+		setVersionUserProperties();
 		const appVersion = appConfig.expo.version;
 		const msg = getMessaging();
 
@@ -337,10 +389,20 @@ export default function App() {
 	}, [setUser]);
 
 	useEffect(() => {
+		// Offline only after OFFLINE_DELAY_MS without a break (handovers drop for ~0.6 s);
+		// null = not known yet, not offline. Read by requireOnline (actions only, never browsing)
+		const gate = createConnectivityGate(setConnected, OFFLINE_DELAY_MS);
 		const unsubscribeNet = NetInfo.addEventListener((state) => {
-			setConnected(state.isConnected ?? false);
+			gate.update(state.isConnected);
+			reportConnectivity(state.isConnected);
 		});
-		return unsubscribeNet;
+		// Back online: queries that failed with nothing to show load again (never ones with data)
+		const unsubscribeReconnect = onReconnect(() => void retryFailedQueries(queryClient));
+		return () => {
+			unsubscribeNet();
+			unsubscribeReconnect();
+			gate.dispose();
+		};
 	}, [setConnected]);
 
 	return (
@@ -359,14 +421,14 @@ export default function App() {
 						},
 					}}
 				>
-					<AppContent />
+					<AppContent key={themeVersion} />
 				</PersistQueryClientProvider>
 			</SafeAreaProvider>
 		</GestureHandlerRootView>
 	);
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
 	fill: { flex: 1 },
 	loading: {
 		flex: 1,
@@ -385,4 +447,4 @@ const styles = StyleSheet.create({
 		height: 120,
 	},
 	splashCredit: { position: "absolute", left: 0, right: 0 },
-});
+}));

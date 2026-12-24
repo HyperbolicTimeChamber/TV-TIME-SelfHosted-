@@ -14,12 +14,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { CommonActions, useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSearchInput } from "./useSearchInput";
-import { colors, spacing, typography } from "../../theme";
+import { colors, spacing, typography, themedStyles } from "../../theme";
 import { SearchStackParamList, Route } from "../../types";
 import { SEARCH_MAX_QUERY_LENGTH } from "../../enums";
 import { IoIosCloseCircle } from "../../components/HiIcons";
 import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { CLEAR_ICON_SIZE } from "./styles";
+import { requireOnline } from "../../utils/requireOnline";
 
 type NavProp = NativeStackNavigationProp<SearchStackParamList, Route.SEARCH_INPUT>;
 type RoutePropType = RouteProp<SearchStackParamList, Route.SEARCH_INPUT>;
@@ -55,7 +56,9 @@ export default function SearchInputScreen() {
 	const submitSearch = useCallback(
 		(term: string) => {
 			const trimmed = term.trim();
-			if (!trimmed) return;
+			// Offline: stay on the box (no empty results page), popup from requireOnline
+			if (!trimmed || !requireOnline()) return;
+
 			addToHistory(trimmed);
 			let went = false;
 			const go = () => {
@@ -192,7 +195,7 @@ export default function SearchInputScreen() {
 	);
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
 	container: {
 		flex: 1,
 		backgroundColor: colors.background,
@@ -268,4 +271,4 @@ const styles = StyleSheet.create({
 		color: colors.text,
 		flex: 1,
 	},
-});
+}));

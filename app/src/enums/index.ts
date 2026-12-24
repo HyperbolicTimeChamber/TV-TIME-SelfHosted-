@@ -72,6 +72,10 @@ export enum CacheKey {
 	USER_STATS = "profile_stats_cache",
 	HIDE_UNRELEASED_MODAL = "hideUnreleasedMovieModal",
 	IMPORT_IN_PROGRESS = "import_in_progress",
+	/** Saved theme + accent choice (JSON) */
+	THEME_PREFS = "theme_prefs_v1",
+	/** + uid — Profile settings (lists on the profile, completed rows) as JSON; read from the user doc, kept for an instant first render */
+	PROFILE_PREFS = "profile_prefs_v1:",
 	/** Prefix; the uid is appended. Import screen done/skipped, kept on the device in case the Firestore write fails */
 	IMPORT_DONE = "import_done_",
 	/** Legacy: the whole catalog as one ~2MB value — Android couldn't read it back. Deleted on start */
@@ -127,7 +131,29 @@ export enum CacheKey {
 	MIXPANEL_PROFILE = "mixpanel_profile_v1:",
 	/** `${tmdbId}_${season}` → ms TMDB was last asked for Upcoming's placeholder titles */
 	UPCOMING_TITLE_CHECKS = "upcoming_title_checks_v1",
+	/** Per-device alert switches (JSON, notifyPrefs) — premieres, new episodes, movie reminders, digest, quiet hours */
+	NOTIFY_PREFS = "notify_prefs_v1",
+	/** Per title the status + seasons the alert scheduler last saw (JSON; diffed for ended / new-season alerts) */
+	NOTIFY_SEEN = "notify_seen_v1",
+	/** Doc ids of the titles this device follows as FCM topics `title-{docId}` (JSON string[]) */
+	TITLE_TOPICS = "title_topics_v1",
+	/** Air-time corrections pushed by notifyAirings (JSON AiringOverride[]), dropped once past */
+	AIRING_OVERRIDES = "airing_overrides_v1",
+	/** The signed-in uid the alerts are planned for — the background task has no auth session yet */
+	AIRING_UID = "airing_uid_v1",
+	/** Per-device Home / Calendar settings (JSON AppPrefs) */
+	APP_PREFS = "app_prefs_v1",
+	/** + uid — the name and profile photo chosen on this device (JSON LocalProfile), never uploaded */
+	LOCAL_PROFILE = "local_profile_v1:",
 }
+
+/** Settings -> Calendar "load ahead": 0 = the current month, else this many days from today, in steps */
+export const CALENDAR_LOAD_STEP = 10;
+export const CALENDAR_LOAD_MAX = 100;
+/** Name / photo kept on this device (Settings -> Profile, profile photo viewer) */
+export const DISPLAY_NAME_MAX = 40;
+export const PROFILE_NAME_FALLBACK = "User";
+export const PROFILE_PHOTO_MAX_BYTES = 15 * 1024 * 1024;
 
 export enum QueryKey {
 	WATCHED_EPISODES = "watchedEpisodes",
@@ -141,6 +167,8 @@ export enum QueryKey {
 	TITLE_LOGO = "titleLogo",
 	CUSTOM_LISTS = "customLists",
 	TITLE_INFO = "titleInfo",
+	/** + tmdbId — a movie's runtime / director / overview for the add sheet */
+	MOVIE_SHEET = "movieSheet",
 	/** + tmdbId, mediaType, region — a title's info page extras (titleExtras CF) */
 	TITLE_EXTRAS = "titleExtras",
 	/** The viewer's country (IP lookup, else the device locale) */
@@ -168,6 +196,20 @@ export enum TmdbStudioType {
 /** Info page pills, longest first — a pill shows the first that fits on one line */
 export const MARK_WATCHED_LABELS = ["Mark as Watched", "Mark Watched", "Watched"] as const;
 export const ADD_TO_WATCHLIST_LABELS = ["+ Add to Watchlist", "+ Watchlist", "+ Add"] as const;
+
+/**
+ * Services whose own titles stream on them in every country: a studio / network name matching
+ * `studio` puts `provider` (TMDB's watch provider: id, name, logo) into Where to Watch even where
+ * TMDB doesn't list it for the viewer's region
+ */
+export const ORIGINAL_SERVICES: readonly { studio: RegExp; provider: { id: number; name: string; logo: string } }[] = [
+	{ studio: /^netflix\b/i, provider: { id: 8, name: "Netflix", logo: "/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg" } },
+	{
+		// Amazon Studios, Amazon MGM Studios, the Prime Video / Amazon Prime Video networks
+		studio: /^(amazon (mgm )?studios|(amazon )?prime video)$/i,
+		provider: { id: 9, name: "Amazon Prime Video", logo: "/pvske1MyAoymrs5bguRfVqYiM9a.jpg" },
+	},
+];
 
 /**
  * Where to Watch: where a service's button goes, by its short display name (lowercase). `search`
@@ -219,7 +261,10 @@ export const PROVIDER_LINKS: Record<
 		androidPackage: "com.hulu.plus",
 	},
 	peacock: { home: "https://www.peacocktv.com/", androidPackage: "com.peacocktv.peacockandroid" },
-	"peacock premium": { home: "https://www.peacocktv.com/", androidPackage: "com.peacocktv.peacockandroid" },
+	"peacock premium": {
+		home: "https://www.peacocktv.com/",
+		androidPackage: "com.peacocktv.peacockandroid",
+	},
 	crunchyroll: {
 		search: "https://www.crunchyroll.com/search?q={q}",
 		home: "https://www.crunchyroll.com/",
@@ -283,6 +328,14 @@ export const COUNTRY_LOOKUP_TIMEOUT_MS = 3000;
 export const USER_REGION_TTL_MS = 24 * 60 * 60 * 1000;
 /** A title's extras change rarely: a CF answer is reused this long in a session */
 export const TITLE_EXTRAS_STALE_MS = 24 * 60 * 60 * 1000;
+/** A just-added movie's credits are fetched in the background; after this the info page stops showing credit placeholders */
+export const CREDITS_GIVE_UP_MS = 10000;
+/** An info page's extras still loading after this long: one "taking longer than usual" note appears (the call is never aborted) */
+export const SLOW_LOAD_MS = 6000;
+/** TMDB crew job of a movie's director */
+export enum CrewJob {
+	DIRECTOR = "Director",
+}
 /** Longest search the searchTitles CF takes (functions SEARCH_MAX_QUERY_LENGTH) */
 export const SEARCH_MAX_QUERY_LENGTH = 100;
 /** Longest cast search the titleCastPage CF takes (functions CAST_SEARCH_MAX_LENGTH) */
@@ -323,6 +376,12 @@ export const ADD_TO_LIST_SUBTITLE = "Organise titles into custom lists.";
 export const CUSTOM_LIST_MAX = 50;
 /** Custom lists the profile shows under Lists (the biggest), after the Recently Watched row */
 export const PROFILE_LIST_COUNT = 5;
+/** Range of the Profile settings stepper (0 = no lists under Recently Watched) */
+export const PROFILE_LIST_COUNT_MIN = 0;
+export const PROFILE_LIST_COUNT_MAX = 10;
+/** users/{uid} fields behind the Profile settings (mirrored in firestore.rules) */
+export const PROFILE_LIST_COUNT_FIELD = "profileListCount";
+export const PROFILE_SHOW_COMPLETED_FIELD = "profileShowCompleted";
 /** Posters in the profile's Recently Watched row */
 export const RECENTLY_WATCHED_COUNT = 15;
 /** The list every user starts with — a normal list, renamable and deletable */
@@ -573,6 +632,12 @@ export enum Route {
 	CALENDAR_MAIN = "CalendarMain",
 	PROFILE_MAIN = "ProfileMain",
 	SETTINGS = "Settings",
+	APPEARANCE = "Appearance",
+	NOTIFICATIONS = "Notifications",
+	NOTIFICATION_TITLES = "NotificationTitles",
+	PROFILE_PREFS = "ProfilePrefs",
+	HOME_PREFS = "HomePrefs",
+	CALENDAR_PREFS = "CalendarPrefs",
 	WATCH_HISTORY = "WatchHistory",
 	IMPORT_DATA = "ImportData",
 	LIST_DETAIL = "ListDetail",
@@ -596,6 +661,16 @@ export enum ReleaseChannel {
 	PROD = "prod",
 }
 
+/** Analytics label for a build with no release channel (local / dev build, never published) */
+export const LOCAL_RELEASE_CHANNEL = "local";
+
+/** Version fields on analytics: Mixpanel super properties + Firebase Analytics user properties */
+export enum VersionProperty {
+	APP_VERSION = "app_version",
+	APP_BUILD = "app_build",
+	RELEASE_CHANNEL = "release_channel",
+}
+
 /** config/app field holding the minimum build number per channel (set by CI on [force-update]) */
 export const MIN_BUILD_FIELD: Record<ReleaseChannel, string> = {
 	[ReleaseChannel.DEV]: "minBuildDev",
@@ -616,13 +691,14 @@ export const LATEST_RELEASE_PAGE =
 	"https://github.com/HyperbolicTimeChamber/TV-TIME-SelfHosted-/releases/latest";
 
 /** The channel this build checks for updates: CI's, or dev in a local dev build (test flow) */
-export const UPDATE_CHANNEL: ReleaseChannel | null =
-	(Object.values(ReleaseChannel) as string[]).includes(RELEASE_CHANNEL)
-		? (RELEASE_CHANNEL as ReleaseChannel)
-		: // Web has no __DEV__ (and no updates)
-			(globalThis as { __DEV__?: boolean }).__DEV__
-			? ReleaseChannel.DEV
-			: null;
+export const UPDATE_CHANNEL: ReleaseChannel | null = (
+	Object.values(ReleaseChannel) as string[]
+).includes(RELEASE_CHANNEL)
+	? (RELEASE_CHANNEL as ReleaseChannel)
+	: // Web has no __DEV__ (and no updates)
+		(globalThis as { __DEV__?: boolean }).__DEV__
+		? ReleaseChannel.DEV
+		: null;
 
 /** FCM topic a channel's new-version pushes go to (CI sends `{ type: APP_UPDATE_MESSAGE }`) */
 export const UPDATE_TOPIC: Record<ReleaseChannel, string> = {
@@ -634,6 +710,119 @@ export const UPDATE_REQUIRED_MESSAGE = "update-required";
 /** FCM data `type` of a new-version push */
 export const APP_UPDATE_MESSAGE = "app_update";
 
+/** FCM data `type` of notifyAirings' day-ahead correction push (functions NotificationType.AIRING) */
+export const AIRING_MESSAGE = "airing";
+/** FCM topic prefix: this device follows `title-{docId}` for every title it tracks (functions TITLE_TOPIC_PREFIX) */
+export const TITLE_TOPIC_PREFIX = "title-";
+/** One FCM instance may follow this many topics */
+export const TITLE_TOPIC_MAX = 2000;
+/** Topic (un)subscribes run this many at a time */
+export const TITLE_TOPIC_BATCH = 5;
+/** Android notification channel of the airing alerts */
+export const AIRING_CHANNEL = "airings";
+/** expo-background-task task that re-plans the alerts once a day */
+export const AIRING_TASK = "airing-replan";
+/** The daily task's minimum interval, in minutes (WorkManager; a minimum, not a schedule) */
+export const AIRING_TASK_MINUTES = 24 * 60;
+/** Alerts are planned this many days ahead */
+export const AIRING_HORIZON_DAYS = 30;
+/** At most this many scheduled notifications (the reopen nudge included) */
+export const AIRING_CAP = 60;
+/** Quiet hours: alerts landing from this local hour … */
+export const AIRING_QUIET_START_HOUR = 22;
+/** … until this one wait for AIRING_MORNING_HOUR */
+export const AIRING_QUIET_END_HOUR = 8;
+/** Deferred, movie, reminder, digest and untimed-episode alerts fire at this local hour */
+export const AIRING_MORNING_HOUR = 9;
+/** Reopen nudge: this many days after the last app open */
+export const AIRING_NUDGE_DAYS = 25;
+/** Re-plan waits this long after the last change (a mark burst plans once) */
+export const AIRING_REPLAN_DEBOUNCE_MS = 3000;
+/** First plan of a launch waits this long (the launch is busy) */
+export const AIRING_LAUNCH_DELAY_MS = 5000;
+
+/** What a scheduled alert is (notification `data.alert`; tap routing + notification_opened category) */
+export enum AlertType {
+	EPISODE = "episode",
+	PREMIERE = "premiere",
+	MOVIE = "movie",
+	MOVIE_REMINDER = "movie_reminder",
+	/** Overnight alerts of several titles, grouped at 9 am */
+	MORNING = "morning",
+	DIGEST = "digest",
+	NUDGE = "nudge",
+	/** Day before a season premiere */
+	HEADSUP = "headsup",
+	FINALE = "finale",
+	SERIES_FINALE = "series_finale",
+	SERIES_ENDED = "series_ended",
+	NEW_SEASON = "new_season",
+	DATE_CHANGED = "date_changed",
+	DAILY = "daily",
+	BACKLOG = "backlog",
+	/** Alerts past the per-day cap, rolled into one */
+	OVERFLOW = "overflow",
+}
+
+/** Stable notification ids: re-planning cancels / schedules by id, so it is idempotent */
+export const ALERT_ID = {
+	/** + docId + "-" + fire time (ms) */
+	AIR: "air-",
+	/** + local date YYYY-MM-DD */
+	MORNING: "morning-",
+	/** + local date of the Sunday */
+	DIGEST: "digest-",
+	/** + docId + "-" + release date */
+	MOVIE: "movie-",
+	/** + docId + "-" + release date */
+	REMINDER: "reminder-",
+	NUDGE: "reopen-nudge",
+	HEADSUP: "headsup-",
+	DAILY: "daily-",
+	BACKLOG: "backlog-",
+	OVERFLOW: "overflow-",
+	/** + a key: one-off alerts (title ended, new season, moved air time) */
+	EVENT: "evt-",
+} as const;
+
+/** Buttons on an alert (notification action identifiers) */
+export enum AlertAction {
+	MARK_WATCHED = "mark_watched",
+}
+/** expo-notifications task that runs an alert's button with the app in the background or closed */
+export const ALERT_ACTION_TASK = "alert-action";
+/** Notification category prefix: one category per button label (letters, digits and _ only) */
+export const ALERT_MARK_CATEGORY = "alert_mark";
+/** A mark from an alert gives up after this long (a retry can't count twice, see onlyIfNext) */
+export const ALERT_MARK_TIMEOUT_MS = 20_000;
+/** Headless start: how long the saved session may take to come back */
+export const ALERT_AUTH_WAIT_MS = 5_000;
+
+/** What a tap on "Mark watched" came to */
+export enum AlertMarkResult {
+	MARKED = "marked",
+	/** Watched already (here, on another device, or by an earlier tap): nothing written */
+	ALREADY = "already",
+	/** Not tracked any more: nothing written */
+	NOT_TRACKED = "not_tracked",
+	/** Signed out, or another account than the alert was planned for */
+	SIGNED_OUT = "signed_out",
+	FAILED = "failed",
+}
+
+/** Season bar of an episode alert: one letter per episode of the season */
+export const SEASON_BAR = { WATCHED: "w", NEW: "n", REST: "o" } as const;
+/** Longer seasons get no bar (the segments would be hairlines) */
+export const SEASON_BAR_MAX = 60;
+/** Episode rows an expanded alert has room for (Android cuts the card at 256dp) */
+export const ALERT_LIST_ROWS = 3;
+
+/** Why the alerts are being planned */
+export enum ReplanSource {
+	FOREGROUND = "foreground",
+	BACKGROUND = "background",
+	PUSH = "push",
+}
 
 /** The APK a download is saved as (cache dir; replaced by each download) */
 export const UPDATE_APK_FILE = "watchloom-update.apk";
@@ -641,6 +830,28 @@ export const UPDATE_APK_FILE = "watchloom-update.apk";
 export const UPDATE_PROGRESS_INTERVAL_MS = 500;
 /** The release doc is re-read at most this often when the app comes back to the foreground */
 export const UPDATE_RECHECK_MS = 60 * 60 * 1000;
+/** Cards not out yet saved with the watchlist (soonest first), ready for a launch after they air */
+export const PENDING_CARD_LIMIT = 40;
+/** This many watchlist cards joining / leaving at once (a catch-up, launch or live) are applied as
+ *  one list swap — no hold, grow-in or glide: animated, the catch-up's rows moved over a big
+ *  distance and the screen shuffled for seconds */
+export const WATCHLIST_BULK_CHANGE_CARDS = 5;
+/** How cards joining the watchlist together come in (cardEntryMode) */
+export enum CardEntryMode {
+	/** Nothing joining */
+	NONE = "none",
+	/** One at a time: each grows in while the rows glide, the next only after that run is over */
+	STAGED = "staged",
+	/** A catch-up (WATCHLIST_BULK_CHANGE_CARDS or more): one list swap, no animation */
+	SWAP = "swap",
+}
+/** One staged card's run: its grow-in and the rows' glide (400 ms) plus the list's flags clearing
+ *  after them (200 ms), with a margin. The list is held still for this long — nothing else lands
+ *  during the run */
+export const CARD_ENTRY_RUN_MS = 800;
+/** Cards still waiting to come in after this long all come in at once — a queue that keeps being
+ *  restarted (live updates) can't leave cards hidden */
+export const CARD_ENTRY_MAX_PENDING_MS = 20_000;
 /** After the app resumes, the swipe pager is compared with the tab state once this has passed */
 export const TAB_DESYNC_SETTLE_MS = 1000;
 /** Pager position (in tabs: 1 = one full page) the tab state may differ by before it counts */
@@ -684,6 +895,10 @@ export enum AnalyticsEvent {
 	APP_UPDATED = "app_updated",
 	/** The swipe pager's position disagreed with the tab state after the app resumed (diagnostic) */
 	TAB_DESYNC = "tab_desync",
+	/** The alert plan changed on this device (count scheduled / cancelled) */
+	NOTIFICATION_SCHEDULED = "notification_scheduled",
+	/** A local alert was tapped (category = AlertType) */
+	NOTIFICATION_OPENED = "notification_opened",
 }
 
 /** update_drawer_action `action` */
@@ -726,6 +941,10 @@ export enum AppOpenSource {
 	PUSH = "push",
 	DEEP_LINK = "deep_link",
 }
+
+/** Offline (requireOnline refuses actions) only after this long offline without a break: Android's
+ *  Wi-Fi ↔ cellular handover reports "not connected" for ~0.6 s */
+export const OFFLINE_DELAY_MS = 2000;
 
 /** Marks this far apart start a new episode_tracking_session */
 export const TRACKING_SESSION_IDLE_MS = 5 * 60 * 1000;
@@ -1040,5 +1259,188 @@ export const COUNTRY_NAMES: Record<string, string> = {
 	VE: "Venezuela",
 };
 
+/** Longest search the "Other Countries" sheet takes */
+export const COUNTRY_SEARCH_MAX_LENGTH = 40;
+
+/** Where to Watch countries (TMDB's /watch/providers/regions list): ISO 3166-1 code -> English
+ *  name. Static because Hermes has no reliable Intl.DisplayNames. A code not listed falls back to
+ *  COUNTRY_NAMES, then shows as the code */
+export const WATCH_REGION_NAMES: Record<string, string> = {
+	AE: "United Arab Emirates",
+	AG: "Antigua and Barbuda",
+	AL: "Albania",
+	AR: "Argentina",
+	AT: "Austria",
+	AU: "Australia",
+	AZ: "Azerbaijan",
+	BA: "Bosnia and Herzegovina",
+	BB: "Barbados",
+	BE: "Belgium",
+	BG: "Bulgaria",
+	BH: "Bahrain",
+	BM: "Bermuda",
+	BO: "Bolivia",
+	BR: "Brazil",
+	BS: "Bahamas",
+	BY: "Belarus",
+	BZ: "Belize",
+	CA: "Canada",
+	CH: "Switzerland",
+	CL: "Chile",
+	CO: "Colombia",
+	CR: "Costa Rica",
+	CV: "Cape Verde",
+	CY: "Cyprus",
+	CZ: "Czechia",
+	DE: "Germany",
+	DK: "Denmark",
+	DO: "Dominican Republic",
+	DZ: "Algeria",
+	EC: "Ecuador",
+	EE: "Estonia",
+	EG: "Egypt",
+	ES: "Spain",
+	FI: "Finland",
+	FJ: "Fiji",
+	FR: "France",
+	GB: "United Kingdom",
+	GF: "French Guiana",
+	GG: "Guernsey",
+	GH: "Ghana",
+	GI: "Gibraltar",
+	GQ: "Equatorial Guinea",
+	GR: "Greece",
+	GT: "Guatemala",
+	HK: "Hong Kong",
+	HN: "Honduras",
+	HR: "Croatia",
+	HU: "Hungary",
+	ID: "Indonesia",
+	IE: "Ireland",
+	IL: "Israel",
+	IN: "India",
+	IQ: "Iraq",
+	IS: "Iceland",
+	IT: "Italy",
+	JM: "Jamaica",
+	JO: "Jordan",
+	JP: "Japan",
+	KE: "Kenya",
+	KR: "South Korea",
+	KW: "Kuwait",
+	LB: "Lebanon",
+	LC: "Saint Lucia",
+	LI: "Liechtenstein",
+	LT: "Lithuania",
+	LU: "Luxembourg",
+	LV: "Latvia",
+	LY: "Libya",
+	MA: "Morocco",
+	MC: "Monaco",
+	MD: "Moldova",
+	ME: "Montenegro",
+	MK: "North Macedonia",
+	MT: "Malta",
+	MU: "Mauritius",
+	MX: "Mexico",
+	MY: "Malaysia",
+	MZ: "Mozambique",
+	NE: "Niger",
+	NG: "Nigeria",
+	NI: "Nicaragua",
+	NL: "Netherlands",
+	NO: "Norway",
+	NP: "Nepal",
+	NZ: "New Zealand",
+	OM: "Oman",
+	PA: "Panama",
+	PE: "Peru",
+	PF: "French Polynesia",
+	PG: "Papua New Guinea",
+	PH: "Philippines",
+	PK: "Pakistan",
+	PL: "Poland",
+	PS: "Palestine",
+	PT: "Portugal",
+	PY: "Paraguay",
+	QA: "Qatar",
+	RO: "Romania",
+	RS: "Serbia",
+	RU: "Russia",
+	SA: "Saudi Arabia",
+	SC: "Seychelles",
+	SE: "Sweden",
+	SG: "Singapore",
+	SI: "Slovenia",
+	SK: "Slovakia",
+	SM: "San Marino",
+	SN: "Senegal",
+	SV: "El Salvador",
+	TC: "Turks and Caicos Islands",
+	TH: "Thailand",
+	TN: "Tunisia",
+	TR: "Turkey",
+	TT: "Trinidad and Tobago",
+	TW: "Taiwan",
+	TZ: "Tanzania",
+	UA: "Ukraine",
+	UG: "Uganda",
+	US: "United States",
+	UY: "Uruguay",
+	VA: "Vatican City",
+	VE: "Venezuela",
+	XK: "Kosovo",
+	YE: "Yemen",
+	ZA: "South Africa",
+	ZM: "Zambia",
+	ZW: "Zimbabwe",
+};
+
 /** Corner radius of list cards — watchlist rows match the calendar cards */
 export const CARD_RADIUS = 16;
+
+
+/** Which tracked titles get episode alerts */
+export enum EpisodeScope {
+	/** Watching / rewatching and caught up (the default) */
+	CAUGHT_UP = "caughtUp",
+	/** Watching / rewatching, caught up or not */
+	WATCHING = "watching",
+	/** Every tracked, unpaused show */
+	TRACKED = "tracked",
+}
+
+/** What quiet hours do with an alert that lands inside them */
+export enum QuietMode {
+	/** Wait for the morning hour (several titles arrive as one) */
+	DEFER = "defer",
+	/** Drop it */
+	DROP = "drop",
+	/** Premieres, finales and movie releases still arrive; the rest wait */
+	IMPORTANT = "important",
+}
+
+export enum PictureStyle {
+	RICH = "rich",
+	PLAIN = "plain",
+}
+
+export enum AlertPriority {
+	HIGH = "high",
+	DEFAULT = "default",
+	LOW = "low",
+}
+
+export enum LockVisibility {
+	PUBLIC = "public",
+	PRIVATE = "private",
+	SECRET = "secret",
+}
+
+/** The one-tap alert bundles of Settings → Notifications; CUSTOM = switches no bundle matches */
+export enum NotifyPreset {
+	ESSENTIAL = "essential",
+	BALANCED = "balanced",
+	EVERYTHING = "everything",
+	CUSTOM = "custom",
+}

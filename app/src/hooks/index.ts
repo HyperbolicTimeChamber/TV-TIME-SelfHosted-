@@ -12,7 +12,7 @@ export { useShowDetails, catalogFromShowDetails } from "./useShowDetails";
 export { useTrending } from "./useTrending";
 export { useUpcomingEpisodes, useUpcomingMutations } from "./useUpcomingEpisodes";
 export { useUserStats } from "./useUserStats";
-export { isShowVisible, sortByPriority } from "./useVisibleTracking";
+export { isShowVisible, pendingRelease, sortByPriority } from "./useVisibleTracking";
 export { useTrackedIds } from "./useTrackedIds";
 export { useShowWatchedEpisodes } from "./useShowWatchedEpisodes";
 export {
@@ -54,3 +54,4 @@ export { useWatchHistory } from "./useWatchHistory";
 export { useRecentlyWatched } from "./useRecentlyWatched";
 export type { RecentlyWatchedItem } from "./useRecentlyWatched";
 export { useTitleLogo } from "./useTitleLogo";
+export { useSlowPending } from "./useSlowPending";

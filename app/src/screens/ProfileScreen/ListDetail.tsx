@@ -26,18 +26,19 @@ import ListMenuSheet from "./ListMenuSheet";
 import { shareListsExport } from "../../services/customListsFiles";
 import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { moveElement, sameItemOrder, titleCount } from "../../utils";
-import { colors, spacing, typography } from "../../theme";
+import { colors, spacing, typography, themedStyles, tint } from "../../theme";
 import { ListGridCard, ListItemPreview, ListRow, ReorderRow } from "./ListItemViews";
 import { useSearchActions } from "../SearchScreen/useSearchActions";
 import SearchModals from "../SearchScreen/SearchModals";
 import { styles as searchStyles } from "../SearchScreen/styles";
 import { HiCheck } from "../../components/HiIcons";
+import { requireOnline } from "../../utils/requireOnline";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, Route.LIST_DETAIL>;
 
 /** Height of the fade under the header (the Lists page's FADE_HEIGHT) */
 const FADE_HEIGHT = spacing.lg;
-const TOP_FADE = [colors.background, "rgba(0, 0, 0, 0)"] as const;
+const topFade = () => [colors.background, tint(colors.background, 0)] as const;
 /** Grid view is Search's result grid */
 const COLUMNS = 2;
 
@@ -106,6 +107,7 @@ export default function ListDetailScreen() {
 	const afterModalClose = (fn: () => void) => setTimeout(fn, MODAL_HANDOFF_MS);
 
 	const handleRename = async (name: string) => {
+		if (!requireOnline()) return;
 		const result = await renameList(listId, name);
 		if (result === "ok") {
 			setRenaming(false);
@@ -116,11 +118,12 @@ export default function ListDetailScreen() {
 	};
 
 	const startReorder = () => {
+		if (!requireOnline()) return;
 		setDraft(list.items);
 		setReordering(true);
 	};
 	const saveReorder = async () => {
-		if (!dirty || saving) return;
+		if (!dirty || saving || !requireOnline()) return;
 		setSaving(true);
 		const ok = await reorderItems(listId, draft);
 		setSaving(false);
@@ -303,7 +306,7 @@ export default function ListDetailScreen() {
 							)}
 						/>
 					)}
-					<LinearGradient colors={TOP_FADE} style={styles.topFade} pointerEvents="none" />
+					<LinearGradient colors={topFade()} style={styles.topFade} pointerEvents="none" />
 				</View>
 			)}
 
@@ -396,6 +399,7 @@ export default function ListDetailScreen() {
 				hint={`"${list.name}" will be deleted. The shows and movies in it aren't affected — your watchlist and history stay as they are.`}
 				confirmLabel="Delete"
 				onConfirm={() => {
+					if (!requireOnline()) return;
 					setConfirmDelete(false);
 					deleteList(listId);
 				}}
@@ -408,7 +412,9 @@ export default function ListDetailScreen() {
 				hint={`Remove "${removeTarget?.title ?? ""}" from "${list.name}"? It stays in your watchlist if it's there.`}
 				confirmLabel="Remove"
 				onConfirm={() => {
-					if (removeTarget) removeFromList(listId, removeTarget.tmdbId, removeTarget.mediaType);
+					if (!requireOnline()) return;
+					if (removeTarget) removeFromList(
+listId, removeTarget.tmdbId, removeTarget.mediaType);
 					setRemoveTarget(null);
 				}}
 				onClose={() => setRemoveTarget(null)}
@@ -417,7 +423,7 @@ export default function ListDetailScreen() {
 	);
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
 	container: { flex: 1, backgroundColor: colors.background },
 	topBar: {
 		flexDirection: "row",
@@ -469,4 +475,4 @@ const styles = StyleSheet.create({
 		fontStyle: "italic",
 		textAlign: "center",
 	},
-});
+}));
