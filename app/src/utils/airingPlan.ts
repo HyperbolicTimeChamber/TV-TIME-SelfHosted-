@@ -1,11 +1,14 @@
 import {
 	AIRING_CAP,
 	ALERT_ID,
+	ALERT_LIST_ROWS,
 	AlertType,
 	EpisodeScope,
 	MediaType,
 	PictureStyle,
 	QuietMode,
+	SEASON_BAR,
+	SEASON_BAR_MAX,
 	WatchStatus,
 } from "../enums";
 import { hasAired } from "./airTime";
@@ -17,6 +20,7 @@ import {
 	anyAlertOn,
 	type NotifyPrefs,
 } from "./notifyConfig";
+import { dayLabel } from "./dayLabel";
 import { localDateStr } from "./todayStr";
 
 export { anyAlertOn, DEFAULT_NOTIFY_PREFS, parseNotifyPrefs, type NotifyPrefs } from "./notifyConfig";
@@ -24,8 +28,6 @@ export { anyAlertOn, DEFAULT_NOTIFY_PREFS, parseNotifyPrefs, type NotifyPrefs } 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NUDGE_BODY = "Open Watchloom to keep your episode alerts coming.";
-/** Expanded episode / premiere alert: the line above the picture */
-export const AIRING_TODAY = "Airing today";
 
 // ---- inputs ---------------------------------------------------------------------------------
 
@@ -37,6 +39,8 @@ export interface PlanEpisode {
 	airStamp?: string;
 	/** TMDB still (episode alert picture) */
 	stillPath?: string | null;
+	/** Minutes (the row's right-hand detail) */
+	runtime?: number | null;
 }
 
 export interface PlanTitle {
@@ -54,6 +58,8 @@ export interface PlanTitle {
 	/** TMDB image paths for the expanded alert picture (backdrop + title logo) */
 	backdropPath?: string | null;
 	logoPath?: string | null;
+	/** Cover of the list card */
+	posterPath?: string | null;
 	seasons: { seasonNumber: number; episodes: PlanEpisode[] }[];
 }
 
@@ -88,10 +94,38 @@ export interface PlannedAlert {
 	/** Expanded view: one row per episode (Android InboxStyle) */
 	lines?: string[];
 	/**
-	 * Expanded view: a picture (TMDB path; an episode still or the backdrop) with the title logo on top and
-	 * `caption` rows along its bottom. Falls back to `lines` / the body when it can't be downloaded
+	 * Picture card: a picture (TMDB path; an episode still or the backdrop) with the title logo and the
+	 * `caption` rows at its bottom left. Falls back to the `list` card when it can't be downloaded
 	 */
 	image?: AlertImage;
+	/** List card: title and text beside the cover, then the episode rows */
+	list?: AlertList;
+	/** The season at a glance, one SEASON_BAR letter per episode */
+	bar?: string;
+	/** What the alert's "Mark watched" button marks; none → no button */
+	mark?: AlertMark;
+}
+
+export interface AlertRow {
+	/** "E4", or "S2 E1" when the rows span seasons */
+	code: string;
+	name: string;
+	/** "48m" */
+	detail: string;
+}
+
+export interface AlertList {
+	posterPath?: string;
+	rows: AlertRow[];
+	/** Expanded text, when it says more than the body */
+	text?: string;
+}
+
+/** An episode (season + episode), or the movie itself (neither) */
+export interface AlertMark {
+	label: string;
+	season?: number;
+	episode?: number;
 }
 
 export interface AlertImage {
@@ -100,8 +134,6 @@ export interface AlertImage {
 	still?: boolean;
 	logoPath?: string;
 	caption?: string[];
-	/** Expanded view: the line above the picture (in place of the title) */
-	heading?: string;
 }
 
 type CatalogLike = {
@@ -110,6 +142,7 @@ type CatalogLike = {
 	releaseDate?: string | null;
 	backdropPath?: string | null;
 	logoPath?: string | null;
+	posterPath?: string | null;
 	seasons?: {
 		seasonNumber: number;
 		episodes?: {
@@ -118,6 +151,7 @@ type CatalogLike = {
 			airDate: string | null;
 			airStamp?: string;
 			stillPath?: string | null;
+			runtime?: number | null;
 		}[];
 	}[];
 };
@@ -145,6 +179,7 @@ export function toPlanTitle(
 		releaseDate: doc.releaseDate ?? catalog.releaseDate ?? null,
 		backdropPath: catalog.backdropPath ?? null,
 		logoPath: catalog.logoPath ?? null,
+		posterPath: catalog.posterPath ?? null,
 		seasons: (catalog.seasons ?? []).map((s) => ({
 			seasonNumber: s.seasonNumber,
 			episodes: (s.episodes ?? []).map((e) => ({
@@ -153,6 +188,7 @@ export function toPlanTitle(
 				airDate: e.airDate,
 				...(e.airStamp ? { airStamp: e.airStamp } : {}),
 				...(e.stillPath ? { stillPath: e.stillPath } : {}),
+				...(e.runtime ? { runtime: e.runtime } : {}),
 			})),
 		})),
 	};
@@ -260,9 +296,15 @@ interface AirEpisode {
 	last: boolean;
 	/** The show is over and this closes its final season */
 	seriesEnd: boolean;
+	runtime: number;
 	stillPath?: string;
 	backdropPath?: string;
 	logoPath?: string;
+	posterPath?: string;
+	/** Every episode number of its season, in order (season bar) */
+	seasonNumbers: number[];
+	/** The tracking pointer: episodes before it count as watched */
+	next: { season: number; episode: number } | null;
 }
 
 function episodeTime(e: PlanEpisode, defaultHour: number): number {
@@ -280,6 +322,8 @@ function titleEpisodes(t: PlanTitle, overrides: AiringOverride[], defaultHour: n
 		tmdbId: t.tmdbId,
 		mediaType: t.mediaType,
 		show: t.title,
+		next: t.nextEpisode,
+		...(t.posterPath ? { posterPath: t.posterPath } : {}),
 		...(t.backdropPath ? { backdropPath: t.backdropPath } : {}),
 		...(t.logoPath ? { logoPath: t.logoPath } : {}),
 	};
@@ -289,6 +333,7 @@ function titleEpisodes(t: PlanTitle, overrides: AiringOverride[], defaultHour: n
 	const seen = new Set<string>();
 	for (const season of t.seasons) {
 		const lastNumber = Math.max(0, ...season.episodes.map((e) => e.episodeNumber));
+		const seasonNumbers = [...new Set(season.episodes.map((e) => e.episodeNumber))].sort((a, b) => a - b);
 		for (const e of season.episodes) {
 			const key = `${season.seasonNumber}x${e.episodeNumber}`;
 			seen.add(key);
@@ -305,6 +350,8 @@ function titleEpisodes(t: PlanTitle, overrides: AiringOverride[], defaultHour: n
 				timed: !!o || !!e.airStamp,
 				last,
 				seriesEnd: last && ended && season.seasonNumber === finalSeason,
+				runtime: e.runtime || 0,
+				seasonNumbers,
 				...(e.stillPath ? { stillPath: e.stillPath } : {}),
 			});
 		}
@@ -314,7 +361,7 @@ function titleEpisodes(t: PlanTitle, overrides: AiringOverride[], defaultHour: n
 		if (seen.has(key)) continue;
 		const at = Date.parse(o.airStamp);
 		if (!Number.isNaN(at))
-			out.push({ ...base, season: o.season, episode: o.episode, name: o.name, at, timed: true, last: false, seriesEnd: false });
+			out.push({ ...base, season: o.season, episode: o.episode, name: o.name, at, timed: true, last: false, seriesEnd: false, runtime: 0, seasonNumbers: [] });
 	}
 	return out;
 }
@@ -342,7 +389,7 @@ function episodeBody(e: AirEpisode, kind: EntryKind, spoilerSafe: boolean): stri
 		case EntryKind.PREMIERE:
 			return `Season ${e.season} premiere${name}`;
 		case EntryKind.SERIES_FINALE:
-			return `Series finale${name}`;
+			return `The final episode${name}`;
 		case EntryKind.FINALE:
 			return `Season ${e.season} finale${name}`;
 		default:
@@ -358,53 +405,100 @@ function capLines(lines: string[], max: number): string[] {
 
 const byEpisode = (a: Entry, b: Entry) => a.ep.season - b.ep.season || a.ep.episode - b.ep.episode;
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
-
-/** The caption row under the first episode: "1 more episode", "7 more episodes" */
-export function moreEpisodes(more: number): string {
-	return `${more} more episode${more === 1 ? "" : "s"}`;
+/** "Season 2 starts today"; an alert held overnight tells about yesterday's premiere */
+export function premiereText(season: number, at: number, fireAt: number): string {
+	const airs = localDateStr(new Date(at));
+	const shown = localDateStr(new Date(fireAt));
+	return `Season ${season} ${airs === shown ? "starts today" : airs < shown ? "has started" : "starts soon"}`;
 }
 
-/** "S01E04" */
-export function episodeCode(season: number, episode: number): string {
-	return `S${pad2(season)}E${pad2(episode)}`;
+/** One episode's line: its code and name, or what makes it special */
+function entryText({ ep, kind, fireAt }: Entry, spoilerSafe: boolean): string {
+	return kind === EntryKind.PREMIERE ? premiereText(ep.season, ep.at, fireAt) : episodeBody(ep, kind, spoilerSafe);
+}
+
+/** The group is every episode of one season (a drop at once) */
+function isWholeSeason(sorted: Entry[]): boolean {
+	const { season, episode, seasonNumbers } = sorted[0].ep;
+	return season > 0 && episode === 1 && sorted.length > 1 && sorted.length === seasonNumbers.length && sorted.every((g) => g.ep.season === season);
+}
+
+/** "3 new episodes" */
+export function newEpisodes(count: number): string {
+	return `${count} new episode${count === 1 ? "" : "s"}`;
+}
+
+/** What a title's alert says: the episode, "3 new episodes", or "All 8 episodes of season 1" */
+function groupText(sorted: Entry[], spoilerSafe: boolean): string {
+	if (sorted.length === 1) return entryText(sorted[0], spoilerSafe);
+	return isWholeSeason(sorted) ? `All ${sorted.length} episodes of season ${sorted[0].ep.season}` : newEpisodes(sorted.length);
 }
 
 /**
- * One title's alert picture: a premiere / finale shows the backdrop ("Season 2 Premiere"), an episode its still
- * (backdrop when it has none) with "S01E04"; several episodes add an "N more episodes" row. Spoiler-safe alerts
- * never use a still or the episode name. Null without a picture
+ * One title's picture card: a premiere, a finale and a whole season show the backdrop, an episode its still
+ * (backdrop when it has none). Spoiler-safe alerts never use a still or the episode name. Several plain
+ * episodes get the list card instead (null), and so does a title without a picture
  */
 function titleImage(sorted: Entry[], spoilerSafe: boolean): AlertImage | null {
 	const { ep, kind } = sorted[0];
-	const backdropFirst = kind !== EntryKind.EPISODE || spoilerSafe;
+	const whole = isWholeSeason(sorted);
+	if (sorted.length > 1 && !whole && kind !== EntryKind.PREMIERE) return null;
+	const backdropFirst = kind !== EntryKind.EPISODE || whole || spoilerSafe;
 	const picturePath = spoilerSafe
 		? ep.backdropPath
 		: backdropFirst
 			? (ep.backdropPath ?? ep.stillPath)
 			: (ep.stillPath ?? ep.backdropPath);
 	if (!picturePath) return null;
-	const name = episodeName(ep, spoilerSafe);
-	const code = episodeCode(ep.season, ep.episode);
-	const first =
-		kind === EntryKind.PREMIERE
-			? `Season ${ep.season} Premiere`
-			: kind === EntryKind.SERIES_FINALE
-				? "Series Finale"
-				: kind === EntryKind.FINALE
-					? `Season ${ep.season} Finale`
-					: name
-						? `${code} · ${name}`
-						: code;
-	const caption = [first];
-	if (sorted.length > 1) caption.push(moreEpisodes(sorted.length - 1));
+	const caption = sorted.length > 1 && !whole
+		? [entryText(sorted[0], spoilerSafe), newEpisodes(sorted.length)]
+		: [groupText(sorted, spoilerSafe)];
 	return {
 		picturePath,
 		...(picturePath === ep.stillPath ? { still: true } : {}),
 		...(ep.logoPath ? { logoPath: ep.logoPath } : {}),
 		caption,
-		heading: AIRING_TODAY,
 	};
+}
+
+const ROW_FALLBACK: Record<EntryKind, string> = {
+	[EntryKind.EPISODE]: "",
+	[EntryKind.PREMIERE]: "Season premiere",
+	[EntryKind.FINALE]: "Season finale",
+	[EntryKind.SERIES_FINALE]: "The final episode",
+};
+
+/** The list card's rows: at most `max`, the overflow as "+6 more". One episode needs none (the text names it) */
+function listRows(sorted: Entry[], spoilerSafe: boolean, max: number): AlertRow[] {
+	if (sorted.length < 2) return [];
+	const oneSeason = sorted.every((g) => g.ep.season === sorted[0].ep.season);
+	const rows = sorted.map(({ ep, kind }) => ({
+		code: oneSeason ? `E${ep.episode}` : `S${ep.season} E${ep.episode}`,
+		name: episodeName(ep, spoilerSafe) || ROW_FALLBACK[kind] || `Episode ${ep.episode}`,
+		detail: ep.runtime > 0 ? `${ep.runtime}m` : "",
+	}));
+	if (rows.length <= max) return rows;
+	return [...rows.slice(0, max - 1), { code: "", name: `+${rows.length - max + 1} more`, detail: "" }];
+}
+
+/**
+ * The season at a glance: watched (before the tracking pointer), new (this alert), the rest. None for specials,
+ * alerts across seasons, one-episode or very long seasons, and titles without a pointer
+ */
+function seasonBar(sorted: Entry[]): string | null {
+	const { season, seasonNumbers: numbers, next } = sorted[0].ep;
+	if (season < 1 || !next || numbers.length < 2 || numbers.length > SEASON_BAR_MAX) return null;
+	if (sorted.some((g) => g.ep.season !== season)) return null;
+	const fresh = new Set(sorted.map((g) => g.ep.episode));
+	return numbers
+		.map((n) =>
+			fresh.has(n)
+				? SEASON_BAR.NEW
+				: next.season > season || (next.season === season && n < next.episode)
+					? SEASON_BAR.WATCHED
+					: SEASON_BAR.REST,
+		)
+		.join("");
 }
 
 function groupType(group: Entry[]): AlertType {
@@ -420,15 +514,27 @@ function groupAlert(group: Entry[], prefs: NotifyPrefs, split: boolean): Planned
 	const { ep, fireAt } = first;
 	const many = sorted.length > 1;
 	const { spoilerSafe, picture } = prefs.look;
-	const image = picture === PictureStyle.RICH ? titleImage(sorted, spoilerSafe) : null;
+	const rich = picture === PictureStyle.RICH;
+	const image = rich ? titleImage(sorted, spoilerSafe) : null;
+	const bar = seasonBar(sorted);
+	// Never before it has aired (an alert with a lead time)
+	const markable = fireAt >= ep.at;
 	return {
 		// Split episodes of one minute need their own ids
 		id: `${ALERT_ID.AIR}${ep.docId}-${fireAt}${split ? `-${ep.season}x${ep.episode}` : ""}`,
 		fireAt,
 		title: ep.show,
-		body: many ? `${sorted.length} new episodes` : episodeBody(ep, first.kind, spoilerSafe),
+		body: groupText(sorted, spoilerSafe),
 		...(many ? { lines: capLines(sorted.map((g) => episodeBody(g.ep, g.kind, spoilerSafe)), prefs.grouping.maxRows) } : {}),
 		...(image ? { image } : {}),
+		list: {
+			...(rich && ep.posterPath ? { posterPath: ep.posterPath } : {}),
+			rows: listRows(sorted, spoilerSafe, Math.min(prefs.grouping.maxRows, ALERT_LIST_ROWS)),
+		},
+		...(bar ? { bar } : {}),
+		...(markable
+			? { mark: { label: many ? `Mark E${ep.episode} watched` : "Mark watched", season: ep.season, episode: ep.episode } }
+			: {}),
 		type: groupType(group),
 		docId: ep.docId,
 		tmdbId: ep.tmdbId,
@@ -529,6 +635,7 @@ function movieAlerts(movies: PlanTitle[], prefs: NotifyPrefs, now: number, horiz
 		if (!date || !DATE_RE.test(date)) continue;
 		const ref = { docId: t.docId, tmdbId: t.tmdbId, mediaType: t.mediaType };
 		const release = localAt(date, hour);
+		const poster = t.posterPath && prefs.look.picture === PictureStyle.RICH ? { posterPath: t.posterPath } : {};
 		if (prefs.movies.releaseOn && release > now && release <= horizon) {
 			out.push({
 				id: `${ALERT_ID.MOVIE}${t.docId}-${date}`,
@@ -539,9 +646,15 @@ function movieAlerts(movies: PlanTitle[], prefs: NotifyPrefs, now: number, horiz
 				...ref,
 				...(t.backdropPath && prefs.look.picture === PictureStyle.RICH
 					? {
-							image: { picturePath: t.backdropPath, ...(t.logoPath ? { logoPath: t.logoPath } : {}) },
+							image: {
+								picturePath: t.backdropPath,
+								...(t.logoPath ? { logoPath: t.logoPath } : {}),
+								caption: ["Out today"],
+							},
 						}
 					: {}),
+				list: { ...poster, rows: [] },
+				mark: { label: "Mark watched" },
 			});
 		}
 		if (!prefs.movies.remindOn) continue;
@@ -556,6 +669,7 @@ function movieAlerts(movies: PlanTitle[], prefs: NotifyPrefs, now: number, horiz
 				body: days === 1 ? "Out tomorrow" : `Out in ${days} days`,
 				type: AlertType.MOVIE_REMINDER,
 				...ref,
+				list: { ...poster, rows: [], text: `Out ${dayLabel(date)}` },
 			});
 		}
 	}

@@ -148,6 +148,22 @@ export async function readSavedTracking(uid: string): Promise<TrackingDoc[]> {
 	return (await restore(uid))?.docs ?? [];
 }
 
+/**
+ * Changes one doc in the saved pages: a mark made with the app closed (alert button). With the store running
+ * there's nothing to do, its listener brings the change. `lastSync` stays, so the next launch still reads the doc
+ */
+export async function patchSavedTracking(uid: string, id: string, patch: Partial<TrackingDoc>): Promise<void> {
+	if (store?.uid === uid && store.unsubscribe) return;
+	const saved = await restore(uid);
+	const index = saved?.docs.findIndex((d) => d.id === id) ?? -1;
+	if (!saved || index < 0) return;
+	const pageAt = Math.floor(index / TRACKING_PAGE_SIZE);
+	const page = saved.docs
+		.slice(pageAt * TRACKING_PAGE_SIZE, (pageAt + 1) * TRACKING_PAGE_SIZE)
+		.map((d) => (d.id === id ? { ...d, ...patch } : d));
+	await AsyncStorage.setItem(pageKey(uid, pageAt), JSON.stringify(page));
+}
+
 /** A tracking doc as the store keeps (and saves) it — without its facets (genres / keywords /
  *  countries / studios): only Watch History's filters read those (in its own query), and ~40
  *  keywords a title would bloat the saved pages */
