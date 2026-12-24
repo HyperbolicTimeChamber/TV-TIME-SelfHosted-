@@ -179,7 +179,7 @@ test("finale: the last episode of a season, a series finale when the show ended"
 	assert.equal(on[1].body, "Season 1 finale · Name 8");
 	const ended = plan([{ ...t, showStatus: "Ended" }], prefs((p) => (p.finales.on = true)));
 	assert.equal(ended[1].type, AlertType.SERIES_FINALE);
-	assert.equal(ended[1].body, "Series finale · Name 8");
+	assert.equal(ended[1].body, "The final episode · Name 8");
 	// The episode switch off still lets finales through
 	const onlyFinale = plan([t], prefs((p) => ((p.episodes.on = false), (p.finales.on = true))));
 	assert.deepEqual(onlyFinale.map((a) => a.type), [AlertType.FINALE]);
@@ -201,7 +201,7 @@ test("spoiler-safe: no episode name, no still", () => {
 	const safe = plan([t], prefs((p) => (p.look.spoilerSafe = true)))[0];
 	assert.equal(safe.body, "S1 E2");
 	assert.equal(safe.image?.picturePath, "/b.jpg");
-	assert.deepEqual(safe.image?.caption, ["S01E02"]);
+	assert.deepEqual(safe.image?.caption, ["S1 E2"]);
 	assert.equal(plan([t], prefs((p) => (p.look.picture = PictureStyle.PLAIN)))[0].image, undefined);
 });
 
