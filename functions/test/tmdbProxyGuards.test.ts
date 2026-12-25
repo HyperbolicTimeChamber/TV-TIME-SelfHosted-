@@ -39,22 +39,26 @@ test("caller filter: other sites and header-less scripts are rejected", () => {
   assert.equal(isAllowedCaller({ referer: "not a url" }, ORIGINS), false);
 });
 
-test("rate limiter lets `limit` through immediately, queues the rest", async () => {
+/** Lets every queued promise step run */
+const settle = () => new Promise((r) => setImmediate(r));
+
+test("rate limiter lets `limit` through immediately, queues the rest", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const limiter = new RateLimiter(3, 100, 1000);
-  const start = Date.now();
-  const done: number[] = [];
-  await Promise.all(
-    Array.from({ length: 6 }, () =>
-      limiter.acquire().then(() => done.push(Date.now() - start)),
-    ),
-  );
-  done.sort((a, b) => a - b);
-  assert.ok(done[2] < 50, `first 3 immediate (${done})`);
-  assert.ok(done[3] >= 90, `4th waited for the window (${done})`);
-  assert.equal(done.length, 6, "nothing dropped — queued");
+  let passed = 0;
+  for (let i = 0; i < 6; i++) void limiter.acquire().then(() => passed++);
+  await settle();
+  assert.equal(passed, 3, "first 3 immediate");
+  t.mock.timers.tick(99);
+  await settle();
+  assert.equal(passed, 3, "4th waits for the window");
+  t.mock.timers.tick(1);
+  await settle();
+  assert.equal(passed, 6, "nothing dropped — queued");
 });
 
-test("rate limiter rejects when the wait would exceed maxWaitMs", async () => {
+test("rate limiter rejects when the wait would exceed maxWaitMs", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const limiter = new RateLimiter(1, 1000, 100);
   await limiter.acquire();
   await assert.rejects(
@@ -62,7 +66,6 @@ test("rate limiter rejects when the wait would exceed maxWaitMs", async () => {
     (e) => e instanceof RateLimitError && e.retryAfterSec === 1,
   );
   // chain still usable afterwards
-  const later = new RateLimiter(1, 10, 100);
-  await later.acquire();
-  await later.acquire();
+  t.mock.timers.tick(1000);
+  await limiter.acquire();
 });

@@ -1,35 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { adjacentPointer, type EpisodeRef } from "@app/utils/trackingAdvance";
 
-const order: EpisodeRef[] = [1, 2, 3, 4].map((episode) => ({ season: 3, episode }));
 const ep = (episode: number) => ({ season: 3, episode });
+const order: EpisodeRef[] = [1, 2, 3, 4].map(ep);
 
 describe("adjacentPointer (watchlist: pointer known, episode counts not)", () => {
-	it("− un-finishing the episode right before the pointer moves it back (rewatch 1, run 2)", () => {
-		expect(adjacentPointer(order, ep(4), ep(3), 2, 1, 2)).toEqual(ep(3));
-	});
-
-	it("− when the pointer isn't the next episode leaves it", () => {
-		expect(adjacentPointer(order, ep(4), ep(2), 2, 1, 2)).toBeNull();
-	});
-
-	it("− of an extra watch (still at the run) leaves it", () => {
-		expect(adjacentPointer(order, ep(4), ep(3), 3, 2, 2)).toBeNull();
-	});
-
-	it("+ finishing the pointer episode moves it to the next", () => {
-		expect(adjacentPointer(order, ep(3), ep(3), 1, 2, 2)).toEqual(ep(4));
-	});
-
-	it("+ on an episode that isn't the pointer leaves it", () => {
-		expect(adjacentPointer(order, ep(4), ep(3), 1, 2, 2)).toBeNull();
-	});
-
-	it("first watch: unwatching the episode before the pointer moves it back", () => {
-		expect(adjacentPointer(order, ep(4), ep(3), 1, 0, 1)).toEqual(ep(3));
-	});
-
-	it("last episode has no next → no move", () => {
-		expect(adjacentPointer(order, ep(4), ep(4), 1, 2, 2)).toBeNull();
+	it.each([
+		{ name: "− un-finishing the episode right before the pointer moves it back (rewatch 1, run 2)", pointer: 4, on: 3, from: 2, to: 1, run: 2, moves: 3 },
+		{ name: "− when the pointer isn't the next episode leaves it", pointer: 4, on: 2, from: 2, to: 1, run: 2, moves: null },
+		{ name: "− of an extra watch (still at the run) leaves it", pointer: 4, on: 3, from: 3, to: 2, run: 2, moves: null },
+		{ name: "+ finishing the pointer episode moves it to the next", pointer: 3, on: 3, from: 1, to: 2, run: 2, moves: 4 },
+		{ name: "+ on an episode that isn't the pointer leaves it", pointer: 4, on: 3, from: 1, to: 2, run: 2, moves: null },
+		{ name: "first watch: unwatching the episode before the pointer moves it back", pointer: 4, on: 3, from: 1, to: 0, run: 1, moves: 3 },
+		{ name: "last episode has no next → no move", pointer: 4, on: 4, from: 1, to: 2, run: 2, moves: null },
+	])("$name", ({ pointer, on, from, to, run, moves }) => {
+		expect(adjacentPointer(order, ep(pointer), ep(on), from, to, run)).toEqual(moves && ep(moves));
 	});
 });

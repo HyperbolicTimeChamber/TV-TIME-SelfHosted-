@@ -23,7 +23,8 @@ vi.mock("@app/screens/HomeScreen/WatchlistTab/useWatchlistScreen", () => ({
 	}),
 }));
 
-const yesterday = new Date(Date.now() - 86400000);
+const yesterday = new Date();
+yesterday.setDate(yesterday.getDate() - 1);
 const ymd = (d: Date) =>
 	`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 let upcomingList: unknown[] = [];

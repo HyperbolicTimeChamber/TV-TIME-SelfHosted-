@@ -1,31 +1,37 @@
-import { describe, expect, it } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
 import { useSlowPending } from "@app/hooks/useSlowPending";
 import { SLOW_LOAD_MS } from "@app/enums";
 
 const THRESHOLD = 40;
+const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+const hook = () =>
+	renderHook(({ pending }) => useSlowPending(pending, THRESHOLD), { initialProps: { pending: true } });
 
 describe("useSlowPending", () => {
-	it("is false at first, true once pending outlasts the threshold", async () => {
-		const { result } = renderHook(() => useSlowPending(true, THRESHOLD));
+	beforeEach(() => void vi.useFakeTimers());
+	afterEach(() => void vi.useRealTimers());
+
+	it("is false at first, true once pending outlasts the threshold", () => {
+		const { result } = hook();
+		pass(THRESHOLD - 1);
 		expect(result.current).toBe(false);
-		await waitFor(() => expect(result.current).toBe(true));
+		pass(1);
+		expect(result.current).toBe(true);
 	});
 
-	it("never goes true when pending clears before the threshold", async () => {
-		const { result, rerender } = renderHook(({ pending }) => useSlowPending(pending, THRESHOLD), {
-			initialProps: { pending: true },
-		});
+	it("never goes true when pending clears before the threshold", () => {
+		const { result, rerender } = hook();
+		pass(THRESHOLD - 1);
 		rerender({ pending: false });
-		await new Promise((r) => setTimeout(r, THRESHOLD * 3));
+		pass(THRESHOLD * 3);
 		expect(result.current).toBe(false);
 	});
 
-	it("drops to false the moment the data lands", async () => {
-		const { result, rerender } = renderHook(({ pending }) => useSlowPending(pending, THRESHOLD), {
-			initialProps: { pending: true },
-		});
-		await waitFor(() => expect(result.current).toBe(true));
+	it("drops to false the moment the data lands", () => {
+		const { result, rerender } = hook();
+		pass(THRESHOLD);
+		expect(result.current).toBe(true);
 		rerender({ pending: false });
 		expect(result.current).toBe(false);
 	});

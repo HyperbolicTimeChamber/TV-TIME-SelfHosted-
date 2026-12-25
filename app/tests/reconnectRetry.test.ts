@@ -89,7 +89,7 @@ test("retryFailedQueries refetches only the on-screen queries that failed with n
 	const offCached = cached.subscribe(() => {});
 	// Failed but not on screen
 	await client.prefetchQuery({ queryKey: ["hidden"], queryFn: fn("hidden") });
-	await new Promise((r) => setTimeout(r, 10));
+	while (client.isFetching()) await new Promise((r) => setImmediate(r));
 	assert.equal(client.getQueryState(["failed"])?.status, "error");
 	assert.equal(client.getQueryState(["hidden"])?.status, "error");
 
