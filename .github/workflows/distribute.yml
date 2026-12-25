@@ -38,10 +38,16 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: |
-            app/package-lock.json
-            functions/package-lock.json
+
+      # Not setup-node's `cache: npm`: it restores only on an exact lockfile match, and every release
+      # changes the version in the lockfile, so most builds downloaded everything again
+      - name: Cache npm downloads
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm
+          key: npm-staging-${{ runner.os }}-${{ hashFiles('app/package-lock.json', 'functions/package-lock.json') }}
+          restore-keys: |
+            npm-staging-${{ runner.os }}-
 
       # ── Java (Gradle / Android build) ──
       - name: Setup Java
