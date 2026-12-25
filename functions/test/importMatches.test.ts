@@ -99,3 +99,30 @@ test("a watch with a bad or missing date is stamped now instead of failing the i
   assert.deepEqual(writes[0].data.lastEpisode, { season: 1, episode: 1 });
   assert.ok((writes[1].data.lastWatchedAt as Timestamp).toMillis() >= before);
 });
+
+const movieMatch = (tmdbId: number): ImportMatch => ({
+  tmdbId,
+  mediaType: MediaType.MOVIE,
+  status: WatchStatus.COMPLETED,
+});
+
+test("an imported movie is filed under the id the app reads and writes", () => {
+  const { history } = buildImportOps(fakeDb(), "u", [movieMatch(550)], new Map(), new Set());
+  assert.equal(history[0].ref.path, "users/u/watchedMovies/550");
+});
+
+test("a re-import doesn't count a movie again under its older doc id", () => {
+  const { history } = buildImportOps(
+    fakeDb(),
+    "u",
+    [movieMatch(550), movieMatch(13)],
+    new Map(),
+    new Set(["movie_550", "movie_13"]),
+    new Set(["movie_550"]),
+  );
+  // create() on a doc that exists is a no-op, so the older one must be aimed at again
+  assert.deepEqual(
+    history.map((w) => w.ref.path),
+    ["users/u/watchedMovies/movie_550", "users/u/watchedMovies/13"],
+  );
+});

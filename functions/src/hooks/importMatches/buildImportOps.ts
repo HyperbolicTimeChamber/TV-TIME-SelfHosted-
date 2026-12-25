@@ -58,6 +58,8 @@ export function buildImportOps(
   matches: ImportMatch[],
   catalogMap: Map<string, CatalogShow>,
   existingTrackingIds: Set<string>,
+  /** watchedMovies docs still named "movie_{tmdbId}" (earlier imports) */
+  olderMovieDocs: ReadonlySet<string> = new Set(),
 ): BuildResult {
   const writes: DocWrite[] = [];
   const history: DocWrite[] = [];
@@ -238,7 +240,8 @@ export function buildImportOps(
       const movieRuntime = match.movieRuntime || catalog?.runtime || 0;
       const watchedAt = timestampOr(watchMs(match.movieWatchedAt), now);
       history.push({
-        ref: db.doc(`users/${uid}/watchedMovies/${showId}`),
+        // The app names these docs by the number alone
+        ref: db.doc(`users/${uid}/watchedMovies/${olderMovieDocs.has(showId) ? showId : match.tmdbId}`),
         data: {
           tmdbId: match.tmdbId,
           watchCount: watchCountOf(match.movieWatchCount),

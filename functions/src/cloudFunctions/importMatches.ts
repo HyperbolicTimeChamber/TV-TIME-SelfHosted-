@@ -12,12 +12,13 @@ import {
   recordImportJob,
   finishImportJob,
   rollbackImport,
+  olderMovieDocs,
 } from "../hooks/importMatches";
 import { accountJobId, clearJobCancel, jobCancelled } from "../hooks/jobCancel";
 import { commitInBatches, createMissing } from "../hooks/batchWrites";
 import { ImportMatch, ImportRequest, ImportStats } from "../shared/types";
 import { trackedOnCall } from "../hooks/trackedTriggers";
-import { FunctionName, Callable, UserCollection, IMPORT_JOB_FIELD } from "../shared/enums";
+import { FunctionName, Callable, UserCollection, IMPORT_JOB_FIELD, MediaType } from "../shared/enums";
 import { requireCaller } from "../hooks/requireCaller";
 import { isTitleRef, showDocId } from "../shared/docId";
 
@@ -121,6 +122,8 @@ async function runImport(
     matches,
     catalogMap,
     existingTrackingIds,
+    // An untracked movie can have one too (watched history outlives removal)
+    matches.some((m) => m.mediaType === MediaType.MOVIE) ? await olderMovieDocs(db, uid) : undefined,
   );
 
   // A cancellable import tags what it creates, so the rollback finds exactly that
