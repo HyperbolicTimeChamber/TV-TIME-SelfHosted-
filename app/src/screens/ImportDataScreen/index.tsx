@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { View, Text, Alert } from "react-native";
+import { Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
 import { getMessaging, requestPermission } from "@react-native-firebase/messaging";
@@ -14,7 +14,6 @@ import {
 	IMPORT_WARNING_RATIO,
 	ModalArt,
 } from "../../components/modals/ModalArt";
-import { importStyles as styles } from "./styles";
 import PickPhase from "./PickPhase";
 import { useImportData } from "./useImportData";
 import ProgressPhase from "./ProgressPhase";

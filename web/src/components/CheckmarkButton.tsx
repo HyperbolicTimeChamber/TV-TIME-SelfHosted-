@@ -37,7 +37,6 @@ export default function CheckmarkButton({
 	disabled,
 	ariaLabel,
 }: Props) {
-	const iconSize = size * 0.55;
 	// Unwatched: neutral circle (white in dark, grey in light) + checkTick; watched: green + white
 	const bg = backgroundColor ?? (watched ? colors.watchedGreen : colors.checkUnwatched);
 	const iconColor = labelColor ?? (watched ? colors.onPrimary : colors.checkTick);

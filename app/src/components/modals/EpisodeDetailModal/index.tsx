@@ -67,7 +67,6 @@ export default function EpisodeDetailModal({
 	// Side by side pages: on the half it was opened from
 	const inset = useSheetInsets(visible);
 	const scrollX = useRef(new Animated.Value(initialIndex * snap)).current;
-	const [scrollEnabled, setScrollEnabled] = useState(true);
 	const [markingKey, setMarkingKey] = useState<string | null>(null);
 	const [activeIndex, setActiveIndex] = useState(initialIndex);
 	const { pan, panRef, cardStyle, backdropStyle, onDescriptionScroll } = useSwipeDownClose(
@@ -330,7 +329,7 @@ export default function EpisodeDetailModal({
 			setMarkingKey(null);
 			setConfirmTarget(null);
 		}
-	}, [confirmTarget, tmdbId, onMarkWatched]);
+	}, [confirmTarget, tmdbId, enrichedEps, onMarkWatched]);
 
 	// One height for every card: the longest text block + the tallest bottom block, never below the
 	// old fixed size, capped near the screen (then the description scrolls)
@@ -498,7 +497,6 @@ export default function EpisodeDetailModal({
 								snapToAlignment="start"
 								decelerationRate="fast"
 								disableIntervalMomentum
-								scrollEnabled={scrollEnabled}
 								showsHorizontalScrollIndicator={false}
 								initialScrollIndex={snap === openedSnap.current ? initialIndex : activeIndex}
 								getItemLayout={getItemLayout}

@@ -20,7 +20,6 @@
     "@react-native-firebase/functions": "^25.1.0",
     "@react-native-firebase/messaging": "^25.1.0",
     "@react-native-google-signin/google-signin": "^16.1.2",
-    "@react-navigation/bottom-tabs": "^7.18.5",
     "@react-navigation/material-top-tabs": "^7.6.4",
     "@react-navigation/native": "^7.3.5",
     "@react-navigation/native-stack": "^7.17.7",
@@ -59,7 +58,6 @@
     "react-native-svg": "15.15.4",
     "react-native-webview": "13.16.1",
     "react-native-worklets": "^0.10.0",
-    "sp-react-native-in-app-updates": "^1.4.0",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

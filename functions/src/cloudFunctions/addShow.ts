@@ -6,7 +6,7 @@ import { fetchFacetFields, stampTrackingFacets } from "../hooks/titleFacets";
 import { FacetDelta } from "../shared/titleFacets";
 import { getTmdbApiKey, invalidateApiKeyCache } from "../hooks/apiKey";
 import { addShowToUpcoming } from "../hooks/upcoming";
-import { showDocId } from "../shared/docId";
+import { isTitleRef, showDocId } from "../shared/docId";
 import { airDates14 } from "../shared/airDates";
 import {
   MediaType,
@@ -45,7 +45,7 @@ export const addShow = trackedOnCall(
     if (request.data?.warmup) return {} as CatalogShow;
 
     const { tmdbId, mediaType, region } = request.data as AddShowRequest;
-    if (typeof tmdbId !== "number" || tmdbId <= 0 || !mediaType) {
+    if (!isTitleRef(tmdbId, mediaType)) {
       throw new HttpsError("invalid-argument", "tmdbId and mediaType required");
     }
 

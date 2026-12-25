@@ -4,7 +4,6 @@ import { App as AntApp } from "antd";
 import { Reorder } from "motion/react";
 import {
 	IoBookmarkOutline,
-	IoBookmarksOutline,
 	IoClose,
 	IoEllipsisVertical,
 	IoGrid,
@@ -29,7 +28,6 @@ import type { ShowDrawerAction } from "../../components/ShowDrawer";
 import { useHideTabBar } from "../../hooks/useHideTabBar";
 import SwipeBackPage from "../../components/SwipeBackPage";
 import { Paths, showPath } from "../../routes/paths";
-import { colors } from "../../theme";
 import { ListGridCard, ListItemPreview, ListRow, ReorderRow } from "./ListItemViews";
 import { useSearchActions } from "@app/screens/SearchScreen/useSearchActions";
 import SearchModals from "../SearchScreen/SearchModals";
@@ -211,7 +209,7 @@ export default function ListDetailScreen() {
 					onClick={() => navigate(Paths.SEARCH)}
 					aria-label="List is empty. Go to Search"
 				>
-					<img className={styles.emptyArt} src="/list-empty.png" alt="" />
+					<img className={styles.emptyArt} src="/list-empty.webp" alt="" />
 					<p className={styles.emptyText}>
 						Zero items... I haven't felt this empty since my last fight.
 					</p>

@@ -7,7 +7,6 @@ import {
 	IoBookmarksOutline,
 	IoDownloadOutline,
 	IoEllipsisVertical,
-	IoList,
 	IoShareOutline,
 } from "react-icons/io5";
 import { useNavigate } from "react-router-dom";

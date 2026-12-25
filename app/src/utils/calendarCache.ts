@@ -21,6 +21,6 @@ interface OwnedCache<T> {
 export function calendarCacheForUser<C extends OwnedCache<unknown>>(
 	cache: C | null | undefined,
 	uid: string,
-): C | { userId: string; months: {} } {
+): C | { userId: string; months: Record<string, never> } {
 	return cache?.userId === uid ? cache : { userId: uid, months: {} };
 }

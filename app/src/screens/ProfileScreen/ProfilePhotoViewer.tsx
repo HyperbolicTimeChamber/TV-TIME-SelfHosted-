@@ -6,7 +6,6 @@ import {
 	Pressable,
 	StyleSheet,
 	Text,
-	View,
 	useWindowDimensions,
 } from "react-native";
 import Animated, {

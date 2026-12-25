@@ -985,6 +985,7 @@ export default function WatchlistTab() {
 			);
 		},
 		[
+			handleNavigateToShow,
 			handleMarkWatched,
 			handleCardPress,
 			handleTitlePress,
