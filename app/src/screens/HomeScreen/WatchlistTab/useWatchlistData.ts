@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useCallback, useState, useRef } from "react";
 import { Alert } from "react-native";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Timestamp } from "@react-native-firebase/firestore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -13,6 +13,7 @@ import {
 	WATCHED_EPISODES_PAGE_SIZE,
 	WATCHED_MOVIES_PAGE_SIZE,
 	insertWatchedEpisodeCache,
+	showWatchedEpisodeRow,
 	insertWatchedMovieCache,
 	isShowVisible,
 	pendingRelease,
@@ -33,6 +34,7 @@ import {
 	skipRewatchEpisode,
 } from "../../../services";
 import { removeShowFromCalendarGlobal } from "../../../hooks/useCalendarEpisodes";
+import { stopHistoryLoad } from "../../../hooks/watchedHistoryCache";
 import {
 	emitShowCompleted,
 	emitShowRemoved,
@@ -153,13 +155,6 @@ const JUST_MARKED_MS = 20_000;
 
 /** A mark's client time vs the priority Firestore stores for it (a server timestamp may lag) */
 const PROMOTE_CLOCK_SKEW_MS = 5000;
-
-/** Puts a query's data back as it was before an optimistic insert. Empty before → the insert's
- *  seeded page is dropped (setQueryData(key, undefined) would be a no-op and leave it) */
-function restoreQuery(queryClient: QueryClient, key: readonly unknown[], before: unknown) {
-	if (before === undefined) queryClient.removeQueries({ queryKey: key, exact: true });
-	else queryClient.setQueryData(key, before);
-}
 
 export type CardItem = ReturnType<typeof buildCardItem>;
 /** A card saved with the watchlist before its episode was out */
@@ -1092,13 +1087,9 @@ export function useWatchlistData(userId: string | undefined) {
 				setLeftUpNext((prev) => new Set(prev).add(item.tmdbId));
 				// Previously Watched row first (optimistic, like the watch count sheet), not after
 				// the write's server ack: the row used to land a round trip after the tap.
-				// Cancel an in-flight fetch only if data is already loaded — a first load
-				// includes this movie anyway.
-				const moviesKey = [QueryKey.WATCHED_MOVIES, userId];
-				const moviesBefore = queryClient.getQueryData(moviesKey);
-				if (moviesBefore) queryClient.cancelQueries({ queryKey: moviesKey });
+				await stopHistoryLoad(queryClient, [QueryKey.WATCHED_MOVIES, userId]);
 				const movieNow = Timestamp.now();
-				insertWatchedMovieCache(queryClient, userId, {
+				const undoRow = insertWatchedMovieCache(queryClient, userId, {
 					id: `${item.tmdbId}_watched`,
 					tmdbId: item.tmdbId,
 					watchedAt: movieNow,
@@ -1112,7 +1103,7 @@ export function useWatchlistData(userId: string | undefined) {
 					await markMovieWatched(userId, item.tmdbId, card.nextEpisodeRuntime ?? 0);
 				} catch (err: any) {
 					// Clear on failure so movie reappears in What's Up Next, and its row goes
-					restoreQuery(queryClient, moviesKey, moviesBefore);
+					undoRow();
 					keepInUpNext(item.tmdbId);
 					setUpdatingShows((prev) => {
 						const next = new Map(prev);
@@ -1186,14 +1177,10 @@ export function useWatchlistData(userId: string | undefined) {
 			else promote(item.tmdbId);
 			// Previously Watched row now, with the Upcoming removal above — not after the write's
 			// server ack (the card left Upcoming at once and its row landed a round trip later).
-			// A failed write restores both caches as they were.
-			const allEpsKey = [QueryKey.WATCHED_EPISODES, userId, undefined];
-			const showEpsKey = [QueryKey.WATCHED_EPISODES, userId, item.tmdbId];
-			const allEpsBefore = queryClient.getQueryData(allEpsKey);
-			const showEpsBefore = queryClient.getQueryData(showEpsKey);
-			if (allEpsBefore) queryClient.cancelQueries({ queryKey: allEpsKey });
+			// A failed write takes the row out again.
+			await stopHistoryLoad(queryClient, [QueryKey.WATCHED_EPISODES, userId, undefined]);
 			const epNow = Timestamp.now();
-			insertWatchedEpisodeCache(queryClient, userId, {
+			const undoRow = insertWatchedEpisodeCache(queryClient, userId, {
 				id: `${item.tmdbId}_S${String(currentEp.season).padStart(2, "0")}E${String(currentEp.episode).padStart(2, "0")}`,
 				tmdbShowId: item.tmdbId,
 				season: currentEp.season,
@@ -1205,6 +1192,7 @@ export function useWatchlistData(userId: string | undefined) {
 				watchCount: markedCount(item.tmdbId),
 			});
 			try {
+				let already: WatchedEpisode | null = null;
 				const counted = await markEpisodeWatched(
 					userId,
 					item.tmdbId,
@@ -1220,12 +1208,16 @@ export function useWatchlistData(userId: string | undefined) {
 					{
 						firstWatchOnly:
 							item.status !== WatchStatus.REWATCHING && item.status !== WatchStatus.PAUSED_REWATCH,
+						onAlreadyWatched: (record) => {
+							already = record;
+						},
 					},
 				);
-				// Already watched (a stale card): the pointer moved on, the row it has stays as it was
+				// Already watched (a stale card, or marked on another device): nothing counted, the pointer
+				// moved on. The row goes to that watch's place — taken out alone, the show left the page
 				if (!counted) {
-					restoreQuery(queryClient, allEpsKey, allEpsBefore);
-					restoreQuery(queryClient, showEpsKey, showEpsBefore);
+					undoRow();
+					if (already) showWatchedEpisodeRow(queryClient, userId, already);
 				}
 
 				// Optimistic UI: apply nextNext as new next immediately
@@ -1265,8 +1257,7 @@ export function useWatchlistData(userId: string | undefined) {
 			} catch (err: any) {
 				unpromote(item.tmdbId);
 				keepInUpNext(item.tmdbId);
-				restoreQuery(queryClient, allEpsKey, allEpsBefore);
-				restoreQuery(queryClient, showEpsKey, showEpsBefore);
+				undoRow();
 				setUpdatingShows((prev) => {
 					const next = new Map(prev);
 					next.delete(item.tmdbId);
@@ -1534,6 +1525,7 @@ export function useWatchlistData(userId: string | undefined) {
 				nextInCatalog?.airDate ?? null,
 			);
 
+			await stopHistoryLoad(queryClient, [QueryKey.WATCHED_EPISODES, userId, undefined]);
 			const now = Timestamp.now();
 			insertWatchedEpisodeCache(queryClient, userId, {
 				id: `${tmdbId}_S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`,
