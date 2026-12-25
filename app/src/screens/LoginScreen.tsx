@@ -12,6 +12,7 @@ import {
 	Alert,
 } from "react-native";
 import { Image } from "expo-image";
+import { useWide } from "../hooks/useLayout";
 import { colors, spacing, typography, themedStyles } from "../theme";
 import { getAuth, sendPasswordResetEmail } from "@react-native-firebase/auth";
 import { useAuthStore } from "../stores";
@@ -23,6 +24,7 @@ import { APP_VERSION_LABEL } from "../utils/appVersion";
 import { isValidEmail } from "../utils/email";
 
 export default function LoginScreen() {
+	const wide = useWide();
 	const { signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuthStore();
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
@@ -93,115 +95,131 @@ export default function LoginScreen() {
 	// The field being typed in gets the app's focus ring (as the list-name field)
 	const [focused, setFocused] = useState<"email" | "password" | null>(null);
 
+	const brand = (
+		<>
+			<Image
+				source={require("../../assets/icon-foreground.original.png")}
+				style={styles.logo}
+				contentFit="contain"
+			/>
+			<Text style={styles.subtitle}>Track What You Watch</Text>
+		</>
+	);
+
 	return (
 		<KeyboardAvoidingView
 			style={styles.container}
 			behavior={Platform.OS === "ios" ? "padding" : undefined}
 		>
-			<ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-				<Image
-					source={require("../../assets/icon-foreground.original.png")}
-					style={styles.logo}
-					contentFit="contain"
-				/>
-				<Text style={styles.subtitle}>Track What You Watch</Text>
+			<View style={styles.pages}>
+				{wide && <View style={styles.brandPage}>{brand}</View>}
+				<ScrollView
+					style={styles.page}
+					contentContainerStyle={styles.scrollContent}
+					keyboardShouldPersistTaps="handled"
+				>
+					{!wide && brand}
+					{signingIn ? (
+						<View style={styles.signingIn}>
+							<LoadingSpinner />
+							<Text style={styles.signingInText}>
+								{isSignUp && loading ? "Creating your account…" : "Signing you in…"}
+							</Text>
+						</View>
+					) : (
+						<>
+							<View style={styles.form}>
+								<TextInput
+									style={[styles.input, focused === "email" && styles.inputFocused]}
+									onFocus={() => setFocused("email")}
+									onBlur={() => setFocused(null)}
+									placeholder="Email"
+									placeholderTextColor={colors.textMuted}
+									keyboardType="email-address"
+									autoCapitalize="none"
+									autoCorrect={false}
+									value={email}
+									onChangeText={setEmail}
+									editable={!busy}
+								/>
+								<TextInput
+									style={[styles.input, focused === "password" && styles.inputFocused]}
+									onFocus={() => setFocused("password")}
+									onBlur={() => setFocused(null)}
+									placeholder="Password"
+									placeholderTextColor={colors.textMuted}
+									secureTextEntry
+									value={password}
+									onChangeText={setPassword}
+									editable={!busy}
+									onSubmitEditing={handleEmailAuth}
+								/>
 
-				{signingIn ? (
-					<View style={styles.signingIn}>
-						<LoadingSpinner />
-						<Text style={styles.signingInText}>
-							{isSignUp && loading ? "Creating your account…" : "Signing you in…"}
-						</Text>
-					</View>
-				) : (
-					<>
-						<View style={styles.form}>
-							<TextInput
-								style={[styles.input, focused === "email" && styles.inputFocused]}
-								onFocus={() => setFocused("email")}
-								onBlur={() => setFocused(null)}
-								placeholder="Email"
-								placeholderTextColor={colors.textMuted}
-								keyboardType="email-address"
-								autoCapitalize="none"
-								autoCorrect={false}
-								value={email}
-								onChangeText={setEmail}
-								editable={!busy}
-							/>
-							<TextInput
-								style={[styles.input, focused === "password" && styles.inputFocused]}
-								onFocus={() => setFocused("password")}
-								onBlur={() => setFocused(null)}
-								placeholder="Password"
-								placeholderTextColor={colors.textMuted}
-								secureTextEntry
-								value={password}
-								onChangeText={setPassword}
-								editable={!busy}
-								onSubmitEditing={handleEmailAuth}
-							/>
+								<Pressable
+									style={({ pressed }) => [
+										styles.emailButton,
+										pressed && styles.pressed,
+										busy && styles.buttonDisabled,
+									]}
+									onPress={handleEmailAuth}
+									disabled={busy}
+									accessibilityRole="button"
+								>
+									<Text style={styles.emailButtonText}>{isSignUp ? "Sign Up" : "Sign In"}</Text>
+								</Pressable>
+
+								<TouchableOpacity
+									onPress={() => {
+										setIsSignUp(!isSignUp);
+										setError(null);
+									}}
+									disabled={busy}
+								>
+									<Text style={styles.toggleText}>
+										{isSignUp
+											? "Already have an account? Sign In"
+											: "Don't have an account? Sign Up"}
+									</Text>
+								</TouchableOpacity>
+
+								{!isSignUp && (
+									<TouchableOpacity onPress={handleForgotPassword} disabled={busy}>
+										<Text style={styles.forgotText}>Forgot Password?</Text>
+									</TouchableOpacity>
+								)}
+							</View>
+
+							<View style={styles.dividerRow}>
+								<View style={styles.dividerLine} />
+								<Text style={styles.dividerText}>OR</Text>
+								<View style={styles.dividerLine} />
+							</View>
 
 							<Pressable
 								style={({ pressed }) => [
-									styles.emailButton,
+									styles.googleButton,
 									pressed && styles.pressed,
 									busy && styles.buttonDisabled,
 								]}
-								onPress={handleEmailAuth}
+								onPress={handleGoogleSignIn}
 								disabled={busy}
 								accessibilityRole="button"
 							>
-								<Text style={styles.emailButtonText}>{isSignUp ? "Sign Up" : "Sign In"}</Text>
+								<View style={styles.googleButtonInner}>
+									<GoogleLogo size={20} />
+									<Text style={styles.googleButtonText}>Sign in with Google</Text>
+								</View>
 							</Pressable>
 
-							<TouchableOpacity
-								onPress={() => {
-									setIsSignUp(!isSignUp);
-									setError(null);
-								}}
-								disabled={busy}
-							>
-								<Text style={styles.toggleText}>
-									{isSignUp ? "Already have an account? Sign In" : "Don't have an account? Sign Up"}
-								</Text>
-							</TouchableOpacity>
-
-							{!isSignUp && (
-								<TouchableOpacity onPress={handleForgotPassword} disabled={busy}>
-									<Text style={styles.forgotText}>Forgot Password?</Text>
-								</TouchableOpacity>
-							)}
-						</View>
-
-						<View style={styles.dividerRow}>
-							<View style={styles.dividerLine} />
-							<Text style={styles.dividerText}>OR</Text>
-							<View style={styles.dividerLine} />
-						</View>
-
-						<Pressable
-							style={({ pressed }) => [
-								styles.googleButton,
-								pressed && styles.pressed,
-								busy && styles.buttonDisabled,
-							]}
-							onPress={handleGoogleSignIn}
-							disabled={busy}
-							accessibilityRole="button"
-						>
-							<View style={styles.googleButtonInner}>
-								<GoogleLogo size={20} />
-								<Text style={styles.googleButtonText}>Sign in with Google</Text>
-							</View>
-						</Pressable>
-
-						{error && <Text style={styles.error}>{error}</Text>}
-					</>
-				)}
-			</ScrollView>
+							{error && <Text style={styles.error}>{error}</Text>}
+						</>
+					)}
+				</ScrollView>
+			</View>
 			{/* The very bottom, dim: which build this is (as on Settings) */}
-			<Text style={[styles.version, { paddingBottom: bottom + spacing.md }]}>{APP_VERSION_LABEL}</Text>
+			<Text style={[styles.version, { paddingBottom: bottom + spacing.md }]}>
+				{APP_VERSION_LABEL}
+			</Text>
 		</KeyboardAvoidingView>
 	);
 }
@@ -212,6 +230,10 @@ const styles = themedStyles(() => StyleSheet.create({
 		flex: 1,
 		backgroundColor: colors.background,
 	},
+	// Side by side pages (open foldable): the mark, then the form
+	pages: { flex: 1, flexDirection: "row" },
+	page: { flex: 1 },
+	brandPage: { flex: 1, alignItems: "center", justifyContent: "center" },
 	scrollContent: {
 		flexGrow: 1,
 		justifyContent: "center",

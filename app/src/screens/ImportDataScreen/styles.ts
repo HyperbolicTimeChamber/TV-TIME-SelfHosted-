@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { colors, spacing, typography, themedStyles } from "../../theme";
+import { colors, fonts, spacing, typography, themedStyles } from "../../theme";
 
 export const importStyles = themedStyles(() => StyleSheet.create({
 	container: {
@@ -8,6 +8,26 @@ export const importStyles = themedStyles(() => StyleSheet.create({
 		paddingHorizontal: spacing.lg,
 		paddingTop: spacing.lg,
 	},
+	// Side by side pages (open foldable): what's being gone through, and what comes of it
+	pages: { flex: 1, flexDirection: "row", gap: spacing.xl },
+	page: { flex: 1 },
+	totals: { flex: 1 },
+	totalRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		paddingVertical: spacing.md,
+		borderBottomWidth: StyleSheet.hairlineWidth,
+		borderBottomColor: colors.border,
+	},
+	totalLabel: { ...typography.body, color: colors.textSecondary },
+	totalValue: { fontFamily: fonts.smoochMedium, fontSize: 28, color: colors.text },
+	totalNote: { ...typography.caption, marginTop: spacing.lg, lineHeight: 18 },
+	previewPoster: { width: 140, height: 210, borderRadius: 12, alignSelf: "center" },
+	previewTitle: { ...typography.title, textAlign: "center", marginTop: spacing.lg },
+	previewYear: { ...typography.caption, textAlign: "center", marginTop: spacing.xs },
+	previewText: { ...typography.body, color: colors.textSecondary, marginTop: spacing.lg, lineHeight: 21 },
+	candidatePicked: { borderColor: colors.accent },
 	centered: {
 		flex: 1,
 		backgroundColor: colors.background,
@@ -93,6 +113,8 @@ export const importStyles = themedStyles(() => StyleSheet.create({
 		borderRadius: 8,
 		padding: spacing.md,
 		marginBottom: spacing.sm,
+		borderWidth: 2,
+		borderColor: "transparent",
 	},
 	candidateHeader: {
 		flexDirection: "row",

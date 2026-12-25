@@ -4,6 +4,8 @@ import { colors, spacing, typography, themedStyles } from "../../theme";
 export const BLUR_RADIUS = 0.5;
 
 export const styles = themedStyles(() => StyleSheet.create({
+	pages: { flexDirection: "row" },
+	page: { flex: 1 },
 	scrollContent: { paddingBottom: spacing.xxl * 2 },
 	container: {
 		flex: 1,

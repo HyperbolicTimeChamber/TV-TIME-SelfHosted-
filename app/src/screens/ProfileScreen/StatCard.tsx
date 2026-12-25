@@ -1,8 +1,9 @@
 import React from "react";
-import { View, Text, StyleSheet, ActivityIndicator, Dimensions } from "react-native";
+import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import { Image } from "expo-image";
 import { colors } from "../../theme";
 import { tmdbBackdropUri } from "../../hooks/useTmdbImage";
+import { usePaneWidth } from "../../hooks/useLayout";
 import { useCountUp } from "../../hooks/useCountUp";
 import { styles, BLUR_RADIUS } from "./styles";
 import StatLabel from "./StatLabel";
@@ -30,13 +31,14 @@ export default function StatCard({
 	align = "left",
 	loading = false,
 }: Readonly<Props>) {
+	const pageW = usePaneWidth();
 	const side = align === "right" ? "flex-end" : "flex-start";
 	const shown = useCountUp(value, countUp);
 	return (
 		<View style={[styles.statCard, { flex, alignItems: side }]}>
 			{backdrop && (
 				<Image
-					source={{ uri: tmdbBackdropUri(backdrop, Dimensions.get("window").width / 2) }}
+					source={{ uri: tmdbBackdropUri(backdrop, pageW / 2) }}
 					style={StyleSheet.absoluteFill}
 					contentFit="cover"
 					blurRadius={BLUR_RADIUS}

@@ -13,6 +13,7 @@ export const RING_STROKE = 3;
 export const styles = themedStyles(() => StyleSheet.create({
 	pagerClip: { flex: 1, overflow: "hidden" },
 	pages: { flex: 1, flexDirection: "row" },
+	skeletonColumn: { flex: 1 },
 	container: { flex: 1, backgroundColor: colors.background },
 	// Full-width top bar on the page background (blends in): circular back + title, tabs underneath
 	topBar: { backgroundColor: colors.background },
