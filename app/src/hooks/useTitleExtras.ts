@@ -10,9 +10,10 @@ import type { ShowDetailsResult } from "./useShowDetails";
 import { useUserRegion } from "./useWatchProviders";
 import { MediaType, QueryKey, TITLE_EXTRAS_STALE_MS } from "../enums";
 import type { TitleExtras } from "../types";
+import { trailersStale } from "../utils/trailer";
 
 /**
- * A title's info page extras: featured cast, directors, studios, the viewer's country's Where
+ * A title's info page extras: featured cast, directors, studios, trailers, the viewer's country's Where
  * to Watch and a movie's release date there. From its catalog doc when everything's there (cached, or read with the page — no
  * call); otherwise one titleExtras CF call fills the gaps, and its answer goes onto the cached
  * catalog for next time. Every section reads this one query
@@ -43,11 +44,14 @@ export function useTitleExtras(tmdbId: number, mediaType: MediaType) {
 					writers: catalog.writers ?? [],
 					studios: catalog.studioLogos,
 					providers,
+					trailers: catalog.trailers,
 				}
 			: undefined;
+	// Stored before trailers were (or none then): asked for on their own, the page doesn't wait for them
+	const askTrailers = !!stored && trailersStale(catalog);
 	const fetched = useQuery({
 		queryKey: [QueryKey.TITLE_EXTRAS, tmdbId, mediaType, region],
-		enabled: !!region && !stored && tmdbId > 0,
+		enabled: !!region && (!stored || askTrailers) && tmdbId > 0,
 		queryFn: async () => {
 			const extras = await fetchTitleExtras(tmdbId, mediaType, region!);
 			cacheTitleExtras(tmdbId, mediaType, region!, extras);
@@ -58,6 +62,8 @@ export function useTitleExtras(tmdbId: number, mediaType: MediaType) {
 	return {
 		region,
 		data: stored ?? fetched.data,
+		trailers: stored?.trailers?.length ? stored.trailers : (fetched.data?.trailers ?? stored?.trailers),
+		trailersPending: stored ? askTrailers && fetched.isLoading : !region || fetched.isPending,
 		isPending: !stored && (!region || fetched.isPending),
 		isError: !stored && fetched.isError,
 	};

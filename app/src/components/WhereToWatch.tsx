@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Reanimated, {
 	Easing,
 	FadeIn,
@@ -13,7 +13,7 @@ import { Image } from "expo-image";
 import { useCountryName, useWatchProviders } from "../hooks/useWatchProviders";
 import { tmdbPosterUri } from "../hooks/useTmdbImage";
 import { displayProviders, providerApp, providerLink, shortProviderName } from "../utils/providerNames";
-import ServiceApps from "../../modules/service-apps";
+import { openService } from "../utils/openService";
 import BottomSheet, { SheetGroup, sheetStyles } from "./modals/BottomSheet";
 import CountrySheet from "./modals/CountrySheet";
 import { Ionicons } from "@expo/vector-icons";
@@ -223,14 +223,6 @@ const COMPACT_GAP: Record<WhereToWatchPlacement, number> = {
 	[WhereToWatchPlacement.MODAL]: spacing.sm,
 };
 
-
-/** The service's own app when it's installed (the link, else its home screen), else the browser */
-function openService(url: string, androidPackage: string | null) {
-	try {
-		if (ServiceApps?.openInApp(url, androidPackage)) return;
-	} catch {}
-	Linking.openURL(url).catch(() => {});
-}
 
 /**
  * Where to Watch for a drawer / modal: one row that never scrolls or overflows — as many logos as
