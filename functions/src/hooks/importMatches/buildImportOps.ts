@@ -30,6 +30,16 @@ function validEpisodeRef(
   );
 }
 
+/** The years a Firestore Timestamp holds: 0001 to 9999 */
+const MIN_DATE_MS = -62135596800000;
+const MAX_DATE_MS = 253402300799999;
+
+/** A watch time from the file; null when missing, unreadable or one Timestamp would refuse */
+function watchTime(value: unknown): Timestamp | null {
+  const ms = new Date((value as string) || NaN).getTime();
+  return ms >= MIN_DATE_MS && ms <= MAX_DATE_MS ? Timestamp.fromMillis(ms) : null;
+}
+
 interface BuildResult {
   /** Tracking docs — set(), a re-sync rewrites them */
   writes: DocWrite[];
@@ -132,22 +142,17 @@ export function buildImportOps(
           status = WatchStatus.WATCHING;
         }
 
-        const latestDate = new Date(latest.watchedAt);
-        if (!isNaN(latestDate.getTime())) {
-          lastWatchedAt = Timestamp.fromDate(latestDate);
-        }
+        lastWatchedAt = watchTime(latest.watchedAt) ?? now;
       }
 
-      if (match.mediaType === MediaType.MOVIE && match.movieWatchedAt) {
-        const d = new Date(match.movieWatchedAt);
-        if (!isNaN(d.getTime())) {
-          lastWatchedAt = Timestamp.fromDate(d);
-        }
+      if (match.mediaType === MediaType.MOVIE) {
+        lastWatchedAt = watchTime(match.movieWatchedAt) ?? now;
       }
 
-      // Watch History: absolute values (set() overwrites on re-import)
+      // Watch History: absolute values (set() overwrites on re-import). Undated watches rank oldest
+      const rank = (ep: { watchedAt: string }) => watchTime(ep.watchedAt)?.toMillis() ?? -Infinity;
       const latestEp = [...(match.watchedEpisodes ?? [])].sort(
-        (a, b) => new Date(b.watchedAt).getTime() - new Date(a.watchedAt).getTime() ||
+        (a, b) => rank(b) - rank(a) ||
           b.season - a.season || b.episode - a.episode,
       )[0];
       const tvEps = match.mediaType === MediaType.TV ? (match.watchedEpisodes ?? []) : [];
@@ -207,6 +212,7 @@ export function buildImportOps(
         info: lookupEpisode(catalogMap, showId, ep.season, ep.episode),
       }));
       for (const { ep, info } of epInfos) {
+        const watchedAt = watchTime(ep.watchedAt) ?? now;
         const epId = `${match.tmdbId}_S${String(ep.season).padStart(2, "0")}E${String(ep.episode).padStart(2, "0")}`;
         history.push({
           ref: db.doc(`users/${uid}/watchedEpisodes/${epId}`),
@@ -216,8 +222,8 @@ export function buildImportOps(
             episode: ep.episode,
             episodeTitle: info.title,
             watchCount: watchCountOf(ep.watchCount),
-            watchedAt: Timestamp.fromDate(new Date(ep.watchedAt)),
-            lastWatchedAt: Timestamp.fromDate(new Date(ep.watchedAt)),
+            watchedAt,
+            lastWatchedAt: watchedAt,
             runtime: info.runtime,
           },
         });
@@ -228,17 +234,14 @@ export function buildImportOps(
     // A movie only on the watchlist (restored plan-to-watch) has not been watched
     if (match.mediaType === MediaType.MOVIE && status === WatchStatus.COMPLETED) {
       const movieRuntime = match.movieRuntime || catalog?.runtime || 0;
+      const watchedAt = watchTime(match.movieWatchedAt) ?? now;
       history.push({
         ref: db.doc(`users/${uid}/watchedMovies/${showId}`),
         data: {
           tmdbId: match.tmdbId,
           watchCount: watchCountOf(match.movieWatchCount),
-          watchedAt: match.movieWatchedAt
-            ? Timestamp.fromDate(new Date(match.movieWatchedAt))
-            : now,
-          lastWatchedAt: match.movieWatchedAt
-            ? Timestamp.fromDate(new Date(match.movieWatchedAt))
-            : now,
+          watchedAt,
+          lastWatchedAt: watchedAt,
           runtime: movieRuntime,
         },
       });

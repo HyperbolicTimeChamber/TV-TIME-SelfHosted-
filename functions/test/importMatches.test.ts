@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Timestamp } from "firebase-admin/firestore";
 import { buildImportOps } from "../src/hooks/importMatches/buildImportOps";
 import { ensureCatalog } from "../src/hooks/importMatches/ensureCatalog";
 import type { CatalogShow, ImportMatch } from "../src/shared/types";
@@ -71,4 +72,30 @@ test("a show and a film with the same TMDB number keep their own catalog", async
       [95, undefined],
     ],
   );
+});
+
+test("a watch with a bad or missing date is stamped now instead of failing the import", () => {
+  const before = Date.now();
+  const bad = ["not a date", undefined, null, "", "+100000-01-01T00:00:00Z"];
+  const matches = [
+    {
+      tmdbId: 1,
+      mediaType: MediaType.TV,
+      status: WatchStatus.WATCHING,
+      watchedEpisodes: [
+        { season: 1, episode: 1, watchedAt: "2025-01-02T00:00:00Z" },
+        ...bad.map((watchedAt, i) => ({ season: 1, episode: i + 2, watchedAt })),
+      ],
+    },
+    { tmdbId: 2, mediaType: MediaType.MOVIE, status: WatchStatus.COMPLETED, movieWatchedAt: "garbage" },
+  ] as unknown as ImportMatch[];
+
+  const { writes, history } = buildImportOps(fakeDb(), "u", matches, new Map(), new Set());
+
+  const stamped = history.map((w) => (w.data.watchedAt as Timestamp).toMillis());
+  assert.equal(stamped[0], Date.parse("2025-01-02T00:00:00Z"));
+  for (const ms of stamped.slice(1)) assert.ok(ms >= before && ms <= Date.now(), String(ms));
+  // The newest watch with a real date is still "last watched", not an undated one
+  assert.deepEqual(writes[0].data.lastEpisode, { season: 1, episode: 1 });
+  assert.ok((writes[1].data.lastWatchedAt as Timestamp).toMillis() >= before);
 });
