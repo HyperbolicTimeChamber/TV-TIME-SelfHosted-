@@ -35,24 +35,18 @@ export default function TrailerCard({ tmdbId, mediaType, title, onPlayingChange 
 	const shimmer = useSharedShimmer();
 	if (trailers?.length) {
 		return (
-			<View style={styles.section}>
-				<Card
-					// Another title (a link reuses the page) starts over on its thumbnail
-					key={`${mediaType}${tmdbId}`}
-					trailers={trailers}
-					mediaType={mediaType}
-					title={title}
-					onPlayingChange={onPlayingChange}
-				/>
-			</View>
+			<Card
+				// Another title (a link reuses the page) starts over on its thumbnail
+				key={`${mediaType}${tmdbId}`}
+				trailers={trailers}
+				mediaType={mediaType}
+				title={title}
+				onPlayingChange={onPlayingChange}
+			/>
 		);
 	}
 	if (!trailersPending) return null;
-	return (
-		<View style={styles.section}>
-			<Animated.View style={[styles.card, styles.skeleton, { opacity: shimmer }]} />
-		</View>
-	);
+	return <Animated.View style={[styles.card, styles.skeleton, { opacity: shimmer }]} />;
 }
 
 function Card({
@@ -124,10 +118,10 @@ const RING = 60;
 
 const styles = themedStyles(() =>
 	StyleSheet.create({
-		// In line with the description and Where to Watch. The margin stays off the card itself: there
-		// it comes off the 16:9 height, and the card ends up narrower than the page
-		section: { marginTop: spacing.xl, paddingHorizontal: spacing.sm },
+		// As wide as the stats bar
 		card: {
+			marginTop: spacing.xl,
+			// Without a width, the top margin comes off the ratio's height and the card ends up narrower
 			width: "100%",
 			aspectRatio: 16 / 9,
 			borderRadius: 12,
