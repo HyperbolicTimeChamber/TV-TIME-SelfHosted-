@@ -1,4 +1,4 @@
-export { fetchTitleBundle } from "./fetch";
+export { extrasAppends, fetchTitleBundle, type TmdbTitleBundle } from "./fetch";
 export {
   featuredCast,
   normalizeCast,
@@ -8,8 +8,8 @@ export {
   searchCast,
 } from "./normalize";
 export { creditsRef, readStoredExtras, writeExtras } from "./store";
-export { extrasFromBundle, fillExtras, missingExtras, toTitleExtras } from "./resolve";
+export { extrasFromBundle, fillExtras, mergeExtras, missingExtras, newExtras, toTitleExtras } from "./resolve";
 export { pickTrailers, trailerFields, trailersMissing } from "./trailers";
-export { syncTitleExtras } from "./syncTitleExtras";
+export { creditUpdates } from "./creditUpdates";
 export { moveLooseExtras } from "./moveLooseExtras";
 export { carryLinks, resolveSubjectLink, SubjectNotFoundError } from "./subjectLinks";

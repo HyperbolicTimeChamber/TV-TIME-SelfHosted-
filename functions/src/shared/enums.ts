@@ -220,6 +220,13 @@ export const TRAILER_KEY = /^[\w-]{6,20}$/;
 /** TMDB answers English videos only unless asked: a title without an English trailer shows its own */
 export const TRAILER_LANGUAGES = "en,null,de,es,fr,hi,it,ja,ko,ml,pt,ta,te,tr,zh";
 
+/** syncCatalog: a show's newest seasons are re-read every week… */
+export const SYNC_NEWEST_SEASONS = 2;
+/** …with any that aired this recently or still will… */
+export const SYNC_RECENT_SEASON_MS = 30 * 24 * 60 * 60 * 1000;
+/** …and all of them once in this many weeks */
+export const SYNC_FULL_EVERY_WEEKS = 4;
+
 /** TMDB's release types (a movie's release_dates, per country) */
 export enum TmdbReleaseType {
   PREMIERE = 1,
