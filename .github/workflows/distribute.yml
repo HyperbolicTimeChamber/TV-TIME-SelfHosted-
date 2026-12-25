@@ -116,6 +116,13 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
+      # Reuses the outputs of unchanged Java / Kotlin / lint / dex tasks between runs (kept in the
+      # Gradle cache above; the JS bundle and C++ are not cacheable this way)
+      - name: Turn on the Gradle build cache
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.caching=true" >> ~/.gradle/gradle.properties
+
       # ── Keystore ──
       - name: Decode keystore
         run: echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/release.keystore
