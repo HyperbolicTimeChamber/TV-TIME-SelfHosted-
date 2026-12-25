@@ -29,16 +29,25 @@ $badge: 30px;
 }
 
 .newList {
-	background: none;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 44px;
+	margin: 16px auto 8px;
+	padding: 0 24px;
 	border: none;
-	padding: 4px 0;
-	color: $warning-amber;
+	border-radius: 22px;
+	background: $warning-amber;
+	color: #000;
 	font-size: 15px;
 	font-weight: 600;
 	cursor: pointer;
-	transition: opacity 160ms ease;
+	transition:
+		transform 160ms ease-out,
+		opacity 160ms ease;
 
 	&:active {
+		transform: scale(0.98);
 		opacity: 0.6;
 	}
 }
@@ -172,6 +181,7 @@ $badge: 30px;
 }
 
 .searchField {
+	min-width: 0;
 	flex: 1;
 	display: flex;
 	align-items: center;
