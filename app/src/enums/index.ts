@@ -831,6 +831,13 @@ export const ALERT_ACTION_TASK = "alert-action";
 export const ALERT_MARK_CATEGORY = "alert_mark";
 /** A mark from an alert gives up after this long (a retry can't count twice, see onlyIfNext) */
 export const ALERT_MARK_TIMEOUT_MS = 20_000;
+/** Alert data: what a tapped "Mark watched" came to. Read by the patched Android builder (WatchloomMarkFeedback) */
+export enum AlertMarkState {
+	/** Shown without sound, gone by itself after a few seconds */
+	DONE = "done",
+}
+/** Android can hand one tap to two listeners: the second answer within this time isn't shown */
+export const ALERT_ANSWER_REPEAT_MS = 10_000;
 /** Headless start: how long the saved session may take to come back */
 export const ALERT_AUTH_WAIT_MS = 5_000;
 
