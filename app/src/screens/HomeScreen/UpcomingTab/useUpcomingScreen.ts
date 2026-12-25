@@ -4,6 +4,7 @@ import { useAuthStore } from "../../../stores";
 import { useUpcomingEpisodes, loadSeasonEpisodes } from "../../../hooks";
 import { getCachedCatalogShow } from "../../../hooks/useWatchlist";
 import { getCatalogShow, getShowDetails } from "../../../services";
+import type { CalendarEpisode } from "../../useCalendarScreen";
 import { UpcomingEpisode, MediaType, ShowDrawerData, CarouselEpisode } from "../../../types";
 import { todayStr } from "../../../utils";
 import { sortByAirTime } from "../../../utils/airTime";
@@ -34,6 +35,9 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 		watchedKeys: Map<string, number>;
 		currentNextEpisode: null;
 	} | null>(null);
+	// Aired episode: opened with its real watched state and buttons (TrackedEpisodeInfo, as the
+	// Calendar's). Unaired, or not loadable for marking: the read-only card above
+	const [trackedInfo, setTrackedInfo] = useState<CalendarEpisode | null>(null);
 
 	// Show drawer
 	const [drawerVisible, setDrawerVisible] = useState(false);
@@ -150,25 +154,37 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 				watchedKeys: new Map(),
 				currentNextEpisode: null,
 			});
-			setEpModalVisible(true);
+			if (ep.airDate && ep.airDate <= todayStr()) {
+				setTrackedInfo({ ...ep, backdropPath: catalog?.backdropPath ?? null, logoPath: null });
+			} else setEpModalVisible(true);
 		},
 		[handleTitlePress],
 	);
 
-	const handleEpModalShowPress = useCallback(() => {
-		if (!epModalData || !epModalData.episodes[0]) return;
+	const closeEpModal = useCallback(() => {
+		setTrackedInfo(null);
 		setEpModalVisible(false);
 		setEpModalData(null);
+	}, []);
+	const handleTrackedUnavailable = useCallback(() => {
+		setTrackedInfo(null);
+		setEpModalVisible(true);
+	}, []);
+
+	const handleEpModalShowPress = useCallback(() => {
+		if (!epModalData || !epModalData.episodes[0]) return;
+		closeEpModal();
 		handleNavigateToShow(epModalData.tmdbId);
-	}, [epModalData, handleNavigateToShow]);
+	}, [epModalData, handleNavigateToShow, closeEpModal]);
 
 	return {
 		user,
 		episodes,
 		epModalVisible,
-		setEpModalVisible,
 		epModalData,
-		setEpModalData,
+		trackedInfo,
+		handleTrackedUnavailable,
+		closeEpModal,
 		drawerVisible,
 		setDrawerVisible,
 		drawerShow,

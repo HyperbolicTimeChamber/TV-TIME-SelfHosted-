@@ -19,11 +19,11 @@ interface Props {
  * Renders nothing until the show, its tracking doc and watched counts are in.
  */
 export default function TrackedEpisodeInfo({ episode, onShowPress, onClose, onUnavailable }: Props) {
-	const { show, episodesBySeason, watchlistItem, trackingLoading, seasonLayout } =
+	const { show, episodesBySeason, watchlistItem, trackingLoading, seasonLayout, error } =
 		useShowDetailActions(episode.tmdbShowId, MediaType.TV);
 	const season = show?.seasons?.find((s) => s.season_number === episode.season);
 	if (!show || !season) {
-		return <Unavailable ready={!!show} onUnavailable={onUnavailable} />;
+		return <Unavailable ready={!!show || !!error} onUnavailable={onUnavailable} />;
 	}
 	return (
 		<Opener
@@ -42,7 +42,7 @@ export default function TrackedEpisodeInfo({ episode, onShowPress, onClose, onUn
 	);
 }
 
-/** Show loaded but without this season → give up; show still loading → wait */
+/** Show failed to load, or loaded without this season → give up; show still loading → wait */
 function Unavailable({ ready, onUnavailable }: { ready: boolean; onUnavailable: () => void }) {
 	useEffect(() => {
 		if (ready) onUnavailable();
