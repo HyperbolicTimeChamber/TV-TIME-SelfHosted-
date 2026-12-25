@@ -1,8 +1,9 @@
-import { Dimensions, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import { colors, fonts, spacing, typography, themedStyles } from "../../theme";
 
-export const CARD_WIDTH = Dimensions.get("window").width - 32;
 export const CARD_MIN_HEIGHT = 120;
+/** The width a card's title logo is loaded for */
+export const CARD_LOGO_W = 220;
 // Episode square spans the card's height minus its vertical padding
 const EP_SQUARE = CARD_MIN_HEIGHT - spacing.md * 2;
 

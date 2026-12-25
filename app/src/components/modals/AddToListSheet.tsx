@@ -45,6 +45,7 @@ import {
 } from "../../enums";
 import type { CustomList, CustomListEntry } from "../../types";
 import { listCoverItem, listHasItem, sheetListOrder, titleCount } from "../../utils";
+import { useSheetMargins } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import PosterImage from "../PosterImage";
 import { SheetHeader } from "./BottomSheet";
@@ -102,6 +103,7 @@ const NAME_ERRORS = {
 export default function AddToListSheet({ entry, onClose, hideCounts = false }: Readonly<Props>) {
 	const insets = useSafeAreaInsets();
 	const sheetRef = useRef<GorhomSheet>(null);
+	const margins = useSheetMargins(!!entry);
 	const { height: screenHeight } = useWindowDimensions();
 	// Logo + divider, and the lists' full scroll height (nav-bar gap included) — the sheet grows
 	// only as tall as these need (never past the top), so it never shows empty space
@@ -268,6 +270,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 					{entry && (
 						<GorhomSheet
 							ref={sheetRef}
+							style={margins}
 							snapPoints={snapPoints}
 							enableDynamicSizing={false}
 							topInset={insets.top}

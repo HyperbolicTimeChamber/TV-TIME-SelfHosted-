@@ -1,22 +1,23 @@
 import { memo } from "react";
 import { Animated } from "react-native";
-import { SNAP_INTERVAL, SIDE_SCALE, SIDE_ROTATE, SIDE_OPACITY } from "./constants";
+import { SIDE_SCALE, SIDE_ROTATE, SIDE_OPACITY } from "./constants";
 import { styles } from "./styles";
 
 export const Card3DWrapper = memo(function Card3DWrapper({
 	index,
 	scrollX,
+	cardW,
+	snap,
 	children,
 }: {
 	index: number;
 	scrollX: Animated.Value;
+	cardW: number;
+	/** One card to the next */
+	snap: number;
 	children: React.ReactNode;
 }) {
-	const inputRange = [
-		(index - 1) * SNAP_INTERVAL,
-		index * SNAP_INTERVAL,
-		(index + 1) * SNAP_INTERVAL,
-	];
+	const inputRange = [(index - 1) * snap, index * snap, (index + 1) * snap];
 
 	const scale = scrollX.interpolate({
 		inputRange,
@@ -39,6 +40,7 @@ export const Card3DWrapper = memo(function Card3DWrapper({
 			style={[
 				styles.cardWrapper,
 				{
+					width: cardW,
 					transform: [{ perspective: 800 }, { scale }, { rotateY }],
 					opacity,
 				},

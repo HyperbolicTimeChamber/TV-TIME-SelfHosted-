@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import {
-	Dimensions,
 	Modal,
 	Pressable,
 	ScrollView as PageScroll,
 	StyleSheet,
 	Text,
+	useWindowDimensions,
 	View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,6 +24,7 @@ import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import Svg, { Polygon } from "react-native-svg";
 import BottomSheet from "./BottomSheet";
+import { usePaneWidth } from "../../hooks/useLayout";
 import { colors, fonts, spacing, typography, themedStyles } from "../../theme";
 import { APP_VERSION } from "../../utils/appVersion";
 import { exitApp, type ChannelRelease } from "../../services/appUpdate";
@@ -61,6 +62,10 @@ const PILL_BORDER = 1;
 const PILL_INNER_HEIGHT = PILL_HEIGHT - PILL_BORDER * 2;
 const PILL_ARROW_WIDTH = 10;
 const PILL_TEXT_GAP = 10;
+
+/** The notes box: its share of the page's width, and the most of the screen's height */
+const NOTES_WIDTH_SHARE = 0.95;
+const NOTES_HEIGHT_SHARE = 0.32;
 
 interface Props {
 	visible: boolean;
@@ -152,6 +157,8 @@ export default function UpdateSheet({ visible, release, forced }: Readonly<Props
 	);
 
 	const insets = useSafeAreaInsets();
+	const { height } = useWindowDimensions();
+	const pageW = usePaneWidth();
 
 	const body = (
 		<View style={styles.body}>
@@ -188,7 +195,7 @@ export default function UpdateSheet({ visible, release, forced }: Readonly<Props
 
 			{/* The notes once it's downloaded: what the Install brings */}
 			{release.notes && ready ? (
-				<View style={styles.notes}>
+				<View style={[styles.notes, { width: pageW * NOTES_WIDTH_SHARE }]}>
 					<View style={styles.notesLabelRow}>
 						<Text style={styles.notesLabel}>WHAT'S NEW</Text>
 						{/* Notes that already name the version don't need it twice */}
@@ -197,7 +204,10 @@ export default function UpdateSheet({ visible, release, forced }: Readonly<Props
 						)}
 					</View>
 					{/* All of it: long notes scroll inside the box instead of being cut off */}
-					<ScrollView style={styles.notesScroll} showsVerticalScrollIndicator={false}>
+					<ScrollView
+						style={[styles.notesScroll, { maxHeight: height * NOTES_HEIGHT_SHARE }]}
+						showsVerticalScrollIndicator={false}
+					>
 						<Text style={styles.notesText}>{release.notes}</Text>
 					</ScrollView>
 				</View>
@@ -363,9 +373,8 @@ const styles = themedStyles(() => StyleSheet.create({
 	// padding) centres the text in the pill
 	versionOld: { ...PIXEL_LINE, color: colors.textSecondary },
 	versionNew: { ...PIXEL_LINE, color: colors.primary },
-	// 95% of the screen's width: wider than the drawer's padded column, centred on it
+	// NOTES_WIDTH_SHARE of the page: wider than the drawer's padded column, centred on it
 	notes: {
-		width: Dimensions.get("window").width * 0.95,
 		alignSelf: "center",
 		backgroundColor: colors.background,
 		borderRadius: 14,
@@ -374,7 +383,7 @@ const styles = themedStyles(() => StyleSheet.create({
 		marginTop: spacing.lg,
 		gap: 6,
 	},
-	notesScroll: { maxHeight: Dimensions.get("window").height * 0.32, flexGrow: 0 },
+	notesScroll: { flexGrow: 0 },
 	notesLabelRow: { flexDirection: "row", alignItems: "baseline", gap: spacing.sm },
 	notesVersion: { fontFamily: fonts.vt323, fontSize: 18, color: colors.primary },
 	notesLabel: {

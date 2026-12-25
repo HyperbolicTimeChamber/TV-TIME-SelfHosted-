@@ -8,10 +8,11 @@ import {
 	Animated,
 	PanResponder,
 	StyleSheet,
-	Dimensions,
+	useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { useSheetMargins } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
 export interface SheetOption {
@@ -32,8 +33,6 @@ interface Props {
 	onClose: () => void;
 }
 
-const SCREEN_HEIGHT = Dimensions.get("window").height;
-
 const SHEET_SPRING = {
 	toValue: 0,
 	damping: 30,
@@ -49,16 +48,18 @@ const SHEET_SPRING = {
  */
 export default function OptionsSheet({ visible, title, subtitle, options, onClose }: Readonly<Props>) {
 	const insets = useSafeAreaInsets();
-	const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+	const { height } = useWindowDimensions();
+	const margins = useSheetMargins(visible);
+	const translateY = useRef(new Animated.Value(height)).current;
 
 	useEffect(() => {
 		if (visible) Animated.spring(translateY, SHEET_SPRING).start();
-		else translateY.setValue(SCREEN_HEIGHT);
-	}, [visible, translateY]);
+		else translateY.setValue(height);
+	}, [visible, translateY, height]);
 
 	const slideOut = (after?: () => void) => {
 		Animated.timing(translateY, {
-			toValue: SCREEN_HEIGHT,
+			toValue: height,
 			duration: 200,
 			useNativeDriver: true,
 		}).start(() => {
@@ -88,6 +89,7 @@ export default function OptionsSheet({ visible, title, subtitle, options, onClos
 				<Animated.View
 					style={[
 						styles.sheet,
+						margins,
 						{ paddingBottom: Math.max(34, insets.bottom + 16), transform: [{ translateY }] },
 					]}
 				>
@@ -105,7 +107,7 @@ export default function OptionsSheet({ visible, title, subtitle, options, onClos
 						)}
 					</View>
 					{/* A long list scrolls inside the sheet (a short one just fits) */}
-					<ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
+					<ScrollView style={{ maxHeight: height * 0.55 }} showsVerticalScrollIndicator={false}>
 						{options.map((o) => (
 							<Pressable
 								key={o.key}
@@ -170,7 +172,6 @@ const styles = themedStyles(() => StyleSheet.create({
 		borderTopColor: colors.border,
 	},
 	icon: { width: 36 },
-	list: { maxHeight: SCREEN_HEIGHT * 0.55 },
 	optionTextWrap: { flex: 1 },
 	optionText: { ...typography.subtitle, fontSize: 15 },
 	optionHint: { ...typography.caption, color: colors.textMuted, marginTop: 2 },

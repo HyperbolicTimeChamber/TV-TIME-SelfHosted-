@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { CARD_WIDTH, epKey, formatDate } from "./constants";
+import { epKey, formatDate } from "./constants";
 import { styles } from "./styles";
 import type { CarouselEpisode } from "../../../types/episodeCarousel";
 
@@ -12,20 +12,22 @@ import type { CarouselEpisode } from "../../../types/episodeCarousel";
 export const CardMeasure = memo(function CardMeasure({
 	episodes,
 	showTitle,
+	cardW,
 	onMeasure,
 }: Readonly<{
 	episodes: CarouselEpisode[];
 	showTitle: string;
+	cardW: number;
 	onMeasure: (key: string, height: number) => void;
 }>) {
 	return (
-		<View style={measureStyles.root} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+		<View style={[measureStyles.root, { width: cardW }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
 			{episodes.map((ep) => {
 				const key = epKey(ep.season, ep.episode);
 				return (
 					<View
 						key={key}
-						style={measureStyles.card}
+						style={{ width: cardW }}
 						onLayout={(e) => onMeasure(key, e.nativeEvent.layout.height)}
 					>
 						<View style={styles.measureMeta}>
@@ -54,6 +56,5 @@ export const CardMeasure = memo(function CardMeasure({
 
 const measureStyles = StyleSheet.create({
 	// Off screen and invisible, but laid out at the card's width
-	root: { position: "absolute", left: -10000, top: 0, width: CARD_WIDTH, opacity: 0 },
-	card: { width: CARD_WIDTH },
+	root: { position: "absolute", left: -10000, top: 0, opacity: 0 },
 });

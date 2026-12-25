@@ -20,7 +20,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSharedShimmer } from "../../SkeletonLine";
 import { colors, spacing } from "../../../theme";
 import { tmdbStillUri, tmdbBackdropUri, tmdbPosterUri } from "../../../hooks/useTmdbImage";
-import { CARD_WIDTH, POSTER_FALLBACK_DELAY_MS, formatDate } from "./constants";
+import { POSTER_FALLBACK_DELAY_MS, formatDate } from "./constants";
 import { styles } from "./styles";
 import type { CarouselEpisode } from "../../../types/episodeCarousel";
 import { WhereToWatchCompact, WhereToWatchPlacement } from "../../WhereToWatch";
@@ -47,11 +47,13 @@ export const EpisodeCard = memo(function EpisodeCard({
 	onSkip,
 	onShowPress,
 	tmdbId,
+	cardW,
 	cardHeight,
 	onBottomLayout,
 	closePan,
 	onDescriptionScroll,
 }: {
+	cardW: number;
 	/** The carousel's shared card height (every card the same: fits the longest description) */
 	cardHeight: number;
 	/** Height of the "Watch on" row + buttons, for the carousel's card height */
@@ -122,7 +124,7 @@ export const EpisodeCard = memo(function EpisodeCard({
 
 	if (!isLoaded) {
 		return (
-			<View style={[styles.cardContent, { height: cardHeight }]}>
+			<View style={[styles.cardContent, { width: cardW, height: cardHeight }]}>
 				<Animated.View
 					style={[styles.imageContainer, { opacity: shimmer, backgroundColor: colors.border }]}
 				/>
@@ -136,13 +138,13 @@ export const EpisodeCard = memo(function EpisodeCard({
 	}
 
 	return (
-		<Reanimated.View style={[styles.cardContent, animatedHeight]}>
+		<Reanimated.View style={[styles.cardContent, { width: cardW }, animatedHeight]}>
 			{/* Image section */}
 			<View style={styles.imageContainer}>
 				{!imageLoaded && <Animated.View style={[styles.imageSkeleton, { opacity: shimmer }]} />}
 				{ep.stillPath ? (
 					<Image
-						source={{ uri: tmdbStillUri(ep.stillPath, CARD_WIDTH) }}
+						source={{ uri: tmdbStillUri(ep.stillPath, cardW) }}
 						style={styles.still}
 						contentFit="cover"
 						transition={300}
@@ -150,7 +152,7 @@ export const EpisodeCard = memo(function EpisodeCard({
 					/>
 				) : showBackdropPath ? (
 					<Image
-						source={{ uri: tmdbBackdropUri(showBackdropPath, CARD_WIDTH) }}
+						source={{ uri: tmdbBackdropUri(showBackdropPath, cardW) }}
 						style={styles.still}
 						contentFit="cover"
 						transition={300}
@@ -158,7 +160,7 @@ export const EpisodeCard = memo(function EpisodeCard({
 					/>
 				) : showPosterPath && posterWaited ? (
 					<Image
-						source={{ uri: tmdbPosterUri(showPosterPath, CARD_WIDTH) }}
+						source={{ uri: tmdbPosterUri(showPosterPath, cardW) }}
 						style={styles.still}
 						contentFit="cover"
 						transition={300}

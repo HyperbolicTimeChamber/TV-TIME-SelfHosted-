@@ -79,6 +79,7 @@ import { NoInternetModal } from "./src/components/modals";
 import { colors, themedStyles, useThemeVersion } from "./src/theme";
 import { AppOpenSource, FATAL_AUTH_ERRORS, OFFLINE_DELAY_MS, QueryKey } from "./src/enums";
 import { createConnectivityGate } from "./src/utils/connectivityGate";
+import { noteTouch } from "./src/hooks/useLayout";
 import { onReconnect, reportConnectivity, retryFailedQueries } from "./src/utils/reconnectRetry";
 import {
 	initMixpanel,
@@ -207,7 +208,11 @@ function AppContent() {
 	const forced = useUpdateForced();
 	return (
 		<>
-			<View style={styles.fill} pointerEvents={forced ? "none" : "auto"}>
+			<View
+				style={styles.fill}
+				pointerEvents={forced ? "none" : "auto"}
+				onTouchStart={(e) => noteTouch(e.nativeEvent.pageX)}
+			>
 				<AppScreens />
 			</View>
 			<UpdatePrompt />

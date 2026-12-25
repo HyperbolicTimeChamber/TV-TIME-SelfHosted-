@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation, CompositeNavigationProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -13,7 +13,6 @@ import TrackedEpisodeInfo from "../../CalendarScreen/TrackedEpisodeInfo";
 import HomeEmpty, { UPCOMING_EMPTY_ART } from "../HomeEmpty";
 import { todayStr } from "../../../utils";
 
-const SCREEN_HEIGHT = Dimensions.get("window").height;
 /** A date header's and an episode card's height (card + its gap). Guessed at the one estimated size,
  *  the past days above today were re-measured after the list opened and its scroll corrected —
  *  hidden while Upcoming pre-mounts, a visible jump when it's opened right after launch. Cards stay
@@ -28,6 +27,7 @@ type NavProp = CompositeNavigationProp<
 >;
 
 export default function UpcomingTab() {
+	const { height: windowH } = useWindowDimensions();
 	const navigation = useNavigation<NavProp>();
 
 	const handleNavigateToShow = useCallback(
@@ -135,7 +135,7 @@ export default function UpcomingTab() {
 				}
 				renderItem={renderItem}
 				recycleItems
-				drawDistance={SCREEN_HEIGHT * 2}
+				drawDistance={windowH * 2}
 				estimatedItemSize={EPISODE_ROW_H}
 				stickyHeaderIndices={stickyIndices}
 				initialScrollIndex={firstUpcomingIndex}
