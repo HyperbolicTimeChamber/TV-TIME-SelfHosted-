@@ -4,6 +4,7 @@ import type { StoredCastMember, TitleExtras, TitleExtrasFields } from "../../sha
 import { normalizeRegion } from "../watchProviders";
 import { fetchTitleBundle, type TmdbTitleBundle } from "./fetch";
 import { writeExtras } from "./store";
+import { trailerFields, trailersMissing } from "./trailers";
 import {
   featuredCast,
   localReleaseDate,
@@ -23,10 +24,11 @@ export function missingExtras(data: TitleExtrasFields, mediaType: MediaType, reg
     studios: !data.studioLogos,
     providers: !data.watchProviders?.[region],
     release: mediaType === MediaType.MOVIE && data.localReleases?.[region] === undefined,
+    trailers: trailersMissing(data),
   };
 }
 
-/** The extras fields a TMDB bundle gives (credits / studios / one country's providers + release) */
+/** The extras fields a TMDB bundle gives (credits / studios / trailers / one country's providers + release) */
 export function extrasFromBundle(
   bundle: TmdbTitleBundle,
   mediaType: MediaType,
@@ -51,6 +53,9 @@ export function extrasFromBundle(
   }
   if (region && bundle.release_dates) {
     fields.localReleases = { [region]: localReleaseDate(bundle.release_dates.results, region) };
+  }
+  if (bundle.videos) {
+    Object.assign(fields, trailerFields(bundle.videos.results, mediaType, bundle.original_language));
   }
   return { fields, fullCast };
 }
@@ -90,6 +95,10 @@ export async function fillExtras(
     write.watchRegions = FieldValue.arrayUnion(region) as unknown as string[];
   }
   if (missing.release && fields.localReleases) write.localReleases = fields.localReleases;
+  if (missing.trailers && fields.trailers) {
+    write.trailers = fields.trailers;
+    write.trailersCheckedAt = fields.trailersCheckedAt;
+  }
   await writeExtras(db, ref, write, missing.credits ? fullCast : undefined);
   return {
     ...data,
@@ -109,5 +118,7 @@ export function toTitleExtras(data: TitleExtrasFields, region: string): TitleExt
     writers: data.writers ?? [],
     studios: data.studioLogos ?? [],
     providers: data.watchProviders?.[region] ?? { providers: [], link: null, updatedAt: Date.now() },
+    trailers: data.trailers ?? [],
+    trailersCheckedAt: data.trailersCheckedAt ?? Date.now(),
   };
 }
