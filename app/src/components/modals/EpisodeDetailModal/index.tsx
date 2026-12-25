@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { View, FlatList, Pressable, Animated, Modal } from "react-native";
+import { View, FlatList, Pressable, Animated, Modal, StyleSheet } from "react-native";
+import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import Reanimated from "react-native-reanimated";
 
 import {
 	SNAP_INTERVAL,
@@ -18,6 +20,7 @@ import { styles } from "./styles";
 import { Card3DWrapper } from "./Card3DWrapper";
 import { EpisodeCard } from "./EpisodeCard";
 import { BackfillModal } from "./BackfillModal";
+import { useSwipeDownClose } from "./useSwipeDownClose";
 import { markWatchedLabel } from "../../../utils/format";
 import { todayStr } from "../../../utils/todayStr";
 import { carouselRunBase } from "../../../utils/trackingAdvance";
@@ -72,6 +75,10 @@ export default function EpisodeDetailModal({
 	const [scrollEnabled, setScrollEnabled] = useState(true);
 	const [markingKey, setMarkingKey] = useState<string | null>(null);
 	const [activeIndex, setActiveIndex] = useState(initialIndex);
+	const { pan, panRef, cardStyle, backdropStyle, onDescriptionScroll } = useSwipeDownClose(
+		visible,
+		onClose,
+	);
 
 	// Backfill confirm
 	const [confirmVisible, setConfirmVisible] = useState(false);
@@ -152,6 +159,8 @@ export default function EpisodeDetailModal({
 	const handleSnap = useCallback(
 		(index: number) => {
 			setActiveIndex(index);
+			// Another card, its description at the top
+			onDescriptionScroll(0);
 			onIndexChange?.(index, enrichedEps.length);
 			const seasonsToFetch = new Set<number>();
 			for (let i = index; i <= Math.min(index + 2, enrichedEps.length - 1); i++) {
@@ -164,7 +173,7 @@ export default function EpisodeDetailModal({
 				fetchSeason(sn);
 			}
 		},
-		[enrichedEps, fetchSeason, onIndexChange],
+		[enrichedEps, fetchSeason, onIndexChange, onDescriptionScroll],
 	);
 
 	useEffect(() => {
@@ -399,6 +408,8 @@ export default function EpisodeDetailModal({
 							}}
 							onSkip={onSkip}
 							onShowPress={onShowPress}
+							closePan={panRef}
+							onDescriptionScroll={onDescriptionScroll}
 						/>
 					</Pressable>
 				</Card3DWrapper>
@@ -422,6 +433,8 @@ export default function EpisodeDetailModal({
 			scrollX,
 			cardHeight,
 			onBottomLayout,
+			panRef,
+			onDescriptionScroll,
 		],
 	);
 
@@ -450,48 +463,56 @@ export default function EpisodeDetailModal({
 
 	return (
 		<Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-			<Pressable style={styles.modalOverlay} onPress={onClose}>
-				<CardMeasure
-					episodes={enrichedEps.filter((e) => e.loaded)}
-					showTitle={showTitle}
-					onMeasure={onMeasureText}
-				/>
-				<AnimatedFlatList
-					ref={carouselRef}
-					data={enrichedEps}
-					renderItem={renderItem}
-					keyExtractor={(item: CarouselEpisode) => epKey(item.season, item.episode)}
-					horizontal
-					snapToInterval={SNAP_INTERVAL}
-					snapToAlignment="start"
-					decelerationRate="fast"
-					disableIntervalMomentum
-					scrollEnabled={scrollEnabled}
-					showsHorizontalScrollIndicator={false}
-					initialScrollIndex={initialIndex}
-					getItemLayout={getItemLayout}
-					onViewableItemsChanged={onViewableItemsChanged}
-					viewabilityConfig={viewabilityConfig}
-					onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
-						useNativeDriver: true,
-					})}
-					scrollEventThrottle={16}
-					contentContainerStyle={{
-						paddingHorizontal: SIDE_PADDING,
-					}}
-					windowSize={5}
-					maxToRenderPerBatch={3}
-					extraData={cardHeight}
-					style={{ flexGrow: 0 }}
-				/>
-				{enrichedEps.length > 1 && (
-					<View style={styles.dotRow}>
-						{activeIndex > 0 && <View style={styles.dot} />}
-						<View style={[styles.dot, styles.dotActive]} />
-						{activeIndex < enrichedEps.length - 1 && <View style={styles.dot} />}
-					</View>
-				)}
-			</Pressable>
+			{/* A Modal is its own native window: gesture-handler needs a root inside it */}
+			<GestureHandlerRootView style={styles.root}>
+				<Reanimated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
+				<Pressable style={styles.modalOverlay} onPress={onClose}>
+					<CardMeasure
+						episodes={enrichedEps.filter((e) => e.loaded)}
+						showTitle={showTitle}
+						onMeasure={onMeasureText}
+					/>
+					<GestureDetector gesture={pan}>
+						<Reanimated.View style={[styles.carousel, cardStyle]}>
+							<AnimatedFlatList
+								ref={carouselRef}
+								data={enrichedEps}
+								renderItem={renderItem}
+								keyExtractor={(item: CarouselEpisode) => epKey(item.season, item.episode)}
+								horizontal
+								snapToInterval={SNAP_INTERVAL}
+								snapToAlignment="start"
+								decelerationRate="fast"
+								disableIntervalMomentum
+								scrollEnabled={scrollEnabled}
+								showsHorizontalScrollIndicator={false}
+								initialScrollIndex={initialIndex}
+								getItemLayout={getItemLayout}
+								onViewableItemsChanged={onViewableItemsChanged}
+								viewabilityConfig={viewabilityConfig}
+								onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+									useNativeDriver: true,
+								})}
+								scrollEventThrottle={16}
+								contentContainerStyle={{
+									paddingHorizontal: SIDE_PADDING,
+								}}
+								windowSize={5}
+								maxToRenderPerBatch={3}
+								extraData={cardHeight}
+								style={{ flexGrow: 0 }}
+							/>
+							{enrichedEps.length > 1 && (
+								<View style={styles.dotRow}>
+									{activeIndex > 0 && <View style={styles.dot} />}
+									<View style={[styles.dot, styles.dotActive]} />
+									{activeIndex < enrichedEps.length - 1 && <View style={styles.dot} />}
+								</View>
+							)}
+						</Reanimated.View>
+					</GestureDetector>
+				</Pressable>
+			</GestureHandlerRootView>
 			{confirmVisible && (
 				<BackfillModal
 					visible={confirmVisible}

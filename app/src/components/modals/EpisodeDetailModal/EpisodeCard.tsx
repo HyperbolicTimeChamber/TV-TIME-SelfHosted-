@@ -1,5 +1,11 @@
-import { memo, useEffect, useRef, useState } from "react";
-import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Gesture, GestureDetector, type GestureType } from "react-native-gesture-handler";
+import Reanimated, {
+	Easing,
+	useAnimatedStyle,
+	useSharedValue,
+	withTiming,
+} from "react-native-reanimated";
 import {
 	View,
 	Text,
@@ -43,6 +49,8 @@ export const EpisodeCard = memo(function EpisodeCard({
 	tmdbId,
 	cardHeight,
 	onBottomLayout,
+	closePan,
+	onDescriptionScroll,
 }: {
 	/** The carousel's shared card height (every card the same: fits the longest description) */
 	cardHeight: number;
@@ -68,7 +76,16 @@ export const EpisodeCard = memo(function EpisodeCard({
 	/** Rewatch only: move past this episode without watching it */
 	onSkip?: () => void;
 	onShowPress?: () => void;
+	/** The modal's pull-down-to-close drag: runs beside the description's scroll (a scroll view claims the touch) */
+	closePan?: RefObject<GestureType | undefined>;
+	/** How far the description is scrolled */
+	onDescriptionScroll?: (offset: number) => void;
 }) {
+	const descriptionScroll = useMemo(
+		() =>
+			closePan ? Gesture.Native().simultaneousWithExternalGesture(closePan) : Gesture.Native(),
+		[closePan],
+	);
 	const skipButton = onSkip ? (
 		<TouchableOpacity
 			style={[styles.skipButton, isMarking && { opacity: 0.6 }]}
@@ -166,24 +183,33 @@ export const EpisodeCard = memo(function EpisodeCard({
 				<Text style={styles.label}>{label}</Text>
 			</View>
 			<View style={styles.overviewContainer}>
-				<ScrollView showsVerticalScrollIndicator={false}>
-					<View style={styles.metaRow}>
-						{ep.airDate ? <Text style={styles.meta}>{formatDate(ep.airDate)}</Text> : null}
-						{ep.runtime ? (
-							<Text style={styles.meta}>
-								{ep.airDate ? " · " : ""}
-								{ep.runtime} min
+				<GestureDetector gesture={descriptionScroll}>
+					<ScrollView
+						showsVerticalScrollIndicator={false}
+						// Pulling at the top closes the modal: no stretch on top of it
+						overScrollMode="never"
+						bounces={false}
+						scrollEventThrottle={16}
+						onScroll={(e) => onDescriptionScroll?.(e.nativeEvent.contentOffset.y)}
+					>
+						<View style={styles.metaRow}>
+							{ep.airDate ? <Text style={styles.meta}>{formatDate(ep.airDate)}</Text> : null}
+							{ep.runtime ? (
+								<Text style={styles.meta}>
+									{ep.airDate ? " · " : ""}
+									{ep.runtime} min
+								</Text>
+							) : null}
+						</View>
+						{ep.overview ? (
+							<Text style={styles.overview}>{ep.overview}</Text>
+						) : (
+							<Text style={[styles.overview, styles.overviewEmpty]}>
+								No description available yet.
 							</Text>
-						) : null}
-					</View>
-					{ep.overview ? (
-						<Text style={styles.overview}>{ep.overview}</Text>
-					) : (
-						<Text style={[styles.overview, styles.overviewEmpty]}>
-							No description available yet.
-						</Text>
-					)}
-				</ScrollView>
+						)}
+					</ScrollView>
+				</GestureDetector>
 			</View>
 
 			{/* "Watch on": the show's services, small, right under the description (nothing when none) */}
