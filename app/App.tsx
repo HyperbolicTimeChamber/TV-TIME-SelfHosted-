@@ -223,13 +223,12 @@ function AppContent() {
 }
 
 function AppScreens() {
-	const {
-		user,
-		loading,
-		appTmdbApiKeyLoading,
-		userFlagsLoading,
-		hasCompletedImport,
-	} = useAuthStore();
+	// Only what's read here: a profile setting changing must not re-render the whole navigator
+	const user = useAuthStore((s) => s.user);
+	const loading = useAuthStore((s) => s.loading);
+	const appTmdbApiKeyLoading = useAuthStore((s) => s.appTmdbApiKeyLoading);
+	const userFlagsLoading = useAuthStore((s) => s.userFlagsLoading);
+	const hasCompletedImport = useAuthStore((s) => s.hasCompletedImport);
 	// Which Home tab opens first and whether Calendar is on — read before the navigator mounts
 	const appPrefsLoaded = useAppPrefsStore((s) => s.loaded);
 	const calendarEnabled = useAppPrefsStore((s) => s.prefs.calendarEnabled);

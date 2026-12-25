@@ -1038,7 +1038,6 @@ export function useSeasonActions({
 			sheetTarget,
 			tmdbId,
 			season.season_number,
-			seasonData,
 			watchedMap,
 			markOrAskJump,
 			handleMarkSeasonWatched,
