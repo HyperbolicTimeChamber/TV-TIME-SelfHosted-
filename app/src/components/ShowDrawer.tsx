@@ -11,7 +11,7 @@ import {
 	StyleSheet,
 	Modal,
 	ActivityIndicator,
-	Dimensions,
+	useWindowDimensions,
 } from "react-native";
 // Buttons inside the gorhom sheet: gesture-handler's Pressable (React Native's touchables dropped a
 // tap whose finger drifted a pixel or two inside the sheet)
@@ -27,12 +27,10 @@ import { colors, spacing, typography, themedStyles } from "../theme";
 import { tmdbBackdropUri, tmdbLogoUri, tmdbPosterUri } from "../hooks/useTmdbImage";
 import { useTitleLogo } from "../hooks/useTitleLogo";
 import { useCustomLists } from "../hooks/useCustomLists";
+import { usePaneWidth, useSheetMargins } from "../hooks/useLayout";
 import { useAuthStore } from "../stores";
 import { isTitleListed } from "../utils";
 import AddToListSheet from "./modals/AddToListSheet";
-
-const SCREEN_WIDTH = Dimensions.get("window").width;
-const SCREEN_HEIGHT = Dimensions.get("window").height;
 
 import type { ShowDrawerData } from "../types/showDrawer";
 
@@ -109,7 +107,9 @@ export default function ShowDrawer({
 	const bottomSheetRef = useRef<BottomSheet>(null);
 	const insets = useSafeAreaInsets();
 	const shimmer = useSharedShimmer();
-	const maxHeight = SCREEN_HEIGHT * 0.85;
+	const maxHeight = useWindowDimensions().height * 0.85;
+	const pageW = usePaneWidth();
+	const margins = useSheetMargins(visible);
 	const [imageLoaded, setImageLoaded] = useState(false);
 	// "Add to List": needs to know which title this is, and a signed-in user to own the list
 	const userId = useAuthStore((s) => s.user?.uid);
@@ -154,6 +154,7 @@ export default function ShowDrawer({
 				<TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
 				<BottomSheet
 					ref={bottomSheetRef}
+					style={margins}
 					index={0}
 					enableDynamicSizing
 					maxDynamicContentSize={maxHeight}
@@ -177,9 +178,9 @@ export default function ShowDrawer({
 								<Image
 									source={
 										show.backdropPath
-											? { uri: tmdbBackdropUri(show.backdropPath, SCREEN_WIDTH) }
+											? { uri: tmdbBackdropUri(show.backdropPath, pageW) }
 											: show.posterPath
-												? { uri: tmdbPosterUri(show.posterPath, SCREEN_WIDTH) }
+												? { uri: tmdbPosterUri(show.posterPath, pageW) }
 												: undefined
 									}
 									style={styles.backdropImage}

@@ -18,7 +18,7 @@ import {
 	Easing,
 	Keyboard,
 	StyleSheet,
-	Dimensions,
+	useWindowDimensions,
 } from "react-native";
 // Gesture-handler drag + Pressables (Add to List / filter sheets' fix): a tap while the sheet was
 // still settling (its spring runs ~0.6s) got React Native's press-in but never its press — its
@@ -49,12 +49,11 @@ import {
 } from "../../hooks/useTmdbImage";
 import { getCachedCatalogShow } from "../../hooks/useWatchlist";
 import { useTitleInfo } from "../../hooks/useTitleInfo";
+import { useSheetMargins } from "../../hooks/useLayout";
 import { useTitleLogo } from "../../hooks/useTitleLogo";
 import { MediaType } from "../../types";
 import type { HiIconProps } from "../HiIcons";
 import { colors, fonts, spacing, tint, typography, themedStyles } from "../../theme";
-
-const SCREEN_HEIGHT = Dimensions.get("window").height;
 
 /** Slide-in / snap-back: critically damped, never past its resting place — an overshoot lifted
  *  the sheet off the bottom edge and showed the page under it */
@@ -209,11 +208,14 @@ export default function BottomSheet({
 }: Props) {
 	const behind = background ?? (art ? <SheetArt {...art} /> : null);
 	const insets = useSafeAreaInsets();
+	const { height: windowH } = useWindowDimensions();
+	// Side by side pages: on the half it was opened from
+	const margins = useSheetMargins(visible);
 	// Parked off-screen until measured; every slide then travels exactly the sheet's height
-	const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+	const translateY = useRef(new Animated.Value(windowH)).current;
 	const [sheetH, setSheetH] = useState<number | null>(null);
 	const liveH = useRef<number | null>(null);
-	const hiddenY = sheetH ?? SCREEN_HEIGHT;
+	const hiddenY = sheetH ?? windowH;
 	// Backdrop follows the sheet (drag included) instead of popping in and out
 	const backdropOpacity = useMemo(
 		() =>
@@ -245,7 +247,7 @@ export default function BottomSheet({
 		if (!entered.current || slidOut.current) {
 			entered.current = false;
 			setShown(false);
-			translateY.setValue(SCREEN_HEIGHT);
+			translateY.setValue(windowH);
 			return;
 		}
 		entered.current = false;
@@ -254,10 +256,10 @@ export default function BottomSheet({
 				// Reopened mid-exit: the new slide-in interrupted this one, stay mounted
 				if (!finished) return;
 				setShown(false);
-				translateY.setValue(SCREEN_HEIGHT);
+				translateY.setValue(windowH);
 			},
 		);
-	}, [visible, sheetH, translateY, hiddenY]);
+	}, [visible, sheetH, translateY, hiddenY, windowH]);
 
 	const close = useCallback<CloseSheet>(
 		(after) => {
@@ -321,6 +323,7 @@ export default function BottomSheet({
 					<Animated.View
 						style={[
 							styles.sheet,
+							margins,
 							// Clear of the system nav bar (3-button bar ≈ 48dp, gesture pill less) + a gap
 							{ paddingBottom: insets.bottom + spacing.lg },
 							{ transform: [{ translateY }] },

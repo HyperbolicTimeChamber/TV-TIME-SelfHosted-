@@ -7,7 +7,7 @@ import {
 	useState,
 	type ReactNode,
 } from "react";
-import { View, Animated, StyleSheet, RefreshControl, Dimensions } from "react-native";
+import { View, Animated, StyleSheet, RefreshControl, useWindowDimensions } from "react-native";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import Reanimated, {
@@ -52,7 +52,6 @@ import { changedCardCount, isBulkCardChange } from "../../../utils/watchlistOrde
 import { UP_NEXT_TITLE } from "../../../utils/watchlistList";
 import { rememberedRowSize, rowSizesReady, saveRowSizes } from "./rowSizes";
 
-const SCREEN_HEIGHT = Dimensions.get("window").height;
 /** Height of a pinned section header pill row */
 const SECTION_HEADER_H = 48;
 
@@ -447,6 +446,7 @@ const cardMotionKey = (item: ListRow) =>
 const fixedRowSize = (item: ListRow) => rememberedRowSize(item);
 
 export default function WatchlistTab() {
+	const { height: windowH } = useWindowDimensions();
 	const navigation = useNavigation<NavProp>();
 
 	const handleNavigateToShow = useCallback(
@@ -1008,9 +1008,9 @@ export default function WatchlistTab() {
 	const contentStyle = useMemo(
 		() => [
 			styles.listContent,
-			{ minHeight: (caughtUp && listH > 0 ? listH : SCREEN_HEIGHT) + prevWatchedOffset },
+			{ minHeight: (caughtUp && listH > 0 ? listH : windowH) + prevWatchedOffset },
 		],
-		[prevWatchedOffset, caughtUp, listH],
+		[prevWatchedOffset, caughtUp, listH, windowH],
 	);
 
 	const stickyIndices = useMemo(
@@ -1056,7 +1056,7 @@ export default function WatchlistTab() {
 				sharedValues={sharedValues}
 				getFixedItemSize={fixedRowSize}
 				itemLayoutAnimation={glideOn ? CARD_LAYOUT : CARD_LAYOUT_INSTANT}
-				drawDistance={SCREEN_HEIGHT * 2}
+				drawDistance={windowH * 2}
 				estimatedItemSize={110}
 				stickyHeaderIndices={stickyIndices}
 				// Heals (missing poster / episode name…) run only for cards kept on screen

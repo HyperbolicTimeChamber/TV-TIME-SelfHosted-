@@ -1443,6 +1443,8 @@ export const WATCH_REGION_NAMES: Record<string, string> = {
 
 /** Corner radius of list cards — watchlist rows match the calendar cards */
 export const CARD_RADIUS = 16;
+/** From this size in both directions two pages sit side by side (open foldable, tablet); also in plugins/withFoldableRotation.js */
+export const WIDE_MIN_DP = 600;
 
 
 /** Which tracked titles get episode alerts */

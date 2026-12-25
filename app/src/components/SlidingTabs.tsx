@@ -29,7 +29,7 @@ export default function SlidingTabs({ tabs, activeKey, onTabPress, style }: Prop
 	const slideAnim = useRef(new Animated.Value(0)).current;
 	const tabWidths = useRef<number[]>([]);
 	const tabOffsets = useRef<number[]>([]);
-	const [, setReady] = React.useState(false);
+	const [, redraw] = React.useReducer((n: number) => n + 1, 0);
 
 	useEffect(() => {
 		if (tabOffsets.current.length === tabs.length) {
@@ -44,11 +44,13 @@ export default function SlidingTabs({ tabs, activeKey, onTabPress, style }: Prop
 
 	const handleLayout = (index: number) => (e: LayoutChangeEvent) => {
 		const { x, width } = e.nativeEvent.layout;
+		const changed = tabWidths.current[index] !== width;
 		tabWidths.current[index] = width;
 		tabOffsets.current[index] = x;
 		if (tabWidths.current.filter(Boolean).length === tabs.length) {
 			slideAnim.setValue(tabOffsets.current[activeIndex] || 0);
-			setReady(true);
+			// The pill takes the measured width: again when the tabs change size (unfolded, turned)
+			if (changed) redraw();
 		}
 	};
 

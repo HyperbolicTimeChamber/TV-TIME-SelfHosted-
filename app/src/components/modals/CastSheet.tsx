@@ -34,10 +34,11 @@ import { useCastPages } from "../../hooks/useTitleExtras";
 import { tmdbPosterUri } from "../../hooks/useTmdbImage";
 import { useSharedShimmer } from "../SkeletonLine";
 import { useResolveSubjectLink } from "../../hooks/useSubjectLink";
-import { artHeight, NO_RESULTS_ART, NO_RESULTS_RATIO } from "../NotFoundArt";
+import { useArtHeight, NO_RESULTS_ART, NO_RESULTS_RATIO } from "../NotFoundArt";
 import { personSubject } from "../../utils/subjectLink";
 import { CAST_SEARCH_DEBOUNCE_MS, CAST_SEARCH_MAX_LENGTH, MediaType } from "../../enums";
 import type { CastMember } from "../../types";
+import { useSheetMargins } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
 /** Same feel as the app's other sheets: critically damped, no overshoot */
@@ -51,8 +52,7 @@ const PHOTO_FADE_MS = 200;
 const LIST_FADE_MS = 180;
 /** While a new search loads, the last results stay — dimmed, so it reads as "updating" */
 const STALE_OPACITY = 0.45;
-/** Nothing Found: Zoro's tallest (Search's size), and the gap between him and the message */
-const ART_MAX_H = artHeight(NO_RESULTS_RATIO);
+/** Nothing Found: the gap between Zoro and the message */
 const ART_TEXT_GAP = spacing.sm;
 /** Zoro climbs in from the sheet's bottom edge */
 const ART_ENTER = FadeInDown.duration(350).delay(120);
@@ -89,6 +89,7 @@ export default function CastSheet({
 }: Readonly<Props>) {
 	const insets = useSafeAreaInsets();
 	const sheetRef = useRef<GorhomSheet>(null);
+	const margins = useSheetMargins(visible);
 	const { height } = useWindowDimensions();
 	// Fixed heights: nothing (results, an empty search, the keyboard) changes them
 	const snapPoints = useMemo(
@@ -161,6 +162,7 @@ export default function CastSheet({
 			<GestureHandlerRootView style={styles.root}>
 				<GorhomSheet
 					ref={sheetRef}
+					style={margins}
 					snapPoints={snapPoints}
 					enableDynamicSizing={false}
 					topInset={insets.top}
@@ -322,6 +324,8 @@ export function NothingFound({
 	keyboardH,
 }: Readonly<{ hint: string; headerH: number; keyboardH: SharedValue<number> }>) {
 	const { animatedPosition, animatedLayoutState } = useBottomSheetInternal();
+	// Zoro's tallest: Search's size
+	const maxArtH = useArtHeight(NO_RESULTS_RATIO);
 	const messageH = useSharedValue(0);
 	const emptyH = useSharedValue(0);
 	const layout = useAnimatedStyle(() => {
@@ -331,7 +335,7 @@ export function NothingFound({
 		// This view runs past the visible edge (under the keyboard / below the screen at a lower snap)
 		const below = Math.max(0, top + emptyH.get() - visibleBottom);
 		const room = visibleBottom - top;
-		const artH = Math.max(0, Math.min(ART_MAX_H, room - messageH.get() - ART_TEXT_GAP - spacing.lg));
+		const artH = Math.max(0, Math.min(maxArtH, room - messageH.get() - ART_TEXT_GAP - spacing.lg));
 		return { bottom: below, height: artH + ART_TEXT_GAP + messageH.get() };
 	});
 	return (

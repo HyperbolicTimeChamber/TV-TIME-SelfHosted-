@@ -1,25 +1,17 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
 import { View, FlatList, Pressable, Animated, Modal, StyleSheet } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Reanimated from "react-native-reanimated";
 
-import {
-	SNAP_INTERVAL,
-	CARD_GAP,
-	SIDE_PADDING,
-	AnimatedFlatList,
-	epKey,
-	CARD_HEIGHT,
-	IMAGE_HEIGHT,
-	MAX_CARD_HEIGHT,
-	META_OVERLAP,
-} from "./constants";
+import { AnimatedFlatList, epKey, IMAGE_HEIGHT, META_OVERLAP } from "./constants";
 import { spacing } from "../../../theme";
 import { CardMeasure } from "./CardMeasure";
 import { styles } from "./styles";
 import { Card3DWrapper } from "./Card3DWrapper";
 import { EpisodeCard } from "./EpisodeCard";
 import { BackfillModal } from "./BackfillModal";
+import { useCarouselSize } from "./useCarouselSize";
+import { useSheetInsets } from "../../../hooks/useLayout";
 import { useSwipeDownClose } from "./useSwipeDownClose";
 import { markWatchedLabel } from "../../../utils/format";
 import { todayStr } from "../../../utils/todayStr";
@@ -71,7 +63,10 @@ export default function EpisodeDetailModal({
 	);
 	const loadingSeasons = useRef(new Set<number>());
 	const fetchedSeasons = useRef(new Set<number>());
-	const scrollX = useRef(new Animated.Value(initialIndex * SNAP_INTERVAL)).current;
+	const { cardW, snap, sidePadding, minCardH, maxCardH } = useCarouselSize();
+	// Side by side pages: on the half it was opened from
+	const inset = useSheetInsets(visible);
+	const scrollX = useRef(new Animated.Value(initialIndex * snap)).current;
 	const [scrollEnabled, setScrollEnabled] = useState(true);
 	const [markingKey, setMarkingKey] = useState<string | null>(null);
 	const [activeIndex, setActiveIndex] = useState(initialIndex);
@@ -109,11 +104,22 @@ export default function EpisodeDetailModal({
 		);
 	}, [rewatchCount, onSkipEpisode, currentNextEpisode, episodes, watchedKeys]);
 
+	// Folded / unfolded while open: the list starts over at its new size, on the card it was at
+	const snapRef = useRef(snap);
+	const openedSnap = useRef(snap);
+	const activeRef = useRef(activeIndex);
+	activeRef.current = activeIndex;
+	useLayoutEffect(() => {
+		if (snapRef.current === snap) return;
+		snapRef.current = snap;
+		scrollX.setValue(activeRef.current * snap);
+	}, [snap, scrollX]);
+
 	useEffect(() => {
 		if (!visible) return;
 		setEnrichedEps(episodes.map((ep) => ({ ...ep, loaded: noLoader || hasContent(ep) })));
 		setActiveIndex(initialIndex);
-		scrollX.setValue(initialIndex * SNAP_INTERVAL);
+		scrollX.setValue(initialIndex * snapRef.current);
 	}, [visible, episodes, initialIndex, noLoader, scrollX]);
 
 	const fetchSeason = useCallback(
@@ -339,9 +345,9 @@ export default function EpisodeDetailModal({
 	const maxText = Math.max(0, ...Object.values(textHeights));
 	const cardHeight = Math.round(
 		Math.min(
-			MAX_CARD_HEIGHT,
+			maxCardH,
 			// + a little slack: a description must never end up a line short
-			Math.max(CARD_HEIGHT, IMAGE_HEIGHT + META_OVERLAP + maxText + bottomHeight + spacing.lg),
+			Math.max(minCardH, IMAGE_HEIGHT + META_OVERLAP + maxText + bottomHeight + spacing.lg),
 		),
 	);
 
@@ -363,9 +369,10 @@ export default function EpisodeDetailModal({
 					: undefined;
 
 			return (
-				<Card3DWrapper index={index} scrollX={scrollX}>
+				<Card3DWrapper index={index} scrollX={scrollX} cardW={cardW} snap={snap}>
 					<Pressable onPress={() => {}}>
 						<EpisodeCard
+							cardW={cardW}
 							cardHeight={cardHeight}
 							onBottomLayout={onBottomLayout}
 							tmdbId={tmdbId}
@@ -431,6 +438,8 @@ export default function EpisodeDetailModal({
 			runBase,
 			onShowPress,
 			scrollX,
+			cardW,
+			snap,
 			cardHeight,
 			onBottomLayout,
 			panRef,
@@ -444,11 +453,11 @@ export default function EpisodeDetailModal({
 
 	const getItemLayout = useCallback(
 		(_: any, index: number) => ({
-			length: SNAP_INTERVAL,
-			offset: SNAP_INTERVAL * index,
+			length: snap,
+			offset: snap * index,
 			index,
 		}),
-		[],
+		[snap],
 	);
 
 	const onViewableItemsChanged = useRef(
@@ -466,27 +475,32 @@ export default function EpisodeDetailModal({
 			{/* A Modal is its own native window: gesture-handler needs a root inside it */}
 			<GestureHandlerRootView style={styles.root}>
 				<Reanimated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
-				<Pressable style={styles.modalOverlay} onPress={onClose}>
+				<Pressable
+					style={[styles.modalOverlay, { paddingLeft: inset.left, paddingRight: inset.right }]}
+					onPress={onClose}
+				>
 					<CardMeasure
 						episodes={enrichedEps.filter((e) => e.loaded)}
 						showTitle={showTitle}
+						cardW={cardW}
 						onMeasure={onMeasureText}
 					/>
 					<GestureDetector gesture={pan}>
 						<Reanimated.View style={[styles.carousel, cardStyle]}>
 							<AnimatedFlatList
 								ref={carouselRef}
+								key={snap}
 								data={enrichedEps}
 								renderItem={renderItem}
 								keyExtractor={(item: CarouselEpisode) => epKey(item.season, item.episode)}
 								horizontal
-								snapToInterval={SNAP_INTERVAL}
+								snapToInterval={snap}
 								snapToAlignment="start"
 								decelerationRate="fast"
 								disableIntervalMomentum
 								scrollEnabled={scrollEnabled}
 								showsHorizontalScrollIndicator={false}
-								initialScrollIndex={initialIndex}
+								initialScrollIndex={snap === openedSnap.current ? initialIndex : activeIndex}
 								getItemLayout={getItemLayout}
 								onViewableItemsChanged={onViewableItemsChanged}
 								viewabilityConfig={viewabilityConfig}
@@ -495,7 +509,7 @@ export default function EpisodeDetailModal({
 								})}
 								scrollEventThrottle={16}
 								contentContainerStyle={{
-									paddingHorizontal: SIDE_PADDING,
+									paddingHorizontal: sidePadding,
 								}}
 								windowSize={5}
 								maxToRenderPerBatch={3}

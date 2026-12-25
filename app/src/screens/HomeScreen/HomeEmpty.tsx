@@ -4,10 +4,10 @@ import {
 	Text,
 	TouchableOpacity,
 	StyleSheet,
-	useWindowDimensions,
 	type TextLayoutEvent,
 } from "react-native";
 import { Image } from "expo-image";
+import { usePaneWidth } from "../../hooks/useLayout";
 import { colors, fonts, spacing, typography, themedStyles } from "../../theme";
 
 export const WELCOME_ART = { source: require("../../../assets/welcome.webp"), ratio: 1080 / 647 };
@@ -68,7 +68,7 @@ export default function HomeEmpty({
 	minHeight,
 	onAddShows,
 }: Props) {
-	const { width } = useWindowDimensions();
+	const width = usePaneWidth();
 	const frameW = Math.min(width - spacing.lg * 2, FRAME_MAX_W);
 	const frameH = frameW / FRAME_RATIO;
 	const framedArtW = frameW * (1 - FRAME_ART_INSET * 2);

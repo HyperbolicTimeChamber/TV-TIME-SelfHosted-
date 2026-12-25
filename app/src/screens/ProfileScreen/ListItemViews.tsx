@@ -19,7 +19,7 @@ import { isPausedStatus, useResumeTitle } from "../../hooks/useResumeTitle";
 import { useTitleLogo } from "../../hooks/useTitleLogo";
 import { tmdbBlurredBackdropUri, tmdbLogoUri, tmdbPosterUri } from "../../hooks/useTmdbImage";
 import { BLUR_RADIUS } from "./styles";
-import { CARD_WIDTH, listStyles as card } from "../CalendarScreen/listStyles";
+import { CARD_LOGO_W, listStyles as card } from "../CalendarScreen/listStyles";
 import PosterImage from "../../components/PosterImage";
 import SkeletonLine from "../../components/SkeletonLine";
 import ShowDrawer, {
@@ -200,7 +200,7 @@ export function ListRow({
 				<View style={styles.logoSlot}>
 					{logoPath ? (
 						<Image
-							source={{ uri: tmdbLogoUri(logoPath, CARD_WIDTH * 0.6) }}
+							source={{ uri: tmdbLogoUri(logoPath, CARD_LOGO_W) }}
 							style={styles.logo}
 							contentFit="contain"
 							contentPosition="left center"

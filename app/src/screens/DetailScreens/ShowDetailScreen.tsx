@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, StyleSheet, Alert, Share } from "react-native";
+import { View, Text, ScrollView, StyleSheet, Alert, Share } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import Reanimated, {
 	runOnJS,
 	useAnimatedReaction,
@@ -20,6 +21,7 @@ import CastRow from "../../components/CastRow";
 import LocalReleaseLine from "../../components/LocalReleaseLine";
 import { releaseStatLabel } from "../../utils/localRelease";
 import { useTitleExtras } from "../../hooks/useTitleExtras";
+import { useWide } from "../../hooks/useLayout";
 import { useSlowPending } from "../../hooks/useSlowPending";
 import SlowLoadNote from "../../components/SlowLoadNote";
 import StudiosRow from "../../components/StudiosRow";
@@ -53,6 +55,8 @@ type RouteParams = RouteProp<HomeStackParamList, "ShowDetail">;
 
 /** Space kept between the sticky back button and the pills pushing it off */
 const BACK_PUSH_GAP = 8;
+/** Behind the status bar on a light right-hand page */
+const STATUS_SHADE = ["rgba(0, 0, 0, 0.55)", "transparent"] as const;
 
 /** "S03E04 – My Lucky Night" for the rewatch gate */
 function rewatchBlockedLabel(b: { season: number; episode: number; name: string | null }) {
@@ -124,6 +128,7 @@ export default function ShowDetailScreen() {
 	const extrasSlow = useSlowPending(extrasPending && tmdbId > 0);
 	const [trailerPlaying, setTrailerPlaying] = useState(false);
 	const insets = useSafeAreaInsets();
+	const wide = useWide();
 	// "Add to List" button (next to Share): blue once the title is in any list
 	const userId = useAuthStore((s) => s.user?.uid);
 	const { lists } = useCustomLists(userId);
@@ -216,6 +221,58 @@ export default function ShowDetailScreen() {
 		<WhereToWatch tmdbId={tmdbId} mediaType={mediaType} title={title ?? ""} bleed={spacing.lg} />
 	);
 
+	// Under the trailer on a phone; the right-hand page of an open foldable
+	const details = (
+		<>
+			{mediaType === MediaType.MOVIE && (
+				<DetailCredits
+					tmdbId={tmdbId}
+					mediaType={mediaType}
+					directors={directors}
+					writers={writers}
+					directorPeople={extras?.directors}
+					writerPeople={extras?.writers}
+					photosPending={extrasPending}
+					namesPending={!show.credits}
+				/>
+			)}
+
+			{mediaType === MediaType.TV && show.seasons && (
+				<View style={styles.seasonsSection}>
+					<Text style={styles.sectionTitle}>Seasons</Text>
+					{show.seasons
+						.filter((s) => s.season_number > 0)
+						?.map((season, i, list) => (
+							<SeasonDropdown
+								key={season.season_number}
+								isFirst={i === 0}
+								isLast={i === list.length - 1}
+								tmdbId={tmdbId}
+								season={season}
+								showTitle={title}
+								showPosterPath={show.poster_path}
+								showBackdropPath={show.backdrop_path || null}
+								isTracked={!!watchlistItem}
+								trackingItem={watchlistItem}
+								seasonLayout={seasonLayout}
+								episodesBySeason={episodesBySeason}
+								preloadedEpisodes={episodesBySeason.get(season.season_number)}
+							/>
+						))}
+				</View>
+			)}
+
+			<CastRow
+				grid={wide}
+				tmdbId={tmdbId}
+				mediaType={mediaType}
+				title={title ?? ""}
+				bleed={spacing.lg}
+			/>
+			<StudiosRow tmdbId={tmdbId} mediaType={mediaType} bleed={spacing.lg} />
+		</>
+	);
+
 	return (
 		// Right swipe anywhere → back, the screen underneath showing through (transparent modal route)
 		<SwipeBackView
@@ -227,192 +284,174 @@ export default function ShowDetailScreen() {
 		>
 			{/* The poster runs under the status bar: light icons on it, whatever the theme */}
 			<StatusBar style={pastPoster && isLightTheme() ? "dark" : "light"} />
-			<Reanimated.ScrollView
-				contentContainerStyle={{ paddingBottom: spacing.xxl + Math.max(insets.bottom, 48) }}
-				onScroll={handleScroll}
-				scrollEventThrottle={16}
-			>
-				{/* Plain column wrapper: the frame the pills are measured against */}
-				<View ref={contentRef} collapsable={false}>
-					<DetailBackdrop
-						backdropPath={show.backdrop_path}
-						posterPath={show.poster_path}
-						imageTranslateY={imageTranslateY}
-					>
-						{/* Title logo (name as the fallback), centred */}
-						<View style={styles.islandLogo} accessibilityRole="header" accessibilityLabel={title}>
-							<ModalLogo
-								logoPath={logoPath}
-								tmdbId={tmdbId}
-								mediaType={mediaType}
-								title={title}
-								nameDelay={2000}
-								tint={isLightTheme() ? colors.text : undefined}
-							/>
-						</View>
-
-						<View ref={pillsRef} collapsable={false} onLayout={measurePills}>
-							<ActionPills
-								mediaType={mediaType}
-								watchlistItem={watchlistItem}
-								adding={adding}
-								removing={removing}
-								movieWatchCount={movieWatchCount}
-								hasWatchedEpisodes={showWatchedEps.length > 0}
-								hasStarted={hasStarted}
-								onAddToWatchlist={handleAddToWatchlist}
-								onMarkMovieWatched={handleMarkMovieWatched}
-								onResumeOrRewatch={handleResumeOrRewatch}
-								onPause={() => requireOnline() && setPauseModalVisible(true)}
-								onRemove={handleRemove}
-								onWatchSheetOpen={() => setMovieSheetVisible(true)}
-								listCount={listCount}
-								onAddToList={() => setListSheetOpen(true)}
-							/>
-						</View>
-					</DetailBackdrop>
-
-					<View style={styles.content}>
-						<View style={styles.statsBar}>
-							{mediaType === MediaType.MOVIE && show.runtime ? (
-								<>
-									<View style={styles.statItem}>
-										<Text style={styles.statValue}>
-											{Math.floor(show.runtime / 60)}h {show.runtime % 60}m
-										</Text>
-										<Text style={styles.statLabel}>RUNTIME</Text>
-									</View>
-									<View style={styles.statDivider} />
-								</>
-							) : null}
-							<View style={styles.statItem}>
-								<Text style={styles.statValue}>{year || "—"}</Text>
-								<Text style={styles.statLabel}>
-									{mediaType === MediaType.MOVIE ? releaseStatLabel(show.release_date) : "YEAR"}
-								</Text>
+			<View style={styles.pages}>
+				<Reanimated.ScrollView
+					style={styles.page}
+					contentContainerStyle={{ paddingBottom: spacing.xxl + Math.max(insets.bottom, 48) }}
+					onScroll={handleScroll}
+					scrollEventThrottle={16}
+				>
+					{/* Plain column wrapper: the frame the pills are measured against */}
+					<View ref={contentRef} collapsable={false}>
+						<DetailBackdrop
+							backdropPath={show.backdrop_path}
+							posterPath={show.poster_path}
+							imageTranslateY={imageTranslateY}
+						>
+							{/* Title logo (name as the fallback), centred */}
+							<View style={styles.islandLogo} accessibilityRole="header" accessibilityLabel={title}>
+								<ModalLogo
+									logoPath={logoPath}
+									tmdbId={tmdbId}
+									mediaType={mediaType}
+									title={title}
+									nameDelay={2000}
+									tint={isLightTheme() ? colors.text : undefined}
+								/>
 							</View>
-							{mediaType === MediaType.TV && show.number_of_seasons ? (
-								<>
-									<View style={styles.statDivider} />
-									<View style={styles.statItem}>
-										<Text style={styles.statValue}>{show.number_of_seasons}</Text>
-										<Text style={styles.statLabel}>
-											{show.number_of_seasons > 1 ? "SEASONS" : "SEASON"}
-										</Text>
-									</View>
-								</>
-							) : null}
-							{mediaType === MediaType.TV && show.number_of_episodes ? (
-								<>
-									<View style={styles.statDivider} />
-									<View style={styles.statItem}>
-										<Text style={styles.statValue}>{show.number_of_episodes}</Text>
-										<Text style={styles.statLabel}>EPISODES</Text>
-									</View>
-								</>
-							) : null}
-							{show.vote_average ? (
-								<>
-									<View style={styles.statDivider} />
-									<View style={styles.statItem}>
-										<Text style={styles.statValue}>{show.vote_average.toFixed(1)}</Text>
-										<Text style={styles.statLabel}>RATING</Text>
-									</View>
-								</>
-							) : null}
-						</View>
-						<Text style={styles.overview}>{show.overview}</Text>
-						{/* Under the description: above a movie's local release, a show's seasons */}
-						{whereToWatch}
-						{/* One note for every extras section (they share one query), under the first: Where to Watch */}
-						{extrasSlow && <SlowLoadNote />}
-						<TrailerCard
-							tmdbId={tmdbId}
-							mediaType={mediaType}
-							title={title ?? ""}
-							onPlayingChange={setTrailerPlaying}
-						/>
 
-						{mediaType === MediaType.MOVIE && (
-							<LocalReleaseLine
-								tmdbId={tmdbId}
-								globalRelease={show.release_date}
-								style={styles.localRelease}
-							/>
-						)}
+							<View ref={pillsRef} collapsable={false} onLayout={measurePills}>
+								<ActionPills
+									mediaType={mediaType}
+									watchlistItem={watchlistItem}
+									adding={adding}
+									removing={removing}
+									movieWatchCount={movieWatchCount}
+									hasWatchedEpisodes={showWatchedEps.length > 0}
+									hasStarted={hasStarted}
+									onAddToWatchlist={handleAddToWatchlist}
+									onMarkMovieWatched={handleMarkMovieWatched}
+									onResumeOrRewatch={handleResumeOrRewatch}
+									onPause={() => requireOnline() && setPauseModalVisible(true)}
+									onRemove={handleRemove}
+									onWatchSheetOpen={() => setMovieSheetVisible(true)}
+									listCount={listCount}
+									onAddToList={() => setListSheetOpen(true)}
+								/>
+							</View>
+						</DetailBackdrop>
 
-						{mediaType === MediaType.MOVIE && (
-							<DetailCredits
+						<View style={styles.content}>
+							<View style={styles.statsBar}>
+								{mediaType === MediaType.MOVIE && show.runtime ? (
+									<>
+										<View style={styles.statItem}>
+											<Text style={styles.statValue}>
+												{Math.floor(show.runtime / 60)}h {show.runtime % 60}m
+											</Text>
+											<Text style={styles.statLabel}>RUNTIME</Text>
+										</View>
+										<View style={styles.statDivider} />
+									</>
+								) : null}
+								<View style={styles.statItem}>
+									<Text style={styles.statValue}>{year || "—"}</Text>
+									<Text style={styles.statLabel}>
+										{mediaType === MediaType.MOVIE ? releaseStatLabel(show.release_date) : "YEAR"}
+									</Text>
+								</View>
+								{mediaType === MediaType.TV && show.number_of_seasons ? (
+									<>
+										<View style={styles.statDivider} />
+										<View style={styles.statItem}>
+											<Text style={styles.statValue}>{show.number_of_seasons}</Text>
+											<Text style={styles.statLabel}>
+												{show.number_of_seasons > 1 ? "SEASONS" : "SEASON"}
+											</Text>
+										</View>
+									</>
+								) : null}
+								{mediaType === MediaType.TV && show.number_of_episodes ? (
+									<>
+										<View style={styles.statDivider} />
+										<View style={styles.statItem}>
+											<Text style={styles.statValue}>{show.number_of_episodes}</Text>
+											<Text style={styles.statLabel}>EPISODES</Text>
+										</View>
+									</>
+								) : null}
+								{show.vote_average ? (
+									<>
+										<View style={styles.statDivider} />
+										<View style={styles.statItem}>
+											<Text style={styles.statValue}>{show.vote_average.toFixed(1)}</Text>
+											<Text style={styles.statLabel}>RATING</Text>
+										</View>
+									</>
+								) : null}
+							</View>
+							<Text style={styles.overview}>{show.overview}</Text>
+							{/* Under the description: above a movie's local release, a show's seasons */}
+							{whereToWatch}
+							{/* One note for every extras section (they share one query), under the first: Where to Watch */}
+							{extrasSlow && <SlowLoadNote />}
+							<TrailerCard
 								tmdbId={tmdbId}
 								mediaType={mediaType}
-								directors={directors}
-								writers={writers}
-								directorPeople={extras?.directors}
-								writerPeople={extras?.writers}
-								photosPending={extrasPending}
-								namesPending={!show.credits}
+								title={title ?? ""}
+								onPlayingChange={setTrailerPlaying}
 							/>
-						)}
 
-						{mediaType === MediaType.TV && show.seasons && (
-							<View style={styles.seasonsSection}>
-								<Text style={styles.sectionTitle}>Seasons</Text>
-								{show.seasons
-									.filter((s) => s.season_number > 0)
-									?.map((season, i, list) => (
-										<SeasonDropdown
-											key={season.season_number}
-											isFirst={i === 0}
-											isLast={i === list.length - 1}
-											tmdbId={tmdbId}
-											season={season}
-											showTitle={title}
-											showPosterPath={show.poster_path}
-											showBackdropPath={show.backdrop_path || null}
-											isTracked={!!watchlistItem}
-											trackingItem={watchlistItem}
-											seasonLayout={seasonLayout}
-											episodesBySeason={episodesBySeason}
-											preloadedEpisodes={episodesBySeason.get(season.season_number)}
-										/>
-									))}
-							</View>
-						)}
+							{mediaType === MediaType.MOVIE && (
+								<LocalReleaseLine
+									tmdbId={tmdbId}
+									globalRelease={show.release_date}
+									style={styles.localRelease}
+								/>
+							)}
 
-						<CastRow
-							tmdbId={tmdbId}
-							mediaType={mediaType}
-							title={title ?? ""}
-							bleed={spacing.lg}
-						/>
-						<StudiosRow tmdbId={tmdbId} mediaType={mediaType} bleed={spacing.lg} />
+							{!wide && details}
+						</View>
 					</View>
-				</View>
-				{/* Back sticks to the top until the pills push it off; share rides at the top of the
+					{/* Back sticks to the top until the pills push it off; share rides at the top of the
 				    page (scrolls away with it). Both drawn over the backdrop */}
-				<Reanimated.View style={[styles.backButton, { top: buttonTop }, stickyBack]}>
-					<CircleBackButton tone={CircleButtonTone.OVERLAY} onPress={handleBack} />
-				</Reanimated.View>
-				{watchCount > 0 && (
-					// Top edge level with back / share (not centred on them)
-					<View style={[styles.watchCountRow, { top: buttonTop }]} pointerEvents="none">
-						<WatchCountPill count={watchCount} overlay />
+					<Reanimated.View style={[styles.backButton, { top: buttonTop }, stickyBack]}>
+						<CircleBackButton tone={CircleButtonTone.OVERLAY} onPress={handleBack} />
+					</Reanimated.View>
+					{watchCount > 0 && (
+						// Top edge level with back / share (not centred on them)
+						<View style={[styles.watchCountRow, { top: buttonTop }]} pointerEvents="none">
+							<WatchCountPill count={watchCount} overlay />
+						</View>
+					)}
+					<CircleButton
+						tone={CircleButtonTone.OVERLAY}
+						style={[styles.shareButton, { top: insets.top + 8 }]}
+						accessibilityLabel="Share"
+						onPress={() => {
+							// Web URL: opens the app if installed (App/Universal Links), else the web show page
+							Share.share({
+								message: `Check out ${title}\n${showShareUrl(mediaType, tmdbId)}`,
+							}).catch((e: any) => Alert.alert("Share failed", e.message));
+						}}
+					>
+						<Ionicons name="share-social-outline" size={26} color={colors.onImage} />
+					</CircleButton>
+				</Reanimated.ScrollView>
+				{wide && (
+					<View style={styles.page}>
+						<ScrollView
+							contentContainerStyle={[
+								styles.sidePage,
+								{
+									paddingTop: insets.top,
+									paddingBottom: spacing.xxl + Math.max(insets.bottom, 48),
+								},
+							]}
+						>
+							{details}
+						</ScrollView>
+						{/* Light status bar icons (the poster's) on a light page */}
+						{isLightTheme() && !pastPoster && (
+							<LinearGradient
+								colors={STATUS_SHADE}
+								style={[styles.statusShade, { height: insets.top + spacing.md }]}
+								pointerEvents="none"
+							/>
+						)}
 					</View>
 				)}
-				<CircleButton
-					tone={CircleButtonTone.OVERLAY}
-					style={[styles.shareButton, { top: insets.top + 8 }]}
-					accessibilityLabel="Share"
-					onPress={() => {
-						// Web URL: opens the app if installed (App/Universal Links), else the web show page
-						Share.share({
-							message: `Check out ${title}\n${showShareUrl(mediaType, tmdbId)}`,
-						}).catch((e: any) => Alert.alert("Share failed", e.message));
-					}}
-				>
-					<Ionicons name="share-social-outline" size={26} color={colors.onImage} />
-				</CircleButton>
-			</Reanimated.ScrollView>
+			</View>
 
 			<AddToListSheet
 				entry={listSheetOpen ? listEntry : null}
@@ -534,6 +573,11 @@ const styles = themedStyles(() => StyleSheet.create({
 		flex: 1,
 		backgroundColor: colors.background,
 	},
+	// One page, or two side by side: each scrolls by itself
+	pages: { flex: 1, flexDirection: "row" },
+	page: { flex: 1 },
+	sidePage: { paddingHorizontal: spacing.lg },
+	statusShade: { position: "absolute", top: 0, left: 0, right: 0 },
 	center: {
 		flex: 1,
 		backgroundColor: colors.background,

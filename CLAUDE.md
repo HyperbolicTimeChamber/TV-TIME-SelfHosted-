@@ -37,6 +37,7 @@ On a fresh system check for the tools below (`claude plugin list`, `/mcp`, `adb`
 - Upcoming keeps watched episodes; only untrack / pause removes Upcoming.
 - Watchlist: never Reanimated layout / `entering` animations on LegendList rows, never animate row height, RefreshControl always mounted, heals view-driven only, card handlers referentially stable.
 - Android AsyncStorage value > ~1M chars is unreadable → split per key.
+- Never read `Dimensions.get("window")` at load or in a StyleSheet: the window changes size on fold / unfold (`hooks/useLayout.ts`).
 - Mark buttons hidden for episodes with future `airDate`.
 
 ## Architecture
@@ -55,6 +56,7 @@ On a fresh system check for the tools below (`claude plugin list`, `/mcp`, `adb`
 - docs/claude/releases.md — versions, CI, in-app update, merge to main
 - docs/claude/patches.md — upgrading patched deps
 - docs/claude/debugging.md — crashes, emulator/Telegram setup, gotchas, condensed rules
+- docs/claude/foldables.md — two-page layouts, live window sizes, side of sheets, rotation
 - docs/claude/notifications.md — airing alerts, title topics, notifyAirings, quiet hours
 
 ## Build / run / test essentials

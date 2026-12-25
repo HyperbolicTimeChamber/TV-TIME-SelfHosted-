@@ -12,6 +12,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "rea
 import { MediaType, FreshTag, JUST_AIRED_WINDOW_DAYS, WatchStatus } from "../types";
 import { colors, spacing, typography, themedStyles } from "../theme";
 import { CARD_RADIUS } from "../enums";
+import { usePaneWidth } from "../hooks/useLayout";
 import SwipeableCard, { SwipeableCardRef } from "./SwipeableCard";
 import CheckmarkButton, { WATCHLIST_CHECK_CIRCLE, WATCHLIST_CHECK_TICK } from "./CheckmarkButton";
 
@@ -29,6 +30,9 @@ const TODAY_MS = new Date(TODAY).getTime();
  *  card with nothing next leaves the list instead (the watchlist shrinks its banner away) */
 const MARK_FLIP_MS = 520;
 const MARK_FLIP_EASING = Easing.inOut(Easing.cubic);
+
+/** Pages narrower than this set the episode line tighter */
+const TIGHT_PAGE_DP = 350;
 
 interface ShowCardItem {
 	tmdbId: number;
@@ -79,6 +83,8 @@ export default memo(function ShowCard({
 	onCheckmarkLongPress,
 	onLongPress,
 }: Props) {
+	// Half a small foldable: the episode and its tag still fit one line
+	const tight = usePaneWidth() < TIGHT_PAGE_DP ? styles.tightEpisode : null;
 	const ep =
 		item.nextEpisode ?? (item.mediaType === MediaType.TV ? { season: 1, episode: 1 } : null);
 	const episodeLabel = ep
@@ -261,7 +267,8 @@ export default memo(function ShowCard({
 							<View style={styles.episodeRow}>
 								<Text
 									maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-									style={[cardStyles.episode, styles.watchedMuted, styles.watchedFade]}
+									numberOfLines={1}
+									style={[cardStyles.episode, tight, styles.watchedMuted, styles.watchedFade]}
 								>
 									{episodeLabel}
 								</Text>
@@ -372,7 +379,11 @@ export default memo(function ShowCard({
 								    rest; LATEST already says nothing's left, so no +N beside it. A rewatch shows
 								    only FINALE here, and its +N (its REWATCH tag is the poster's corner tab) */}
 								<View style={styles.episodeRow}>
-									<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={cardStyles.episode}>
+									<Text
+										maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
+										numberOfLines={1}
+										style={[cardStyles.episode, tight]}
+									>
 										{episodeLabel}
 										{remainingLabel && (rewatching || !(isLatest && !isFinale && !isNewEpisode)) ? (
 											<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={styles.remaining}>
@@ -468,6 +479,7 @@ const styles = themedStyles(() => StyleSheet.create({
 		color: colors.text,
 		letterSpacing: 0.5,
 	},
+	tightEpisode: { fontSize: 15, letterSpacing: 0.2 },
 	remaining: {
 		color: colors.textMuted,
 		fontSize: 12,

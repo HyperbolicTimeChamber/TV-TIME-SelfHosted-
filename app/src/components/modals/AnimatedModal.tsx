@@ -9,6 +9,7 @@ import {
 	StyleSheet,
 	ModalProps,
 } from "react-native";
+import { useSheetInsets } from "../../hooks/useLayout";
 import { colors, themedStyles } from "../../theme";
 
 interface Props extends Pick<ModalProps, "onRequestClose"> {
@@ -34,6 +35,8 @@ export default function AnimatedModal({
 	wide,
 	dismissable = true,
 }: Props) {
+	// Side by side pages: centred on the half it was opened from
+	const inset = useSheetInsets(visible);
 	const opacity = useRef(new Animated.Value(0)).current;
 	const scale = useRef(new Animated.Value(0.85)).current;
 	// Touches only count once the open animation is done: a popup opened by a long press
@@ -114,7 +117,7 @@ export default function AnimatedModal({
 			animationType="none"
 			onRequestClose={dismissable ? (onRequestClose ?? handleClose) : () => {}}
 		>
-			<View style={styles.overlay}>
+			<View style={[styles.overlay, { paddingLeft: inset.left, paddingRight: inset.right }]}>
 				{/* Tap-outside-to-close sits behind the box, not around it: a touch responder around the
 				    content (it had a Pressable to swallow inner taps) took blank-space touches and
 				    cancelled gesture-handler gestures inside — the Calendar popup's day swipe */}

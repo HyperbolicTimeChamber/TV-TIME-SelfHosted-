@@ -13,19 +13,14 @@ import SlidingTabs from "../../components/SlidingTabs";
 import NotFoundArt, {
 	NO_RESULTS_ART,
 	NO_RESULTS_RATIO,
-	artHeight,
+	useArtHeight,
 } from "../../components/NotFoundArt";
 
-const artReserve = artHeight(NO_RESULTS_RATIO) + 24;
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useFocusEffect, useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import {
-	useSearch,
-	useTrending,
-	useCustomLists,
-	useCustomListView,
-} from "../../hooks";
+import { useSearch, useTrending, useCustomLists, useCustomListView } from "../../hooks";
+import { useWide } from "../../hooks/useLayout";
 import { useAuthStore } from "../../stores";
 import { AddToListSheet } from "../../components";
 import { listedTitleKeys, listItemKey, searchMediaType, entryFromSearchResult } from "../../utils";
@@ -46,6 +41,11 @@ import { IoIosCloseCircle } from "../../components/HiIcons";
  *  more batches are to come (one row) */
 const LOADING_CARDS = 6;
 const COLUMNS = 2;
+/** Empty results: text to the character under it */
+const ART_GAP = 24;
+/** Side by side pages: the grid runs across both */
+const WIDE_COLUMNS = 4;
+const WIDE_LIST_COLUMNS = 2;
 const HEADER_SNAP_MS = 180;
 
 type SearchItem = TMDBShow & {
@@ -67,10 +67,17 @@ const skeletonItems = (count: number): SearchItem[] =>
 		_adding: false,
 	})) as SearchItem[];
 const LOADING_ITEMS = skeletonItems(LOADING_CARDS);
-// Fills an odd last row, then one full row
-const MORE_ITEMS = [skeletonItems(COLUMNS), skeletonItems(COLUMNS + 1)];
-// List view: two placeholder rows
-const MORE_ROWS = skeletonItems(2);
+const WIDE_LOADING_ITEMS = skeletonItems(LOADING_CARDS * 2);
+/** Under the list while more is to come, by how many cards the last row has: fills it, then one full row (list view: two) */
+const moreItems = (columns: number) =>
+	Array.from({ length: columns }, (_, inLastRow) =>
+		skeletonItems(columns + ((columns - inLastRow) % columns)),
+	);
+const MORE_ITEMS: Record<number, SearchItem[][]> = {
+	1: [skeletonItems(2)],
+	[COLUMNS]: moreItems(COLUMNS),
+	[WIDE_COLUMNS]: moreItems(WIDE_COLUMNS),
+};
 
 type NavProp = NativeStackNavigationProp<SearchStackParamList, Route.SEARCH_MAIN>;
 
@@ -264,21 +271,25 @@ export default function SearchScreen() {
 			return next;
 		});
 	}, [rawDisplayData, trackedIds, addingIds, listedKeys]);
+	const artReserve = useArtHeight(NO_RESULTS_RATIO) + ART_GAP;
+	const wide = useWide();
+	const gridColumns = wide ? WIDE_COLUMNS : COLUMNS;
+	const columns = isGrid ? gridColumns : wide ? WIDE_LIST_COLUMNS : 1;
 	const moreToLoad = !!submittedQuery && !!hasNextPage;
 	const displayData = useMemo(() => {
-		if (isLoading) return LOADING_ITEMS;
+		if (isLoading) return wide ? WIDE_LOADING_ITEMS : LOADING_ITEMS;
 		if (!resultItems || !moreToLoad) return resultItems;
-		return [...resultItems, ...(isGrid ? MORE_ITEMS[resultItems.length % COLUMNS] : MORE_ROWS)];
-	}, [isLoading, resultItems, moreToLoad, isGrid]);
+		return [...resultItems, ...MORE_ITEMS[columns][resultItems.length % columns]];
+	}, [isLoading, resultItems, moreToLoad, columns, wide]);
 
 	// Posters are 2:3 and fill the column — a close estimate keeps LegendList from
 	// re-positioning rows as real sizes come in (was 140, about half the real height)
 	const { width: windowWidth } = useWindowDimensions();
 	const estimatedItemSize = useMemo(() => {
 		if (!isGrid) return ROW_HEIGHT + spacing.sm;
-		const cardWidth = (windowWidth - 2 * spacing.lg - 3 * spacing.sm) / 2;
+		const cardWidth = (windowWidth - 2 * spacing.lg - (columns + 1) * spacing.sm) / columns;
 		return Math.round(cardWidth * 1.5 + spacing.xs);
-	}, [windowWidth, isGrid]);
+	}, [windowWidth, isGrid, columns]);
 
 	const onEndReached = useCallback(() => {
 		if (submittedQuery && hasNextPage) fetchNextPage();
@@ -435,13 +446,13 @@ export default function SearchScreen() {
 					<AnimatedLegendList
 						ref={listRef}
 						// Columns can't change on a mounted list: each layout is its own list
-						key={view}
+						key={`${view}${columns}`}
 						data={displayData || []}
 						keyExtractor={keyExtractor}
 						renderItem={renderItem}
-						numColumns={isGrid ? COLUMNS : 1}
+						numColumns={columns}
 						estimatedItemSize={estimatedItemSize}
-						columnWrapperStyle={isGrid ? styles.row : undefined}
+						columnWrapperStyle={isGrid ? styles.row : wide ? styles.listRow : undefined}
 						sharedValues={listSharedValues}
 						onScrollEndDrag={onScrollEndDrag}
 						onMomentumScrollEnd={snapHeader}
