@@ -79,7 +79,9 @@
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"App.tsx\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"App.tsx\"",
     "lint": "eslint src tests App.tsx index.ts",
-    "test": "rm -rf .test-build && tsc -p tsconfig.test.json && EXPO_PUBLIC_WEB_BASE_URL=https://example.web.app EXPO_PUBLIC_TMDB_API_BASE=https://api.themoviedb.org/3 node --test .test-build/tests/*.test.js",
+    "test": "EXPO_PUBLIC_WEB_BASE_URL=https://example.web.app EXPO_PUBLIC_TMDB_API_BASE=https://api.themoviedb.org/3 node ../scripts/unit-tests.mjs",
+    "test:changed": "npm test -- --changed",
+    "test:watch": "npm test -- --watch",
     "postinstall": "patch-package"
   },
   "private": true,

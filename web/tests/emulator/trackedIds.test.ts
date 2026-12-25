@@ -1,6 +1,6 @@
 /**
  * The saved list of tracked titles (Search's ticks, Calendar) against the Firebase emulators with the real
- * firestore.rules (see alertMark.test.ts): npm run test:alert-mark (repo root). Skipped otherwise
+ * firestore.rules (see alertMark.test.ts): npm run test:emulator (repo root). Skipped otherwise
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth";

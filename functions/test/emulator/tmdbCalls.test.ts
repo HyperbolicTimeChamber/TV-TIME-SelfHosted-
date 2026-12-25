@@ -1,6 +1,6 @@
 /**
  * The real addShow, titleExtras and syncCatalog on the Firestore emulator, with TMDB faked and counted:
- *   firebase emulators:exec --only firestore --project test-project "npm --prefix functions test"
+ *   npm run test:emulator   (repo root)
  * Skipped without the emulator. Made-up titles only
  */
 import { afterEach, beforeEach, test } from "node:test";
@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import axios from "axios";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { MediaType } from "../src/shared/enums";
+import { MediaType } from "../../src/shared/enums";
 
 const skip = !process.env.FIRESTORE_EMULATOR_HOST;
 const real = axios.get;
@@ -49,9 +49,9 @@ async function setup() {
   if (getApps().length === 0) initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? "test-project" });
   const db = getFirestore();
   await db.doc("config/app").set({ tmdbApiKey: "fake" }, { merge: true });
-  const { addShow } = await import("../src/cloudFunctions/addShow");
-  const { titleExtras } = await import("../src/cloudFunctions/titleExtras");
-  const { syncCatalog } = await import("../src/cloudFunctions/syncCatalog");
+  const { addShow } = await import("../../src/cloudFunctions/addShow");
+  const { titleExtras } = await import("../../src/cloudFunctions/titleExtras");
+  const { syncCatalog } = await import("../../src/cloudFunctions/syncCatalog");
   const request = (data: object) => ({ data, auth: { uid: "u1", token: {} }, rawRequest: { headers: {} } }) as never;
   return {
     db,
@@ -144,7 +144,7 @@ test("a second weekly sync with nothing new leaves the catalog docs alone", { sk
 
 test("rebuilding Upcoming writes only the episodes that changed", { skip }, async () => {
   const { db } = await setup();
-  const { rebuildUserUpcoming } = await import("../src/hooks/upcoming/rebuildUpcoming");
+  const { rebuildUserUpcoming } = await import("../../src/hooks/upcoming/rebuildUpcoming");
   const [show, uid] = [++id, `up${id}`];
   const ep = (episodeNumber: number, title: string) => ({ episodeNumber, title, airDate: "2999-01-0" + episodeNumber, overview: "", runtime: 30, stillPath: null });
   const catalog = (...eps: object[]) =>
