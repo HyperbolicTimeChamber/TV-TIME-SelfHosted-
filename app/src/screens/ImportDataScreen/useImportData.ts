@@ -64,6 +64,8 @@ export function useImportData(onComplete: () => void) {
 	const disambigPageRef = useRef(1);
 	const disambigTotalPagesRef = useRef(1);
 	const [loadingMore, setLoadingMore] = useState(false);
+	// Which title's candidate list is showing: a page asked for an earlier one is dropped
+	const candidateList = useRef(0);
 
 	// Disambiguation history for back navigation
 	const disambigHistory = useRef<({ type: "pick"; match: TMDBMatch } | { type: "skip" })[]>([]);
@@ -187,6 +189,8 @@ export function useImportData(onComplete: () => void) {
 	// --- Sync candidates when disambig index changes ---
 	useEffect(() => {
 		if (phase === "disambiguate" && ambiguous.length > 0 && disambigIndex < ambiguous.length) {
+			candidateList.current++;
+			setLoadingMore(false);
 			setDisambigCandidates(ambiguous[disambigIndex].candidates);
 			disambigPageRef.current = 1;
 			disambigTotalPagesRef.current = 99;
@@ -199,12 +203,14 @@ export function useImportData(onComplete: () => void) {
 		setLoadingMore(true);
 		const current = ambiguous[disambigIndex];
 		const nextPage = disambigPageRef.current + 1;
+		const list = candidateList.current;
 		const { results, totalPages } = await searchTMDBPage(
 			tmdbApiKey,
 			current.tvTimeName,
 			current.mediaType,
 			nextPage,
 		);
+		if (list !== candidateList.current) return;
 		disambigPageRef.current = nextPage;
 		disambigTotalPagesRef.current = totalPages;
 		if (results.length > 0) {
