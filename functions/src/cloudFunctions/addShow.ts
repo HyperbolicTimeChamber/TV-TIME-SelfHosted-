@@ -8,13 +8,29 @@ import { getTmdbApiKey, invalidateApiKeyCache } from "../hooks/apiKey";
 import { addShowToUpcoming } from "../hooks/upcoming";
 import { showDocId } from "../shared/docId";
 import { airDates14 } from "../shared/airDates";
-import { MediaType, FunctionName, Callable } from "../shared/enums";
+import {
+  MediaType,
+  FunctionName,
+  Callable,
+  COUNTRY_CODE,
+  TITLE_EXTRAS_COLLECTION,
+} from "../shared/enums";
+import {
+  creditsRef,
+  extrasAppends,
+  mergeExtras,
+  missingExtras,
+  newExtras,
+} from "../hooks/titleExtras";
+import type { StoredCastMember, TitleExtrasFields } from "../shared/types";
 import { requireCaller } from "../hooks/requireCaller";
 import { trackedOnCall } from "../hooks/trackedTriggers";
 
 interface AddShowRequest {
   tmdbId: number;
   mediaType: MediaType;
+  /** The viewer's country: its Where to Watch is fetched with the title (absent from older apps) */
+  region?: string;
 }
 
 export const addShow = trackedOnCall(
@@ -28,7 +44,7 @@ export const addShow = trackedOnCall(
     const uid = await requireCaller(request, Callable.ADD_SHOW);
     if (request.data?.warmup) return {} as CatalogShow;
 
-    const { tmdbId, mediaType } = request.data as AddShowRequest;
+    const { tmdbId, mediaType, region } = request.data as AddShowRequest;
     if (typeof tmdbId !== "number" || tmdbId <= 0 || !mediaType) {
       throw new HttpsError("invalid-argument", "tmdbId and mediaType required");
     }
@@ -71,8 +87,32 @@ export const addShow = trackedOnCall(
     // Slow path: fetch from TMDB and create catalog doc
     const apiKey = await getTmdbApiKey();
     let showData: CatalogShow;
+    // Its page's extras come along: the ones stored when someone opened it untracked are kept, the rest
+    // ride on this request — the info page then finds everything here
+    const looseRef = db.collection(TITLE_EXTRAS_COLLECTION).doc(showId);
+    const loose = await looseRef
+      .get()
+      .then((d) => (d.data() ?? null) as TitleExtrasFields | null)
+      .catch(() => null);
+    let extras: TitleExtrasFields = loose ?? {};
+    let fullCast: StoredCastMember[] | undefined;
+    const viewer = typeof region === "string" && COUNTRY_CODE.test(region) ? region : null;
+    const missing = viewer ? missingExtras(extras, mediaType, viewer) : null;
     try {
-      showData = await fetchShowFromTMDB(apiKey, tmdbId, mediaType);
+      showData = await fetchShowFromTMDB(apiKey, tmdbId, mediaType, {
+        append: missing ? extrasAppends(mediaType, missing) : [],
+        onDetails: (bundle) => {
+          if (!missing || !viewer) return;
+          const added = newExtras(bundle, missing, mediaType, viewer);
+          fullCast = added.fullCast;
+          extras = {
+            ...mergeExtras(extras, added.fields),
+            watchRegions: [...new Set([...(extras.watchRegions ?? []), viewer])],
+          };
+        },
+      });
+      // The title's own fields win (its trailers are as fresh)
+      showData = { ...extras, ...showData };
     } catch (err: any) {
       const status = err?.response?.status;
       if (status === 401) {
@@ -91,6 +131,7 @@ export const addShow = trackedOnCall(
     // Atomically check-then-create (handles race if two users add simultaneously)
     let created = false;
     await db.runTransaction(async (tx) => {
+      created = false;
       const showDoc = await tx.get(showRef);
 
       if (showDoc.exists) {
@@ -104,6 +145,8 @@ export const addShow = trackedOnCall(
         trackedByCount: 1,
         lastSyncedAt: FieldValue.serverTimestamp(),
       });
+      if (fullCast) tx.set(creditsRef(db, showId), { cast: fullCast, updatedAt: Date.now() });
+      if (loose) tx.delete(looseRef);
       created = true;
     });
 

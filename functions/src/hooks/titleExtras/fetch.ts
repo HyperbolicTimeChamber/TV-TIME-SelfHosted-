@@ -16,6 +16,21 @@ export interface TmdbTitleBundle {
   videos?: { results?: TmdbVideo[] };
 }
 
+export interface WantedExtras {
+  credits: boolean;
+  providers: boolean;
+  release?: boolean;
+  trailers?: boolean;
+}
+
+/** What to append to a title's request for these extras (studios are in every answer) */
+export const extrasAppends = (mediaType: MediaType, want: WantedExtras): string[] => [
+  ...(want.credits ? [mediaType === MediaType.TV ? "aggregate_credits" : "credits"] : []),
+  ...(want.providers ? ["watch/providers"] : []),
+  ...(want.release && mediaType === MediaType.MOVIE ? ["release_dates"] : []),
+  ...(want.trailers ? ["videos"] : []),
+];
+
 /**
  * A title's details with its credits (a show's across every season), watch providers, videos
  * and / or a movie's release dates appended — everything the info page extras need in one TMDB request
@@ -24,14 +39,9 @@ export async function fetchTitleBundle(
   apiKey: string,
   tmdbId: number,
   mediaType: MediaType,
-  want: { credits: boolean; providers: boolean; release?: boolean; trailers?: boolean },
+  want: WantedExtras,
 ): Promise<TmdbTitleBundle> {
-  const append = [
-    ...(want.credits ? [mediaType === MediaType.TV ? "aggregate_credits" : "credits"] : []),
-    ...(want.providers ? ["watch/providers"] : []),
-    ...(want.release && mediaType === MediaType.MOVIE ? ["release_dates"] : []),
-    ...(want.trailers ? ["videos"] : []),
-  ];
+  const append = extrasAppends(mediaType, want);
   const { data } = await axios.get<TmdbTitleBundle>(`${TMDB_BASE}/${mediaType}/${tmdbId}`, {
     params: {
       api_key: apiKey,

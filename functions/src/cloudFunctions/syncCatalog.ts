@@ -10,8 +10,13 @@ import { trackedOnSchedule } from "../hooks/trackedTriggers";
 import { movieCatalogFields } from "../hooks/catalogFields";
 import { propagateTitleFacets } from "../hooks/titleFacets";
 import { sameFacets, titleFacets } from "../shared/titleFacets";
-import { syncWatchProviders } from "../hooks/watchProviders";
-import { moveLooseExtras, syncTitleExtras } from "../hooks/titleExtras";
+import {
+  moveLegacyProviders,
+  regionAppends,
+  regionUpdates,
+  syncLooseProviders,
+} from "../hooks/watchProviders";
+import { moveLooseExtras, type TmdbTitleBundle } from "../hooks/titleExtras";
 
 export const syncCatalog = trackedOnSchedule(
   FunctionName.SYNC_CATALOG,
@@ -31,6 +36,11 @@ export const syncCatalog = trackedOnSchedule(
       console.error("TMDB API key not configured in config/app");
       return;
     }
+
+    // Phase 0: extras of titles tracked since (titleExtras/ → their catalog doc), before the catalog is
+    // read: each title's one request below then covers them
+    await moveLegacyProviders(db).catch((err) => console.error("Moving old Where to Watch failed:", err));
+    await moveLooseExtras(db).catch((err) => console.error("Moving loose extras failed:", err));
 
     // Phase 1: Read all TV shows
     const showsSnap = await db
@@ -78,7 +88,7 @@ export const syncCatalog = trackedOnSchedule(
     // Reactivation of caught-up/completed users happens per user in Phase 6
     // (rebuildUserUpcoming → reconcileTracking).
 
-    // Phase 4b: Sync movie metadata (credits, genres, poster, etc.)
+    // Phase 4b: Sync movie metadata (credits, genres, poster, Where to Watch, release dates…)
     const moviesSnap = await db
       .collection("shows")
       .where("mediaType", "==", MediaType.MOVIE)
@@ -88,13 +98,15 @@ export const syncCatalog = trackedOnSchedule(
       const movieTasks = moviesSnap.docs.map((movieDoc) => async () => {
         const oldData = movieDoc.data();
         try {
-          const fresh = await fetchShowFromTMDB(
-            apiKey,
-            oldData.tmdbId,
-            MediaType.MOVIE,
-          );
+          let bundle: TmdbTitleBundle = {};
+          const fresh = await fetchShowFromTMDB(apiKey, oldData.tmdbId, MediaType.MOVIE, {
+            append: regionAppends(oldData, MediaType.MOVIE),
+            onDetails: (d) => {
+              bundle = d;
+            },
+          });
           await movieDoc.ref.set(
-            movieCatalogFields(fresh),
+            { ...movieCatalogFields(fresh), ...regionUpdates(oldData, bundle) },
             { merge: true },
           );
           if (!sameFacets(oldData, titleFacets(fresh))) {
@@ -127,17 +139,9 @@ export const syncCatalog = trackedOnSchedule(
       console.log(`Genres / keywords changed on ${facetChanges.length} titles; ${facetTrackers} trackers updated`);
     }
 
-    // Phase 4c2: extras of titles tracked since (titleExtras/ → their catalog doc)
-    await moveLooseExtras(db).catch((err) => console.error("Moving loose extras failed:", err));
-
-    // Phase 4d: Where to Watch — only the countries already stored on each title
-    await syncWatchProviders(db, apiKey).catch((err) =>
+    // Phase 4d: Where to Watch of titles nobody tracks (tracked ones got theirs above)
+    await syncLooseProviders(db, apiKey).catch((err) =>
       console.error("Where to Watch sync failed:", err),
-    );
-
-    // Phase 4e: Cast + studios of the shows that changed (only ones with them stored)
-    await syncTitleExtras(db, apiKey, changedShowIds).catch((err) =>
-      console.error("Info page extras sync failed:", err),
     );
 
     // Phase 5: Build active shows index

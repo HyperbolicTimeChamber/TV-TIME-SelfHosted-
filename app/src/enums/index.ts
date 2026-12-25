@@ -328,6 +328,8 @@ export const COUNTRY_LOOKUP_TIMEOUT_MS = 3000;
 export const USER_REGION_TTL_MS = 24 * 60 * 60 * 1000;
 /** A title's extras change rarely: a CF answer is reused this long in a session */
 export const TITLE_EXTRAS_STALE_MS = 24 * 60 * 60 * 1000;
+/** An info page asks TMDB itself once the catalog hasn't answered for this long (a slow connection shouldn't wait for one, then the other) */
+export const CATALOG_HEAD_START_MS = 600;
 /** Info page trailer. "None" is asked again after this long (functions TRAILERS_EMPTY_RECHECK_MS) */
 export const TRAILERS_EMPTY_RECHECK_MS = 7 * 24 * 60 * 60 * 1000;
 /** A YouTube video id (functions TRAILER_KEY) */

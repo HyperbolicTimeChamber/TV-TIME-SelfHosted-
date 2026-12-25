@@ -1,7 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import {
   fetchShowFromTMDB,
-  fetchShowStatus,
+  fetchShowDetails,
   pooled,
   premiereDate,
   CatalogShow,
@@ -10,7 +10,17 @@ import { MediaType, ENDED_STATUSES } from "../../shared/enums";
 import { hasCatalogChanged } from "./hasCatalogChanged";
 import { filledRuntimes } from "../runtimeHeal/healRuntimes";
 import { tvCatalogFields } from "../catalogFields";
-import { fetchFacetFields } from "../titleFacets";
+import { facetFields } from "../titleFacets";
+import { regionAppends, regionUpdates } from "../watchProviders";
+import {
+  creditsRef,
+  creditUpdates,
+  trailerFields,
+  trailersMissing,
+  type TmdbTitleBundle,
+} from "../titleExtras";
+import { isFullWeek, weeklySeasons } from "./weeklySeasons";
+import type { TitleExtrasFields } from "../../shared/types";
 import { sameFacets, titleFacets, TitleFacets } from "../../shared/titleFacets";
 
 export interface FetchResult {
@@ -52,9 +62,21 @@ export async function fetchCatalogUpdates(
   const pendingWrites: FetchResult["pendingWrites"] = [];
 
   const syncTasks = showsSnap.docs.map((showDoc) => async () => {
-    const oldData = showDoc.data() as CatalogShow & {
-      trackedBy: string[];
-      trackedByCount: number;
+    const oldData = showDoc.data() as CatalogShow &
+      TitleExtrasFields & {
+        trackedBy: string[];
+        trackedByCount: number;
+      };
+    const regions = regionAppends(oldData, MediaType.TV);
+    // Cast stored → checked when the show changes; it rides on the show's one request
+    const castStored = oldData.castTotal !== undefined;
+    /** The stored cast / studios where TMDB's differ; the full cast goes to its own doc here */
+    const changedCredits = async (bundle: TmdbTitleBundle) => {
+      const { fields, fullCast } = creditUpdates(oldData, bundle, MediaType.TV);
+      if (fullCast) {
+        await creditsRef(showDoc.ref.firestore, showDoc.id).set({ cast: fullCast, updatedAt: Date.now() });
+      }
+      return fields;
     };
 
     // Skipped (ended) shows aren't re-fetched: fill a missing premiere date from the
@@ -72,60 +94,84 @@ export async function fetchCatalogUpdates(
       if (!oldData.refreshedSinceSync) changedShowIds.push(showDoc.id);
     };
 
-    // Ended shows skip the full fetch: one written before keywords / countries / studios were stored
-    // gets them alone (one TMDB request)
-    const healKeywords = async () => {
-      if ("keywords" in oldData && "countries" in oldData && "studios" in oldData) return;
-      try {
-        const fields = await fetchFacetFields(apiKey, oldData.tmdbId, MediaType.TV);
-        pendingWrites.push({ ref: showDoc.ref, data: fields });
-        facetChanges.push({
-          showId: showDoc.id,
-          old: oldData,
-          fresh: titleFacets({ ...oldData, ...fields }),
-        });
-      } catch {
-        // Next sync (or the backfill) retries
-      }
-    };
-
-    // Ended/canceled: lightweight status check only (1 API call vs ~6)
+    // Ended/canceled: one light request (a full fetch asks for the seasons too) — the status, and what's
+    // stored or missing on the show with it: Where to Watch, trailers, facets
     if (ENDED_STATUSES.includes(oldData.status)) {
+      const needsFacets = !(
+        "keywords" in oldData && "countries" in oldData && "studios" in oldData
+      );
+      const needsTrailers = trailersMissing(oldData);
+      const needsCredits = castStored && !!oldData.refreshedSinceSync;
       try {
-        const freshStatus = await fetchShowStatus(apiKey, oldData.tmdbId);
+        const details = await fetchShowDetails(apiKey, oldData.tmdbId, [
+          ...regions,
+          ...(needsFacets ? ["keywords"] : []),
+          ...(needsTrailers ? ["videos"] : []),
+          ...(needsCredits ? ["aggregate_credits"] : []),
+        ]);
+        const freshStatus = details.status ?? "Unknown";
         if (ENDED_STATUSES.includes(freshStatus)) {
           freshCatalogMap.set(showDoc.id, oldData);
           skippedEnded++;
           healPremiere();
-          await healKeywords();
+          const facets = needsFacets ? facetFields(details) : null;
+          const data = {
+            ...regionUpdates(oldData, details),
+            ...(needsTrailers
+              ? trailerFields(details.videos?.results, MediaType.TV, details.original_language)
+              : {}),
+            ...(needsCredits ? await changedCredits(details) : {}),
+            ...facets,
+          };
+          if (Object.keys(data).length > 0) pendingWrites.push({ ref: showDoc.ref, data });
+          if (facets) {
+            facetChanges.push({
+              showId: showDoc.id,
+              old: oldData,
+              fresh: titleFacets({ ...oldData, ...facets }),
+            });
+          }
           return;
         }
         console.log(
           `Show revived: ${oldData.title} (${oldData.status} → ${freshStatus})`,
         );
       } catch {
+        // Next sync retries
         freshCatalogMap.set(showDoc.id, oldData);
         skippedEnded++;
         healPremiere();
-        await healKeywords();
         return;
       }
     }
 
     try {
+      let bundle: TmdbTitleBundle = {};
       const freshData = await fetchShowFromTMDB(
         apiKey,
         oldData.tmdbId,
         MediaType.TV,
-        { tvmazeId: oldData.tvmazeId },
+        {
+          tvmazeId: oldData.tvmazeId,
+          ...(isFullWeek(oldData.tmdbId)
+            ? {}
+            : {
+                reuseSeasons: oldData.seasons ?? [],
+                refetchSeasons: weeklySeasons(oldData.seasons),
+              }),
+          append: [...regions, ...(castStored ? ["aggregate_credits"] : [])],
+          onDetails: (d) => {
+            bundle = d;
+          },
+        },
       );
 
       const oldEpCount = oldData.totalEpisodes ?? 0;
       const newEpCount = freshData.totalEpisodes ?? 0;
       if (newEpCount < oldEpCount) removedEpisodeShowIds.push(showDoc.id);
       // refreshShow wrote fresh seasons mid-week (old vs fresh looks equal now) → still changed
-      if (oldData.refreshedSinceSync || hasCatalogChanged(oldData, freshData))
-        changedShowIds.push(showDoc.id);
+      const changed = !!oldData.refreshedSinceSync || hasCatalogChanged(oldData, freshData);
+      if (changed) changedShowIds.push(showDoc.id);
       if (!sameFacets(oldData, titleFacets(freshData))) {
         facetChanges.push({ showId: showDoc.id, old: oldData, fresh: titleFacets(freshData) });
       }
@@ -138,6 +184,8 @@ export async function fetchCatalogUpdates(
         ref: showDoc.ref,
         data: {
           ...tvCatalogFields(freshData),
+          ...regionUpdates(oldData, bundle),
+          ...(changed && castStored ? await changedCredits(bundle) : {}),
           // refreshShow's change already reached the doc — this sync announces it to clients
           ...(oldData.refreshedSinceSync ? { refreshedSinceSync: FieldValue.delete() } : {}),
         },
