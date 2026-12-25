@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
-index 610d303..78e6c8d 100644
+index 610d303..099b3e3 100644
 --- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
 +++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
 @@ -24,6 +24,7 @@ import expo.modules.notifications.service.NotificationsService
@@ -22,7 +22,7 @@ index 610d303..78e6c8d 100644
  
      color?.let { builder.color = it.toInt() }
      notificationContent.badgeCount?.toInt()?.let { builder.setNumber(it) }
-@@ -147,7 +151,10 @@ open class ExpoNotificationBuilder(
+@@ -147,15 +151,37 @@ open class ExpoNotificationBuilder(
        )
      )
  
@@ -34,7 +34,10 @@ index 610d303..78e6c8d 100644
        val bitmap = notificationContent.getImage(context)
        bitmap?.let { builder.setLargeIcon(it) }
      } else {
-@@ -156,6 +163,23 @@ open class ExpoNotificationBuilder(
+       builder.setLargeIcon(largeIcon)
+     }
++    // PATCH(watchloom): the answer to a tapped "Mark watched"
++    WatchloomMarkFeedback.applyAnswer(builder, content.body)
      return builder.build()
    }
  
@@ -391,6 +394,193 @@ index 0000000..83cf4e0
 +  private fun fit(value: String, paint: TextPaint, room: Float) =
 +    TextUtils.ellipsize(value.replace('\n', ' '), paint, room, TextUtils.TruncateAt.END).toString()
 +}
+diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomMarkFeedback.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomMarkFeedback.kt
+new file mode 100644
+index 0000000..90bf7a1
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomMarkFeedback.kt
+@@ -0,0 +1,100 @@
++package expo.modules.notifications.notifications.presentation.builders
++
++import android.annotation.SuppressLint
++import android.app.Notification
++import android.app.NotificationManager
++import android.content.Context
++import android.media.AudioAttributes
++import android.os.Build
++import android.os.Bundle
++import android.os.VibrationEffect
++import android.os.Vibrator
++import androidx.core.app.NotificationCompat
++import androidx.core.graphics.drawable.IconCompat
++import org.json.JSONObject
++
++/**
++ * PATCH(watchloom): what a tap on an alert's "Mark watched" shows at once. The mark itself runs in JS, and with the
++ * app closed that takes seconds to start: until it answers, the alert says it's working and has no button left to
++ * tap. The answer (alertActionTask.ts) replaces it: watched, or why not
++ */
++object WatchloomMarkFeedback {
++  const val ACTION = "mark_watched"
++  /** In the data of the answer: posted without sound, and gone by itself when it is DONE */
++  const val STATE = "markState"
++  const val DONE = "done"
++  private const val DONE_MS = 4_000L
++  /** No answer by then (Android ended the process): the alert comes back with its button. JS gives up after 20 s */
++  const val EXPIRE_MS = 40_000L
++  private const val WORKING = "watchloom.marking"
++  private const val ID = 0
++  private const val TICK_MS = 25L
++
++  private fun shown(context: Context, tag: String): Notification? =
++    (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
++      .activeNotifications.firstOrNull { it.tag == tag && it.id == ID }?.notification
++
++  /** Still waiting for an answer */
++  fun isWorking(context: Context, tag: String) = shown(context, tag)?.extras?.getBoolean(WORKING) == true
++
++  fun workingText(data: JSONObject?): String {
++    val season = data?.optInt("markSeason", -1) ?: -1
++    val episode = data?.optInt("markEpisode", -1) ?: -1
++    return if (season >= 0 && episode > 0) "Marking S$season E$episode as watched…" else "Marking as watched…"
++  }
++
++  /** False when the alert isn't on screen any more (nothing to answer on) */
++  fun start(context: Context, tag: String, title: String?, data: JSONObject?, keepExtras: List<String> = emptyList()): Boolean {
++    val old = shown(context, tag) ?: return false
++    if (old.extras?.getBoolean(WORKING) == true) return true
++    val channel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) old.channelId.orEmpty() else ""
++    val builder = NotificationCompat.Builder(context, channel)
++      // As the title: a folded alert with a progress bar has no room for the text
++      .setContentTitle(workingText(data))
++      .setContentText(title)
++      .setProgress(0, 0, true)
++      .setColor(old.color)
++      .setContentIntent(old.contentIntent)
++      .setOnlyAlertOnce(true)
++      .setSilent(true)
++      .addExtras(
++        Bundle().apply {
++          putBoolean(WORKING, true)
++          // What expo-notifications recognises its own alerts by
++          for (key in keepExtras) when (val value = old.extras?.get(key)) {
++            is ByteArray -> putByteArray(key, value)
++            is String -> putString(key, value)
++          }
++        },
++      )
++    val icon = old.smallIcon?.let { IconCompat.createFromIcon(context, it) } ?: return false
++    builder.setSmallIcon(icon)
++    (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(tag, ID, builder.build())
++    tick(context, channel)
++    return true
++  }
++
++  /** The answer's own behaviour, on top of the usual title and text */
++  fun applyAnswer(builder: NotificationCompat.Builder, data: JSONObject?) {
++    val state = data?.optString(STATE, "").orEmpty()
++    if (state.isEmpty()) return
++    builder.setOnlyAlertOnce(true)
++    builder.setSilent(true)
++    if (state == DONE) builder.setTimeoutAfter(DONE_MS)
++  }
++
++  /** A short tap to the finger, unless the alerts are set not to vibrate */
++  @SuppressLint("MissingPermission")
++  private fun tick(context: Context, channel: String) {
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
++    runCatching {
++      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
++      if (manager.getNotificationChannel(channel)?.shouldVibrate() != true) return
++      @Suppress("DEPRECATION")
++      (context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(
++        VibrationEffect.createOneShot(TICK_MS, VibrationEffect.DEFAULT_AMPLITUDE),
++        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build(),
++      )
++    }
++  }
++}
+diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationsService.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationsService.kt
+index 74554be..9d57ebf 100644
+--- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationsService.kt
++++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationsService.kt
+@@ -1,5 +1,6 @@
+ package expo.modules.notifications.service
+ 
++import android.app.AlarmManager
+ import android.app.PendingIntent
+ import android.content.BroadcastReceiver
+ import android.content.ComponentName
+@@ -14,6 +15,8 @@ import expo.modules.core.interfaces.DoNotStrip
+ import expo.modules.notifications.BuildConfig
+ import expo.modules.notifications.notifications.model.NotificationBehaviorRecord
+ import expo.modules.notifications.notifications.model.*
++import expo.modules.notifications.notifications.presentation.builders.ExpoNotificationBuilder
++import expo.modules.notifications.notifications.presentation.builders.WatchloomMarkFeedback
+ import expo.modules.notifications.service.delegates.ExpoCategoriesDelegate
+ import expo.modules.notifications.service.delegates.ExpoHandlingDelegate
+ import expo.modules.notifications.service.delegates.ExpoPresentationDelegate
+@@ -56,6 +59,8 @@ open class NotificationsService : BroadcastReceiver() {
+     private const val GET_SCHEDULED_TYPE = "getScheduled"
+     private const val REMOVE_SELECTED_TYPE = "removeSelected"
+     private const val REMOVE_ALL_TYPE = "removeAll"
++    // PATCH(watchloom)
++    private const val MARK_EXPIRED_TYPE = "watchloomMarkExpired"
+ 
+     // Messages parts
+     const val SUCCESS_CODE = 0
+@@ -686,6 +691,8 @@ open class NotificationsService : BroadcastReceiver() {
+ 
+           TRIGGER_TYPE -> onNotificationTriggered(context, intent)
+ 
++          MARK_EXPIRED_TYPE -> onMarkExpired(context, intent)
++
+           else -> throw IllegalArgumentException("Received event of unrecognized type: $eventType. Ignoring.")
+         }
+ 
+@@ -744,9 +751,42 @@ open class NotificationsService : BroadcastReceiver() {
+ 
+   open fun onReceiveNotificationResponse(context: Context, intent: Intent) {
+     val response = getNotificationResponseFromBroadcastIntent(intent)
++    // PATCH(watchloom): answer the tap before JS is up
++    if (response.actionIdentifier == WatchloomMarkFeedback.ACTION) {
++      runCatching { showMarkWorking(context, response.notification) }
++        .onFailure { Log.w("expo-notifications", "Couldn't show the mark as working", it) }
++    }
+     getHandlingDelegate(context).handleNotificationResponse(response)
+   }
+ 
++  // PATCH(watchloom): "Marking…" now, and the alert back with its button if no answer ever comes
++  private fun showMarkWorking(context: Context, notification: Notification) {
++    val request = notification.notificationRequest
++    val content = request.content
++    val keep = listOf(ExpoNotificationBuilder.EXTRAS_MARSHALLED_NOTIFICATION_REQUEST_KEY, ExpoNotificationBuilder.EXTRAS_BODY_KEY)
++    if (!WatchloomMarkFeedback.start(context, request.identifier, content.title, content.body, keep)) return
++    val intent = Intent(
++      NOTIFICATION_EVENT_ACTION,
++      getUriBuilder().appendPath(request.identifier).appendPath("mark-expired").build()
++    ).apply {
++      findDesignatedBroadcastReceiver(context, this)?.let { component = ComponentName(it.packageName, it.name) }
++      putExtra(EVENT_TYPE_KEY, MARK_EXPIRED_TYPE)
++      // As bytes: the system can't read our Parcelables and would drop them from an alarm
++      putExtra(NOTIFICATION_BYTES_KEY, marshalObject(notification))
++    }
++    val pending = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
++    (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
++      .set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + WatchloomMarkFeedback.EXPIRE_MS, pending)
++  }
++
++  // PATCH(watchloom)
++  private fun onMarkExpired(context: Context, intent: Intent) {
++    val notification = unmarshalObject(Notification.CREATOR, intent.getByteArrayExtra(NOTIFICATION_BYTES_KEY)) ?: return
++    if (WatchloomMarkFeedback.isWorking(context, notification.notificationRequest.identifier)) {
++      getPresentationDelegate(context).presentNotification(notification, null)
++    }
++  }
++
+   open fun onNotificationsDropped(context: Context, intent: Intent) =
+     getHandlingDelegate(context).handleNotificationsDropped()
+ 
 diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_collapsed.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_collapsed.xml
 new file mode 100644
 index 0000000..657d9aa
