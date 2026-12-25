@@ -368,7 +368,8 @@ export function useWatchlistScreen(
 		});
 		setDrawerVisible(true);
 
-		// Fetch genres from TMDB
+		// Genres from TMDB only when the catalog has none
+		if (catalogGenres) return;
 		const apiKey = useAuthStore.getState().appTmdbApiKey;
 		if (apiKey) {
 			try {

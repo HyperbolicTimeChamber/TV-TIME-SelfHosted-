@@ -1,7 +1,7 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getTmdbApiKey } from "../hooks/apiKey";
 import { rebuildAllUsersUpcoming } from "../hooks/upcoming";
-import { fetchCatalogUpdates, batchWriteCatalog } from "../hooks/syncCatalog";
+import { fetchCatalogUpdates, batchWriteCatalog, needsCatalogWrite } from "../hooks/syncCatalog";
 import { fetchShowFromTMDB, pooled } from "../hooks/tmdb";
 import { getAllTrackerUids } from "../hooks/trackedBy";
 import { healUserShowRuntimes } from "../hooks/runtimeHeal/healRuntimes";
@@ -95,6 +95,7 @@ export const syncCatalog = trackedOnSchedule(
       .get();
     if (moviesSnap.size > 0) {
       console.log(`Syncing ${moviesSnap.size} movies`);
+      let moviesWritten = 0;
       const movieTasks = moviesSnap.docs.map((movieDoc) => async () => {
         const oldData = movieDoc.data();
         try {
@@ -105,10 +106,11 @@ export const syncCatalog = trackedOnSchedule(
               bundle = d;
             },
           });
-          await movieDoc.ref.set(
-            { ...movieCatalogFields(fresh), ...regionUpdates(oldData, bundle) },
-            { merge: true },
-          );
+          const fields = { ...movieCatalogFields(fresh), ...regionUpdates(oldData, bundle) };
+          if (needsCatalogWrite(oldData, fields)) {
+            await movieDoc.ref.set(fields, { merge: true });
+            moviesWritten++;
+          }
           if (!sameFacets(oldData, titleFacets(fresh))) {
             facetChanges.push({ showId: movieDoc.id, old: oldData, fresh: titleFacets(fresh) });
           }
@@ -120,7 +122,7 @@ export const syncCatalog = trackedOnSchedule(
         }
       });
       await pooled(movieTasks, 5);
-      console.log(`Movie sync complete: ${moviesSnap.size} movies`);
+      console.log(`Movie sync complete: ${moviesWritten} of ${moviesSnap.size} movies changed`);
     }
 
     // Phase 4c: Genres / keywords that changed (TV + movies) → every tracker's tracking doc and

@@ -123,6 +123,8 @@ export enum CacheKey {
 	TRACKING_SYNC = "tracking_sync_v1:",
 	/** + uid + "_" + page index — one saved page of tracking docs (Firestore page order) */
 	TRACKING_PAGE = "tracking_page_v1:",
+	/** + uid — doc ids of every tracked title, kept current by a delta (useTrackedIds) */
+	TRACKED_IDS = "tracked_ids_v1:",
 	/** Last app_opened time (ms) — derives days_since_last_open */
 	LAST_APP_OPEN = "last_app_open_v1",
 	/** + uid — sign_up_completed already sent for this account */
@@ -1005,6 +1007,8 @@ export const TRACKING_UPDATED_AT = "updatedAt";
 /** Deletion log entries expire (Firestore TTL on `expireAt`) after this; a device last synced
  *  longer ago than the daily full fetch can't miss one */
 export const TRACKING_DELETION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** The saved tracked ids are read again in full after this — well inside the deletion log's lifetime */
+export const TRACKED_IDS_FULL_MS = 21 * 24 * 60 * 60 * 1000;
 /** Delta listener starts this far before the last seen write (commit order vs timestamp order) */
 export const TRACKING_SYNC_OVERLAP_MS = 60 * 1000;
 
