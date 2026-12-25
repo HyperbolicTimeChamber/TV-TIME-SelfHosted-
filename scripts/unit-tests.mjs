@@ -18,6 +18,8 @@ const ROOT = process.cwd();
 const OUT = path.join(ROOT, ".test-build");
 const TEST_DIR = fs.existsSync(path.join(ROOT, "tests")) ? "tests" : "test";
 const DEFAULT_BASE = "origin/development";
+/** The code's progress logs, off except in watch mode; warnings and errors stay */
+const QUIET = "data:text/javascript,console.log=console.info=console.debug=()=>{}";
 /** A change here can affect any test */
 const AFFECTS_ALL = /(^|\/)(package(-lock)?\.json|tsconfig[^/]*\.json|unit-tests\.mjs)$/;
 
@@ -94,7 +96,8 @@ function run(tests, workers = os.availableParallelism()) {
 		console.log("No unit test is affected.");
 		return 0;
 	}
-	const args = ["--test", `--test-concurrency=${workers}`, ...tests];
+	const quiet = mode === "--watch" ? [] : ["--import", QUIET];
+	const args = [...quiet, "--test", `--test-concurrency=${workers}`, ...tests];
 	return spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1;
 }
 
