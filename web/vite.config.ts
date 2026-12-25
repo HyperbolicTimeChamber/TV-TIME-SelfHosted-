@@ -91,15 +91,15 @@ export default defineConfig(({ mode }) => {
 			proxy: { "/api/tmdb": { target: env.VITE_WEB_BASE_URL, changeOrigin: true } },
 		},
 		build: {
-			// firebase + antd vendor chunks are ~600kB raw / ~185kB gzip each, cached long-term
+			// firebase vendor chunk is ~650kB raw / ~190kB gzip, cached long-term
 			chunkSizeWarningLimit: 700,
 			rolldownOptions: {
 				output: {
-					// Long-lived vendor chunks: app deploys don't bust the big libraries
+					// Long-lived vendor chunks: app deploys don't bust the big libraries. None for antd: one
+					// group puts every component any screen uses into the first load
 					codeSplitting: {
 						groups: [
 							{ name: "firebase", test: /node_modules[\\/](@firebase|firebase)[\\/]/ },
-							{ name: "antd", test: /node_modules[\\/](antd|@ant-design|rc-|@rc-component)/ },
 							{ name: "react", test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
 						],
 					},

@@ -1,9 +1,12 @@
 import type { CatalogShow } from "../types";
 
-/** What a show was last saved as: the object itself, and its JSON (null: too big to save) */
+/**
+ * What a show was last saved as: the object itself, and the length of its JSON (null: too big to
+ * save). The text isn't held: the object gives it again when a replacement has to be compared
+ */
 export interface SavedCatalog {
 	show: CatalogShow;
-	json: string | null;
+	length: number | null;
 }
 
 /**
@@ -25,18 +28,19 @@ export function catalogChanges(
 		const last = saved.get(key);
 		if (last?.show !== show) {
 			const text = JSON.stringify(show);
-			const json = text.length > maxChars ? null : text;
-			saved.set(key, { show, json });
-			if (json === null) {
-				if (last?.json != null) dropped.push(key);
-			} else if (json !== last?.json) changed.set(key, json);
+			const length = text.length > maxChars ? null : text.length;
+			saved.set(key, { show, length });
+			if (length === null) {
+				if (last && last.length !== null) dropped.push(key);
+			} else if (length !== last?.length || text !== JSON.stringify(last.show))
+				changed.set(key, text);
 		}
-		if (saved.get(key)!.json !== null) kept.push(key);
+		if (saved.get(key)!.length !== null) kept.push(key);
 	}
-	for (const [key, { json }] of saved) {
+	for (const [key, { length }] of saved) {
 		if (cache.get(key) != null) continue;
 		saved.delete(key);
-		if (json !== null) dropped.push(key);
+		if (length !== null) dropped.push(key);
 	}
 	return { changed, dropped, kept };
 }
