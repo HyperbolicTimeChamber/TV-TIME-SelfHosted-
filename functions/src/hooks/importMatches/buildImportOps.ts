@@ -43,7 +43,7 @@ export function buildImportOps(
   db: FirebaseFirestore.Firestore,
   uid: string,
   matches: ImportMatch[],
-  catalogMap: Map<number, CatalogShow>,
+  catalogMap: Map<string, CatalogShow>,
   existingTrackingIds: Set<string>,
 ): BuildResult {
   const writes: DocWrite[] = [];
@@ -64,7 +64,7 @@ export function buildImportOps(
       : 0;
     const showId = showDocId(match.tmdbId, match.mediaType);
     const now = Timestamp.now();
-    const catalog = catalogMap.get(match.tmdbId);
+    const catalog = catalogMap.get(showId);
 
     // Create tracking doc
     {
@@ -162,7 +162,7 @@ export function buildImportOps(
           ? match.movieRuntime || catalog?.runtime || 0
           : tvEps.reduce(
               (sum, ep) =>
-                sum + lookupEpisode(catalogMap, match.tmdbId, ep.season, ep.episode).runtime,
+                sum + lookupEpisode(catalogMap, showId, ep.season, ep.episode).runtime,
               0,
             );
 
@@ -204,7 +204,7 @@ export function buildImportOps(
       const eps = match.watchedEpisodes;
       const epInfos = eps.map((ep) => ({
         ep,
-        info: lookupEpisode(catalogMap, match.tmdbId, ep.season, ep.episode),
+        info: lookupEpisode(catalogMap, showId, ep.season, ep.episode),
       }));
       for (const { ep, info } of epInfos) {
         const epId = `${match.tmdbId}_S${String(ep.season).padStart(2, "0")}E${String(ep.episode).padStart(2, "0")}`;
