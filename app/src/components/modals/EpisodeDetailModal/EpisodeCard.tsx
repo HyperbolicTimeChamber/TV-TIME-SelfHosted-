@@ -18,7 +18,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { useSharedShimmer } from "../../SkeletonLine";
-import { colors, spacing } from "../../../theme";
+import { colors } from "../../../theme";
 import { tmdbStillUri, tmdbBackdropUri, tmdbPosterUri } from "../../../hooks/useTmdbImage";
 import { POSTER_FALLBACK_DELAY_MS, formatDate } from "./constants";
 import { styles } from "./styles";

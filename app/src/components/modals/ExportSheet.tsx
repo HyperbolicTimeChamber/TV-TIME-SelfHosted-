@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Pressable } from "react-native-gesture-handler";
-import { Ionicons } from "@expo/vector-icons";
 import Reanimated, {
 	Easing,
 	useAnimatedStyle,

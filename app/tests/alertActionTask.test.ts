@@ -24,7 +24,6 @@ const stubs: Record<string, unknown> = {
 const loader = Module as unknown as { _load: (id: string, ...rest: unknown[]) => unknown };
 const load = loader._load;
 loader._load = (id, ...rest) => stubs[id] ?? load(id, ...rest);
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { handleAlertAction } = require("../src/services/alertActionTask") as typeof import("../src/services/alertActionTask");
 
 const data = { alert: "episode", uid: "u1", tmdbId: 7, mediaType: "tv", markSeason: 1, markEpisode: 4, channel: "airings-x", bigPicture: "https://x", list: "[]", bar: "wn" };

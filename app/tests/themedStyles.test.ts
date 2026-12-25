@@ -5,7 +5,7 @@ import { bumpThemeVersion, getThemeVersion } from "../src/theme/themeStore";
 
 test("themedStyles builds lazily and once per theme version", () => {
 	let builds = 0;
-	let color = "#000000";
+	const color = "#000000";
 	const styles = themedStyles(() => {
 		builds += 1;
 		return { box: { backgroundColor: color }, text: { color } };

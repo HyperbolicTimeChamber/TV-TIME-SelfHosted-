@@ -43,7 +43,7 @@ const padRow = (items: CustomListItem[], columns: number): (CustomListItem | nul
 };
 
 /** Empty list art (transparent PNG, width / height) */
-const EMPTY_ART = require("../../../assets/list-empty.png");
+const EMPTY_ART = require("../../../assets/list-empty.webp");
 const EMPTY_ART_RATIO = 1300 / 1500;
 /** A drawer / sheet is closing under the next one: wait so iOS never sees two modals at once */
 const MODAL_HANDOFF_MS = 350;

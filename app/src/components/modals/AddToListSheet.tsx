@@ -115,7 +115,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 		if (!topHeight || !listHeight) return [partWay];
 		const full = Math.min(Math.ceil(HANDLE_HEIGHT + topHeight + listHeight), maxHeight);
 		return full > partWay ? [partWay, full] : [full];
-	}, [screenHeight, insets.top, insets.bottom, topHeight, listHeight]);
+	}, [screenHeight, insets.top, topHeight, listHeight]);
 	const animationConfigs = useBottomSheetSpringConfigs(SHEET_SPRING);
 	const renderBackdrop = useCallback(
 		(props: BottomSheetBackdropProps) => (

@@ -43,10 +43,10 @@ On a fresh system check for the tools below (`claude plugin list`, `/mcp`, `adb`
 ## Architecture
 - **Shared catalog:** `shows/{docId}` — metadata, seasons/episodes, `trackedBy[]`, `genres[]`.
 - **Per-user:** `users/{uid}/tracking`, `watchedEpisodes`, `watchedMovies`, `upcoming`.
-- **Config:** `config/app` — `tmdbApiKey` (server-only), `minVersion`, `lastCatalogSync`.
+- **Config:** `config/app` — `tmdbApiKey` (readable by signed-in clients, which call TMDB directly; guests go through tmdbProxy), `minVersion`, `lastCatalogSync`.
 - Functions layout: `shared/` (enums, types/, docId), `hooks/` (subfoldered by calling CF; shared → hooks root), `cloudFunctions/`.
 - App screens: `app/src/screens/{HomeScreen(WatchlistTab,UpcomingTab),CalendarScreen,SearchScreen,ProfileScreen,DetailScreens,ImportDataScreen}`; web mirrors under `web/src/screens`.
-- Cloud Functions: addShow, removeShow, importMatches, syncCatalog, markSeasonWatched, rebuildUpcoming, deleteAccount, purgeUserData, testFCM, migrateDocIds, tmdbProxy, searchTitles, sharePreview, exportAccountData, cancelAccountJob, budgetGuard, trackingSyncStamp, watchProviders, titleExtras, subjectLink, sendTestPush, notifyAirings. Details: docs/claude/cloud-functions.md.
+- Cloud Functions: addShow, removeShow, importMatches, syncCatalog, markSeasonWatched, rebuildUpcoming, deleteAccount, purgeUserData, testFCM, tmdbProxy, searchTitles, sharePreview, exportAccountData, cancelAccountJob, budgetGuard, trackingSyncStamp, watchProviders, titleExtras, subjectLink, sendTestPush, notifyAirings. Details: docs/claude/cloud-functions.md.
 
 ## Topic docs — read before touching
 - docs/claude/cloud-functions.md — CF / callable / TMDB / Mixpanel / rules
