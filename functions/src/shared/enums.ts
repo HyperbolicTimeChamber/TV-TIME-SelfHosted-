@@ -204,6 +204,29 @@ export const TITLE_EXTRAS_COLLECTION = "titleExtras";
 export const TITLE_CREDITS_COLLECTION = "titleCredits";
 /** TMDB requests/second the extras callables may make (each one instance → global) */
 export const TITLE_EXTRAS_TMDB_RATE_LIMIT = 10;
+/** Info page trailer: the best one + a spare for when that one can't play in the app */
+export const TRAILERS_MAX = 2;
+/** "None" is asked again after this long (an announced title gets its trailer later) */
+export const TRAILERS_EMPTY_RECHECK_MS = 7 * 24 * 60 * 60 * 1000;
+export enum TmdbVideoSite {
+  YOUTUBE = "YouTube",
+}
+export enum TmdbVideoType {
+  TRAILER = "Trailer",
+  TEASER = "Teaser",
+}
+/** A YouTube video id: it goes into the player's page, so nothing else gets through */
+export const TRAILER_KEY = /^[\w-]{6,20}$/;
+/** TMDB answers English videos only unless asked: a title without an English trailer shows its own */
+export const TRAILER_LANGUAGES = "en,null,de,es,fr,hi,it,ja,ko,ml,pt,ta,te,tr,zh";
+
+/** syncCatalog: a show's newest seasons are re-read every week… */
+export const SYNC_NEWEST_SEASONS = 2;
+/** …with any that aired this recently or still will… */
+export const SYNC_RECENT_SEASON_MS = 30 * 24 * 60 * 60 * 1000;
+/** …and all of them once in this many weeks */
+export const SYNC_FULL_EVERY_WEEKS = 4;
+
 /** TMDB's release types (a movie's release_dates, per country) */
 export enum TmdbReleaseType {
   PREMIERE = 1,

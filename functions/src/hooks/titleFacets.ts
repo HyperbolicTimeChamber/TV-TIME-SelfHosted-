@@ -1,7 +1,7 @@
 import axios from "axios";
 import { FieldValue } from "firebase-admin/firestore";
 import { FACET_INDEX_SUFFIX, MediaType, TMDB_BASE, UserCollection } from "../shared/enums";
-import { TMDBKeyword } from "../shared/types";
+import { TMDBShowDetail } from "../shared/types";
 import {
   applyFacetDelta,
   countFacets,
@@ -21,27 +21,28 @@ import { getAllTrackerUids } from "./trackedBy";
 import { pooled } from "./tmdb";
 import { stampTracking } from "../shared/trackingSync";
 
-/** A title's keywords + origin countries + studios in one TMDB call (catalog docs written before
- *  any of them was stored) */
+type FacetDetails = Pick<
+  TMDBShowDetail,
+  "origin_country" | "networks" | "production_companies" | "keywords"
+>;
+
+/** Keywords + origin countries + studios from a title's details (asked with keywords appended) */
+export const facetFields = (data: Partial<FacetDetails>) => ({
+  keywords: keywordNames(data.keywords?.results ?? data.keywords?.keywords),
+  countries: countryCodes(data.origin_country),
+  studios: studioNames(data.networks, data.production_companies),
+});
+
+/** The same in one TMDB call (catalog docs written before any of them was stored) */
 export async function fetchFacetFields(
   apiKey: string,
   tmdbId: number,
   mediaType: MediaType,
 ): Promise<{ keywords: string[]; countries: string[]; studios: string[] }> {
-  const kind = mediaType === MediaType.MOVIE ? "movie" : "tv";
-  const { data } = await axios.get<{
-    origin_country?: string[];
-    networks?: Array<{ name?: string }>;
-    production_companies?: Array<{ name?: string }>;
-    keywords?: { results?: TMDBKeyword[]; keywords?: TMDBKeyword[] };
-  }>(`${TMDB_BASE}/${kind}/${tmdbId}`, {
+  const { data } = await axios.get<FacetDetails>(`${TMDB_BASE}/${mediaType}/${tmdbId}`, {
     params: { api_key: apiKey, append_to_response: "keywords" },
   });
-  return {
-    keywords: keywordNames(data.keywords?.results ?? data.keywords?.keywords),
-    countries: countryCodes(data.origin_country),
-    studios: studioNames(data.networks, data.production_companies),
-  };
+  return facetFields(data);
 }
 
 export const userFacetsRef = (db: FirebaseFirestore.Firestore, uid: string, mediaType: MediaType) =>

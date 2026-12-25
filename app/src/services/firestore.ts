@@ -23,6 +23,7 @@ import { trackApi } from "./analytics";
 import { recordTrackedEpisodes, trackEpisodeMarked, trackEpisodeUnwatched } from "./mixpanel";
 import { historyOnWatch, historyOnUnwatch, historyCleared, historyOnChange } from "./history";
 import { shareCatalogCreate } from "./refreshShow";
+import { addShowRequest } from "./userRegion";
 import { foregroundCall } from "./callQueue";
 import { takeFacetDelta, trackFacetWrite } from "./userFacets";
 import { batchEndOffsets, staggerFinishTimes } from "../utils/stagger";
@@ -39,6 +40,9 @@ function callCF<T = any>(name: string, data: any): Promise<T> {
 		}),
 	);
 }
+
+const callAddShowCF = async (tmdbId: number, mediaType: MediaType) =>
+	callCF(CloudFunction.ADD_SHOW, await addShowRequest(tmdbId, mediaType));
 
 const db = getFirestore();
 
@@ -168,7 +172,7 @@ export async function addToTracking(
 	// Background: ensure catalog exists + update trackedBy
 	// If CF fails after retry → rollback tracking doc + call onError
 	const callAddShow = () =>
-		callCF(CloudFunction.ADD_SHOW, { tmdbId, mediaType }).then((res) =>
+		callAddShowCF(tmdbId, mediaType).then((res) =>
 			takeFacetDelta(userId, mediaType, res),
 		);
 	const addShow = callAddShow().catch(() =>
@@ -1049,7 +1053,7 @@ async function resume(userId: string, tmdbId: number, mediaType: MediaType, stat
 	});
 	emitHistoryChange({ userId, tmdbId, mediaType, status });
 	if (mediaType === MediaType.TV) {
-		const addShow = callCF(CloudFunction.ADD_SHOW, { tmdbId, mediaType }).then((res) =>
+		const addShow = callAddShowCF(tmdbId, mediaType).then((res) =>
 			takeFacetDelta(userId, mediaType, res),
 		);
 		trackFacetWrite(addShow);
@@ -1428,7 +1432,7 @@ export async function addAndMarkMovieWatched(
 	});
 
 	// Background: ensure catalog exists (its response feeds a background catalog fill)
-	const addShow = callCF(CloudFunction.ADD_SHOW, { tmdbId, mediaType: MediaType.MOVIE }).then(
+	const addShow = callAddShowCF(tmdbId, MediaType.MOVIE).then(
 		(res) => takeFacetDelta(userId, MediaType.MOVIE, res),
 	);
 	shareCatalogCreate(tmdbId, MediaType.MOVIE, addShow);
