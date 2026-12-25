@@ -15,52 +15,116 @@ export function normalize(s: string): string {
 		.replace(/^the /, "");
 }
 
-/** Edit distance with swapped neighbours counting as one edit */
-function editDistance(a: string, b: string): number {
-	const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i]);
-	for (let j = 1; j <= b.length; j++) d[0][j] = j;
+/** A word with the set of its characters (as bits; two may share one) */
+interface Word {
+	text: string;
+	mask: number;
+}
+
+function toWord(text: string): Word {
+	let mask = 0;
+	for (let i = 0; i < text.length; i++) mask |= 1 << text.charCodeAt(i) % 32;
+	return { text, mask };
+}
+
+/**
+ * Fewest edits (swapped neighbours count as one) between `a` and any start of `b` that is within
+ * `allowed` letters of `a`'s length; more than `allowed` when none is close enough. One table
+ * covers every length
+ */
+function prefixDistance(a: string, b: string, allowed: number): number {
+	const n = Math.min(b.length, a.length + allowed);
+	let before: number[] = [];
+	let prev: number[] = [];
+	for (let j = 0; j <= n; j++) prev.push(j);
+	let prevLow = 0;
 	for (let i = 1; i <= a.length; i++) {
-		for (let j = 1; j <= b.length; j++) {
+		const row = [i];
+		let low = i;
+		for (let j = 1; j <= n; j++) {
 			const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-			d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+			let d = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost);
 			if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-				d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+				d = Math.min(d, before[j - 2] + 1);
 			}
+			row.push(d);
+			if (d < low) low = d;
 		}
+		// Two rows past the limit: no later row can come back under it
+		if (low > allowed && prevLow > allowed) return low;
+		prevLow = low;
+		before = prev;
+		prev = row;
 	}
-	return d[a.length][b.length];
+	let best = Infinity;
+	for (let j = Math.max(1, a.length - allowed); j <= n; j++) best = Math.min(best, prev[j]);
+	return best;
 }
 
 /** Typos allowed in a typed word: none for 1–3 letters, one from 4, two from 6 */
 const allowedTypos = (len: number) => (len >= 6 ? 2 : len >= 4 ? 1 : 0);
 
 /** How well a typed word matches the start of a title word, 0–1 */
-function wordScore(typed: string, word: string): number {
-	if (word.startsWith(typed)) return 1;
-	const allowed = allowedTypos(typed.length);
+function wordScore(typed: Word, word: Word): number {
+	// Each typed character the word lacks costs at least one edit
+	let lacking = typed.mask & ~word.mask;
+	const allowed = allowedTypos(typed.text.length);
+	for (let i = 0; i < allowed; i++) lacking &= lacking - 1;
+	if (lacking !== 0) return 0;
+	if (word.text.startsWith(typed.text)) return 1;
 	if (allowed > 0) {
 		// Compare against the word's start, give or take as many letters as typos allowed
 		// (dropped or extra letters)
-		let best = Infinity;
-		for (let len = typed.length - allowed; len <= typed.length + allowed; len++) {
-			if (len > 0 && len <= word.length)
-				best = Math.min(best, editDistance(typed, word.slice(0, len)));
-		}
+		const best = prefixDistance(typed.text, word.text, allowed);
 		if (best <= allowed) return 1 - 0.2 * best;
 	}
-	if (typed.length >= 3 && word.includes(typed)) return 0.5;
+	if (typed.text.length >= 3 && word.text.includes(typed.text)) return 0.5;
 	return 0;
 }
 
 /** Every typed word against its best title word, averaged; 0 when any word misses */
-function wordsScore(typedWords: string[], titleWords: string[]): number {
+function wordsScore(typedWords: Word[], titleWords: Word[]): number {
 	let total = 0;
 	for (const typed of typedWords) {
-		const best = Math.max(0, ...titleWords.map((w) => wordScore(typed, w)));
+		let best = 0;
+		for (const word of titleWords) best = Math.max(best, wordScore(typed, word));
 		if (best === 0) return 0;
 		total += best;
 	}
 	return total / typedWords.length;
+}
+
+/** A query or title, ready to compare */
+interface Prepared {
+	text: string;
+	words: Word[];
+	joined: Word;
+}
+
+function prepare(s: string): Prepared {
+	const text = normalize(s);
+	return { text, words: text.split(" ").map(toWord), joined: toWord(text.replace(/ /g, "")) };
+}
+
+// The same titles are ranked on every keystroke
+const preparedTitles = new Map<string, Prepared>();
+const MAX_PREPARED = 10_000;
+
+function prepareTitle(title: string): Prepared {
+	let prepared = preparedTitles.get(title);
+	if (!prepared) {
+		if (preparedTitles.size >= MAX_PREPARED) preparedTitles.clear();
+		preparedTitles.set(title, (prepared = prepare(title)));
+	}
+	return prepared;
+}
+
+function score(q: Prepared, title: string): number {
+	if (!q.text) return 0;
+	const t = prepareTitle(title);
+	if (!t.text) return 0;
+	const best = Math.max(wordsScore(q.words, t.words), wordScore(q.joined, t.joined));
+	return best > 0 && t.text.startsWith(q.text) ? best + 0.1 : best;
 }
 
 /**
@@ -69,19 +133,14 @@ function wordsScore(typedWords: string[], titleWords: string[]): number {
  * gets a small bonus so it ranks above a match further in.
  */
 export function fuzzyScore(query: string, title: string): number {
-	const q = normalize(query);
-	const t = normalize(title);
-	if (!q || !t) return 0;
-	const byWords = wordsScore(q.split(" "), t.split(" "));
-	const joined = wordScore(q.replace(/ /g, ""), t.replace(/ /g, ""));
-	const score = Math.max(byWords, joined);
-	return score > 0 && t.startsWith(q) ? score + 0.1 : score;
+	return score(prepare(query), title);
 }
 
 /** Candidates scoring at least `min`, best first (ties keep their given order) */
 export function fuzzyRank(query: string, candidates: string[], min = 0.5): string[] {
+	const q = prepare(query);
 	return candidates
-		.map((c, i) => ({ c, i, s: fuzzyScore(query, c) }))
+		.map((c, i) => ({ c, i, s: score(q, c) }))
 		.filter((x) => x.s >= min)
 		.sort((a, b) => b.s - a.s || a.i - b.i)
 		.map((x) => x.c);
