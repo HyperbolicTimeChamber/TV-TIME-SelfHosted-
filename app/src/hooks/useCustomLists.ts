@@ -45,9 +45,45 @@ const settleItems =
 			? lists.filter((l) => l.id !== listId)
 			: lists.map((l) => (l.id === listId ? { ...l, items } : l));
 
+const keyOf = (i: CustomListItem) => listItemKey(i.tmdbId, i.mediaType);
+
+/** `now` with one failed edit (`before` → `after`) taken back; edits made since stay */
+function undoEdit(now: CustomList[], before: CustomList[], after: CustomList[]): CustomList[] {
+	if (now === after) return before;
+	const was = new Map(before.map((l) => [l.id, l]));
+	const made = new Map(after.map((l) => [l.id, l]));
+	const kept = now.flatMap((list) => {
+		const old = was.get(list.id);
+		const edited = made.get(list.id);
+		if (!edited || old === edited) return [list];
+		if (!old) return [];
+		const had = new Set(old.items.map(keyOf));
+		const has = new Set(edited.items.map(keyOf));
+		const items = list.items.filter((i) => had.has(keyOf(i)) || !has.has(keyOf(i)));
+		const present = new Set(items.map(keyOf));
+		old.items.forEach((i, at) => {
+			if (!has.has(keyOf(i)) && !present.has(keyOf(i))) items.splice(at, 0, i);
+		});
+		const field = <K extends "name" | "order" | "updatedAt">(k: K) =>
+			list[k] === edited[k] ? old[k] : list[k];
+		return [
+			{
+				...list,
+				name: field("name"),
+				updatedAt: field("updatedAt"),
+				...(edited.order === old.order ? {} : { order: field("order") }),
+				// Untouched since → exactly as it was, order included
+				items: list.items === edited.items ? old.items : items,
+			},
+		];
+	});
+	const deleted = before.filter((l) => !made.has(l.id) && !now.some((n) => n.id === l.id));
+	return [...kept, ...deleted];
+}
+
 /**
  * The user's custom lists. Local-first: every edit patches the cached lists straight away and
- * the write follows; a failed write puts the previous lists back. Never invalidates/refetches —
+ * the write follows; a failed write takes its own edit back. Never invalidates/refetches —
  * loaded once per session (the device copy when the server agrees with it) and saved to the
  * device after every edit. A list is only a bookmark — nothing here touches tracking.
  */
@@ -92,21 +128,23 @@ export function useCustomLists(userId: string | undefined) {
 		[queryClient, queryKey, userId],
 	);
 
-	/** Patch the cache, run the write (and apply what it saved); on failure restore what was
-	 *  there and report false */
+	/** Patch the cache, run the write (and apply what it saved); on failure take the patch back
+	 *  and report false */
 	const mutate = useCallback(
 		async (patch: (lists: CustomList[]) => CustomList[], write: () => Promise<Settle>) => {
 			// Safety net (the screens ask first): offline nothing is patched or written
 			if (!requireOnline()) return false;
 			const previous = await loadedLists();
-			store(patch(previous));
+			const patched = patch(previous);
+			store(patched);
 			try {
 				const settle = await write();
 				if (settle) store(settle(queryClient.getQueryData<CustomList[]>(queryKey) ?? []));
 				return true;
 			} catch (err) {
 				console.error("[customLists] write failed:", err);
-				store(previous);
+				const now = queryClient.getQueryData<CustomList[]>(queryKey) ?? [];
+				store(undoEdit(now, previous, patched));
 				return false;
 			}
 		},
