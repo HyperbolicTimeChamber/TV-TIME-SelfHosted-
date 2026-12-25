@@ -98,14 +98,15 @@ async function restoreCatalogCache(): Promise<Map<string, CatalogShow | null>> {
 		const rows = await AsyncStorage.getMany(index.map((key) => CacheKey.CATALOG_SHOW + key));
 		for (const key of index) {
 			const raw = rows[CacheKey.CATALOG_SHOW + key];
-			if (!raw) continue;
+			// Already held (another screen restored it): a second parsed copy would stay in memory
+			if (!raw || (sharedCatalogCache.has(key) && persistedCatalog.has(key))) continue;
 			try {
 				// Re-derive local air days (timezone may have changed since it was cached)
 				const show = JSON.parse(raw) as CatalogShow;
 				const savedDays = airDays(show);
 				restored.set(key, localizeCatalog(show));
 				// Days moved with the timezone → the next persist writes it again
-				if (airDays(show) === savedDays) persistedCatalog.set(key, { show, json: raw });
+				if (airDays(show) === savedDays) persistedCatalog.set(key, { show, length: raw.length });
 			} catch {}
 		}
 	} catch {}
