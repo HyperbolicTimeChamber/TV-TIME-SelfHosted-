@@ -10,6 +10,7 @@ import {
 	type UpdateEventProps,
 } from "../services/mixpanel";
 import { APP_VERSION } from "../utils/appVersion";
+import { savedSimulation, type UpdateSimulation } from "../utils/updateSimulation";
 import {
 	INSTALLED_BUILD,
 	discardStaleDownload,
@@ -26,11 +27,6 @@ export enum UpdatePhase {
 	/** Downloaded; the installer was opened (or can be reopened) */
 	READY = "ready",
 	FAILED = "failed",
-}
-
-/** Debug test flow: pretend the channel has a newer build (optionally a forced one) */
-export interface UpdateSimulation {
-	force: boolean;
 }
 
 interface UpdateState {
@@ -127,13 +123,15 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 	},
 
 	loadLocal: async () => {
-		const [skipped, simulation] = await Promise.all([
+		const [skipped, saved] = await Promise.all([
 			AsyncStorage.getItem(CacheKey.UPDATE_SKIPPED_BUILD).catch(() => null),
 			AsyncStorage.getItem(CacheKey.UPDATE_SIMULATION).catch(() => null),
 		]);
+		const simulation = savedSimulation(saved, INSTALLED_BUILD);
+		if (saved && !simulation) AsyncStorage.removeItem(CacheKey.UPDATE_SIMULATION).catch(() => {});
 		set({
 			skippedBuild: skipped ? Number(skipped) : null,
-			simulation: simulation ? (JSON.parse(simulation) as UpdateSimulation) : null,
+			simulation,
 		});
 	},
 
@@ -193,7 +191,8 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 		if (apkUri) installApk(apkUri).catch(() => set({ phase: UpdatePhase.FAILED }));
 	},
 
-	simulate: (simulation) => {
+	simulate: (requested) => {
+		const simulation = requested && { ...requested, build: INSTALLED_BUILD };
 		set({ simulation, dismissed: false });
 		if (simulation) AsyncStorage.setItem(CacheKey.UPDATE_SIMULATION, JSON.stringify(simulation)).catch(() => {});
 		else AsyncStorage.removeItem(CacheKey.UPDATE_SIMULATION).catch(() => {});
