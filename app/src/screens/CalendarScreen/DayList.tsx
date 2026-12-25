@@ -15,7 +15,7 @@ import type { CalendarEpisode } from "../useCalendarScreen";
 import {
 	groupCalendarDay,
 	episodeCountLabel,
-	seasonRangeLabel,
+	groupSubtitle,
 	CalendarRowKind,
 	type CalendarGroup,
 } from "../../utils/calendarGroups";
@@ -186,13 +186,13 @@ export default function DayList({
 							</Text>
 						</View>
 					) : (
-						// Collapsed show: its season(s) where an episode name would be; count is in the square
+						// Collapsed show: its season + episodes (Exx–Exx) where an episode name would be; count is in the square
 						<Text
 							maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
 							style={styles.epTitle}
 							numberOfLines={2}
 						>
-							{isGroup ? seasonRangeLabel(groupEps) : item.episodeTitle}
+							{isGroup ? groupSubtitle(groupEps) : item.episodeTitle}
 						</Text>
 					)}
 				</View>

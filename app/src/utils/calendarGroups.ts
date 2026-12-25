@@ -66,6 +66,30 @@ export function seasonRangeLabel(episodes: DayItem[]) {
 	return a === b ? `Season ${pad2(a)}` : `Season ${pad2(a)}–${pad2(b)}`;
 }
 
+/** Collapsed card's episodes: "E01–E08", gaps kept ("E01–E03, E05"), "S01 E10–S02 E02" across seasons */
+export function episodeRangeLabel(episodes: DayItem[]) {
+	const first = episodes[0];
+	const last = episodes[episodes.length - 1];
+	if (first.season !== last.season) {
+		return `S${pad2(first.season)} E${pad2(first.episode)}–S${pad2(last.season)} E${pad2(last.episode)}`;
+	}
+	const runs: [number, number][] = [];
+	for (const { episode } of episodes) {
+		const run = runs[runs.length - 1];
+		if (run && episode <= run[1] + 1) run[1] = episode;
+		else runs.push([episode, episode]);
+	}
+	return runs.map(([a, b]) => (a === b ? `E${pad2(a)}` : `E${pad2(a)}–E${pad2(b)}`)).join(", ");
+}
+
+/** Collapsed card subtitle: "Season 01 | E01–E08", or just the range when it names its seasons */
+export function groupSubtitle(episodes: DayItem[]) {
+	const range = episodeRangeLabel(episodes);
+	return episodes[0].season === episodes[episodes.length - 1].season
+		? `${seasonRangeLabel(episodes)} | ${range}`
+		: range;
+}
+
 interface InfoSource {
 	season: number;
 	episode: number;
