@@ -409,9 +409,14 @@ export function useImportData(onComplete: () => void) {
 			importDoneRef.current = false;
 			setPhase("importing");
 			if (parsed.lists.length > 0) {
-				const plan = await planImport(parsed.lists);
-				const saved = await applyImport(plan).catch(() => false);
-				if (saved) Alert.alert("Lists restored", describeImport(plan));
+				// Lists that can't be read or saved don't stop the titles: a throw here left the
+				// page on "importing" with nothing under way
+				try {
+					const plan = await planImport(parsed.lists);
+					if (await applyImport(plan)) Alert.alert("Lists restored", describeImport(plan));
+				} catch (err) {
+					console.error("[restoreAccount] lists not restored:", err);
+				}
 			}
 			if (parsed.matches.length > 0) await runImportCall(parsed.matches);
 			else await finishImport();
