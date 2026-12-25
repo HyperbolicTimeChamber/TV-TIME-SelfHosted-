@@ -111,7 +111,8 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          # Not the generated android/*.gradle: it holds versionCode, so every build saved ~2 GB anew
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/package-lock.json', 'app/patches/**', 'app/plugins/**', '.github/workflows/distribute.yml') }}
           restore-keys: |
             gradle-${{ runner.os }}-
 
