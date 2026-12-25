@@ -34,11 +34,14 @@ function validEpisodeRef(
 const MIN_DATE_MS = -62135596800000;
 const MAX_DATE_MS = 253402300799999;
 
-/** A watch time from the file; null when missing, unreadable or one Timestamp would refuse */
-function watchTime(value: unknown): Timestamp | null {
+/** A watch time from the file (ms); -Infinity when missing, unreadable or one Timestamp would refuse */
+function watchMs(value: unknown): number {
   const ms = new Date((value as string) || NaN).getTime();
-  return ms >= MIN_DATE_MS && ms <= MAX_DATE_MS ? Timestamp.fromMillis(ms) : null;
+  return ms >= MIN_DATE_MS && ms <= MAX_DATE_MS ? ms : -Infinity;
 }
+
+const timestampOr = (ms: number, fallback: Timestamp): Timestamp =>
+  ms === -Infinity ? fallback : Timestamp.fromMillis(ms);
 
 interface BuildResult {
   /** Tracking docs — set(), a re-sync rewrites them */
@@ -75,6 +78,10 @@ export function buildImportOps(
     const showId = showDocId(match.tmdbId, match.mediaType);
     const now = Timestamp.now();
     const catalog = catalogMap.get(showId);
+    const tvEps = match.mediaType === MediaType.TV ? (match.watchedEpisodes ?? []) : [];
+    // Each file date is parsed, and each episode looked up, once
+    const times = tvEps.map((ep) => watchMs(ep.watchedAt));
+    const infos = tvEps.map((ep) => lookupEpisode(catalogMap, showId, ep.season, ep.episode));
 
     // Create tracking doc
     {
@@ -85,12 +92,15 @@ export function buildImportOps(
       let nextEpisodeAirDate: string | null = null;
       let lastWatchedAt = now;
 
-      if (match.mediaType === MediaType.TV && match.watchedEpisodes?.length) {
-        const sorted = [...match.watchedEpisodes].sort((a, b) => {
-          if (a.season !== b.season) return b.season - a.season;
-          return b.episode - a.episode;
-        });
-        const latest = sorted[0];
+      if (tvEps.length) {
+        // Furthest into the show (the first of equals)
+        let furthest = 0;
+        for (let i = 1; i < tvEps.length; i++) {
+          if ((tvEps[i].season - tvEps[furthest].season || tvEps[i].episode - tvEps[furthest].episode) > 0) {
+            furthest = i;
+          }
+        }
+        const latest = tvEps[furthest];
 
         nextEpisode = {
           season: latest.season,
@@ -142,20 +152,22 @@ export function buildImportOps(
           status = WatchStatus.WATCHING;
         }
 
-        lastWatchedAt = watchTime(latest.watchedAt) ?? now;
+        lastWatchedAt = timestampOr(times[furthest], now);
       }
 
       if (match.mediaType === MediaType.MOVIE) {
-        lastWatchedAt = watchTime(match.movieWatchedAt) ?? now;
+        lastWatchedAt = timestampOr(watchMs(match.movieWatchedAt), now);
       }
 
-      // Watch History: absolute values (set() overwrites on re-import). Undated watches rank oldest
-      const rank = (ep: { watchedAt: string }) => watchTime(ep.watchedAt)?.toMillis() ?? -Infinity;
-      const latestEp = [...(match.watchedEpisodes ?? [])].sort(
-        (a, b) => rank(b) - rank(a) ||
-          b.season - a.season || b.episode - a.episode,
-      )[0];
-      const tvEps = match.mediaType === MediaType.TV ? (match.watchedEpisodes ?? []) : [];
+      // Watch History: absolute values (set() overwrites on re-import). The last one watched:
+      // by date (undated rank oldest), then furthest into the show
+      let last = 0;
+      for (let i = 1; i < tvEps.length; i++) {
+        const newer =
+          times[i] - times[last] || tvEps[i].season - tvEps[last].season || tvEps[i].episode - tvEps[last].episode;
+        if (newer > 0) last = i;
+      }
+      const latestEp = tvEps[last];
       const plays =
         match.mediaType === MediaType.MOVIE
           ? status === WatchStatus.COMPLETED
@@ -165,11 +177,7 @@ export function buildImportOps(
       const minutesWatched =
         match.mediaType === MediaType.MOVIE
           ? match.movieRuntime || catalog?.runtime || 0
-          : tvEps.reduce(
-              (sum, ep) =>
-                sum + lookupEpisode(catalogMap, showId, ep.season, ep.episode).runtime,
-              0,
-            );
+          : infos.reduce((sum, info) => sum + info.runtime, 0);
 
       writes.push({
         ref: trackingRef,
@@ -205,36 +213,30 @@ export function buildImportOps(
     }
 
     // Create watched episode docs
-    if (match.mediaType === MediaType.TV && match.watchedEpisodes) {
-      const eps = match.watchedEpisodes;
-      const epInfos = eps.map((ep) => ({
-        ep,
-        info: lookupEpisode(catalogMap, showId, ep.season, ep.episode),
-      }));
-      for (const { ep, info } of epInfos) {
-        const watchedAt = watchTime(ep.watchedAt) ?? now;
-        const epId = `${match.tmdbId}_S${String(ep.season).padStart(2, "0")}E${String(ep.episode).padStart(2, "0")}`;
-        history.push({
-          ref: db.doc(`users/${uid}/watchedEpisodes/${epId}`),
-          data: {
-            tmdbShowId: match.tmdbId,
-            season: ep.season,
-            episode: ep.episode,
-            episodeTitle: info.title,
-            watchCount: watchCountOf(ep.watchCount),
-            watchedAt,
-            lastWatchedAt: watchedAt,
-            runtime: info.runtime,
-          },
-        });
-      }
+    for (const [i, ep] of tvEps.entries()) {
+      const info = infos[i];
+      const watchedAt = timestampOr(times[i], now);
+      const epId = `${match.tmdbId}_S${String(ep.season).padStart(2, "0")}E${String(ep.episode).padStart(2, "0")}`;
+      history.push({
+        ref: db.doc(`users/${uid}/watchedEpisodes/${epId}`),
+        data: {
+          tmdbShowId: match.tmdbId,
+          season: ep.season,
+          episode: ep.episode,
+          episodeTitle: info.title,
+          watchCount: watchCountOf(ep.watchCount),
+          watchedAt,
+          lastWatchedAt: watchedAt,
+          runtime: info.runtime,
+        },
+      });
     }
 
     // Create watched movie doc
     // A movie only on the watchlist (restored plan-to-watch) has not been watched
     if (match.mediaType === MediaType.MOVIE && status === WatchStatus.COMPLETED) {
       const movieRuntime = match.movieRuntime || catalog?.runtime || 0;
-      const watchedAt = watchTime(match.movieWatchedAt) ?? now;
+      const watchedAt = timestampOr(watchMs(match.movieWatchedAt), now);
       history.push({
         ref: db.doc(`users/${uid}/watchedMovies/${showId}`),
         data: {
