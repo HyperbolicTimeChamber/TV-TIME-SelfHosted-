@@ -42,6 +42,7 @@ export default function AnimatedCounter({ target, total }: Props) {
 		return () => {
 			if (frameRef.current) cancelAnimationFrame(frameRef.current);
 		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- counts from what shows when the target moves
 	}, [target]);
 
 	const pct = total > 0 ? (display / total) * 100 : 0;

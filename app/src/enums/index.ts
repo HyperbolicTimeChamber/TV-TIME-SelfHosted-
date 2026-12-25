@@ -411,8 +411,6 @@ export const PROFILE_LIST_COUNT_MAX = 10;
 /** users/{uid} fields behind the Profile settings (mirrored in firestore.rules) */
 export const PROFILE_LIST_COUNT_FIELD = "profileListCount";
 export const PROFILE_SHOW_COMPLETED_FIELD = "profileShowCompleted";
-/** Posters in the profile's Recently Watched row */
-export const RECENTLY_WATCHED_COUNT = 15;
 /** The list every user starts with — a normal list, renamable and deletable */
 export const FAVORITES_LIST_NAME = "Favorites";
 /** Its fixed doc id: two devices seeding at once write the same doc, never two Favorites */
@@ -654,7 +652,6 @@ export enum Route {
 	// Stack screens
 	HOME_TABS = "HomeTabs",
 	SHOW_DETAIL = "ShowDetail",
-	SEASON_DETAIL = "SeasonDetail",
 	SEARCH_MAIN = "SearchMain",
 	SEARCH_INPUT = "SearchInput",
 	SEARCH_RESULTS = "SearchResults",
@@ -682,8 +679,6 @@ export const TMDB_API_BASE = process.env.EXPO_PUBLIC_TMDB_API_BASE ?? "";
 export const TMDB_PROXY_BASE = process.env.EXPO_PUBLIC_TMDB_PROXY_BASE ?? "";
 /** Distribution channel this build was made for — CI writes it; unset locally (never force-updated) */
 export const RELEASE_CHANNEL = process.env.EXPO_PUBLIC_RELEASE_CHANNEL ?? "";
-/** Where testers on this channel get the latest build (App Distribution tester link) */
-export const UPDATE_URL = process.env.EXPO_PUBLIC_UPDATE_URL ?? "";
 
 export enum ReleaseChannel {
 	DEV = "dev",
@@ -753,18 +748,8 @@ export const AIRING_CHANNEL = "airings";
 export const AIRING_TASK = "airing-replan";
 /** The daily task's minimum interval, in minutes (WorkManager; a minimum, not a schedule) */
 export const AIRING_TASK_MINUTES = 24 * 60;
-/** Alerts are planned this many days ahead */
-export const AIRING_HORIZON_DAYS = 30;
 /** At most this many scheduled notifications (the reopen nudge included) */
 export const AIRING_CAP = 60;
-/** Quiet hours: alerts landing from this local hour … */
-export const AIRING_QUIET_START_HOUR = 22;
-/** … until this one wait for AIRING_MORNING_HOUR */
-export const AIRING_QUIET_END_HOUR = 8;
-/** Deferred, movie, reminder, digest and untimed-episode alerts fire at this local hour */
-export const AIRING_MORNING_HOUR = 9;
-/** Reopen nudge: this many days after the last app open */
-export const AIRING_NUDGE_DAYS = 25;
 /** Re-plan waits this long after the last change (a mark burst plans once) */
 export const AIRING_REPLAN_DEBOUNCE_MS = 3000;
 /** First plan of a launch waits this long (the launch is busy) */
@@ -831,6 +816,13 @@ export const ALERT_ACTION_TASK = "alert-action";
 export const ALERT_MARK_CATEGORY = "alert_mark";
 /** A mark from an alert gives up after this long (a retry can't count twice, see onlyIfNext) */
 export const ALERT_MARK_TIMEOUT_MS = 20_000;
+/** Alert data: what a tapped "Mark watched" came to. Read by the patched Android builder (WatchloomMarkFeedback) */
+export enum AlertMarkState {
+	/** Shown without sound, gone by itself after a few seconds */
+	DONE = "done",
+}
+/** Android can hand one tap to two listeners: the second answer within this time isn't shown */
+export const ALERT_ANSWER_REPEAT_MS = 10_000;
 /** Headless start: how long the saved session may take to come back */
 export const ALERT_AUTH_WAIT_MS = 5_000;
 
@@ -864,8 +856,6 @@ export enum ReplanSource {
 export const UPDATE_APK_FILE = "watchloom-update.apk";
 /** Progress events are coalesced to this often (the notification can't redraw faster) */
 export const UPDATE_PROGRESS_INTERVAL_MS = 500;
-/** The release doc is re-read at most this often when the app comes back to the foreground */
-export const UPDATE_RECHECK_MS = 60 * 60 * 1000;
 /** Cards not out yet saved with the watchlist (soonest first), ready for a launch after they air */
 export const PENDING_CARD_LIMIT = 40;
 /** This many watchlist cards joining / leaving at once (a catch-up, launch or live) are applied as
@@ -935,7 +925,12 @@ export enum AnalyticsEvent {
 	NOTIFICATION_SCHEDULED = "notification_scheduled",
 	/** A local alert was tapped (category = AlertType) */
 	NOTIFICATION_OPENED = "notification_opened",
+	/** Something crashed and its error screen came up (area = screen / page) */
+	ERROR_SCREEN_SHOWN = "error_screen_shown",
 }
+
+/** error_screen_shown keeps this much of the error's message */
+export const ERROR_MESSAGE_MAX_CHARS = 200;
 
 /** update_drawer_action `action` */
 export enum UpdateDrawerAction {
@@ -1436,6 +1431,8 @@ export const WATCH_REGION_NAMES: Record<string, string> = {
 
 /** Corner radius of list cards — watchlist rows match the calendar cards */
 export const CARD_RADIUS = 16;
+/** From this size in both directions two pages sit side by side (open foldable, tablet); also in plugins/withFoldableRotation.js */
+export const WIDE_MIN_DP = 600;
 
 
 /** Which tracked titles get episode alerts */

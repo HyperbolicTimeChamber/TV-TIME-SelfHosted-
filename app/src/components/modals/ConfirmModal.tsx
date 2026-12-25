@@ -5,7 +5,6 @@ import {
 	TouchableOpacity,
 	ActivityIndicator,
 	StyleSheet,
-	useWindowDimensions,
 } from "react-native";
 // Drawer buttons: gesture-handler Pressables (BottomSheet's first-tap fix)
 import { Pressable } from "react-native-gesture-handler";
@@ -13,6 +12,7 @@ import AnimatedModal from "./AnimatedModal";
 import SlideToConfirm from "../SlideToConfirm";
 import BottomSheet, { SHEET_HANDLE_BLOCK, SHEET_RADIUS } from "./BottomSheet";
 import { ModalBackdrop } from "./ModalArt";
+import { usePaneWidth } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
 interface Props {
@@ -85,7 +85,7 @@ export default function ConfirmModal({
 	slideLabel,
 	onClose,
 }: Props) {
-	const { width: screenW } = useWindowDimensions();
+	const screenW = usePaneWidth();
 	if (drawer) {
 		return (
 			<ConfirmDrawer

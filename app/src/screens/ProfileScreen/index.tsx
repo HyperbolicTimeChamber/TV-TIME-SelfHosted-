@@ -21,6 +21,7 @@ import {
 	useCompletedShows,
 	useWatchingCount,
 } from "../../hooks";
+import { useWide } from "../../hooks/useLayout";
 import { colors } from "../../theme";
 import { ProfileStackParamList, Route, MediaType } from "../../types";
 import WeeklyChart from "../../components/WeeklyChart";
@@ -70,6 +71,7 @@ export default function ProfileScreen() {
 	const localPhoto = local.photo ? profilePhotoUri(local.photo) : null;
 	const avatarUri = localPhoto ?? accountPhoto(AVATAR_SIZE);
 	const { width: windowWidth } = useWindowDimensions();
+	const wide = useWide();
 	const avatarRef = useRef<View>(null);
 	// Set while the full-screen photo is open: where the avatar sits, for it to grow from
 	const [photoOrigin, setPhotoOrigin] = useState<ThumbRect | null>(null);
@@ -122,12 +124,8 @@ export default function ProfileScreen() {
 		});
 	}, [navigation]);
 
-	return (
-		<ScrollView
-			style={[styles.container, { paddingTop: top }]}
-			// Room under the last row so the tab bar doesn't cover it
-			contentContainerStyle={styles.scrollContent}
-		>
+	const card = (
+		<>
 			<View style={styles.profileSection}>
 				<View style={styles.statsGrid}>
 					<View style={styles.statsRow}>
@@ -220,7 +218,10 @@ export default function ProfileScreen() {
 					<Ionicons name="settings-sharp" size={SETTINGS_ICON} color={colors.text} />
 				</CircleButton>
 			</View>
-
+		</>
+	);
+	const week = (
+		<>
 			{weekEmpty ? (
 				// One chart, not two rows of zeros over an empty one; the message waits for the week to load
 				<WeeklyChart
@@ -242,15 +243,26 @@ export default function ProfileScreen() {
 					onItemPress={handleCompletedItemPress}
 				/>
 			)}
-
-			<CustomLists
-				userId={user?.uid}
-				onOpenLists={() => navigation.navigate(Route.LISTS)}
-				onOpenList={(listId) => navigation.navigate(Route.LIST_DETAIL, { listId })}
-				onOpenTitle={handleCompletedItemPress}
-				standalone={!profilePrefs.showCompleted || (!completedLoading && completedSections.length === 0)}
-			/>
-
+		</>
+	);
+	const lists = (
+		<CustomLists
+			userId={user?.uid}
+			onOpenLists={() => navigation.navigate(Route.LISTS)}
+			onOpenList={(listId) =>
+				// Side by side pages: the Lists page shows the list beside the others
+				wide
+					? navigation.navigate(Route.LISTS, { listId })
+					: navigation.navigate(Route.LIST_DETAIL, { listId })
+			}
+			onOpenTitle={handleCompletedItemPress}
+			standalone={
+				wide || !profilePrefs.showCompleted || (!completedLoading && completedSections.length === 0)
+			}
+		/>
+	);
+	const photoViewer = (
+		<>
 			{user && photoOrigin && (
 				<ProfilePhotoViewer
 					uid={user.uid}
@@ -261,6 +273,34 @@ export default function ProfileScreen() {
 					onClose={() => setPhotoOrigin(null)}
 				/>
 			)}
+		</>
+	);
+
+	// Side by side pages: who you are and your lists | the week and what's completed
+	if (wide) {
+		return (
+			<View style={[styles.container, styles.pages, { paddingTop: top }]}>
+				<ScrollView style={styles.page} contentContainerStyle={styles.scrollContent}>
+					{card}
+					{lists}
+				</ScrollView>
+				<ScrollView style={styles.page} contentContainerStyle={styles.scrollContent}>
+					{week}
+				</ScrollView>
+				{photoViewer}
+			</View>
+		);
+	}
+	return (
+		<ScrollView
+			style={[styles.container, { paddingTop: top }]}
+			// Room under the last row so the tab bar doesn't cover it
+			contentContainerStyle={styles.scrollContent}
+		>
+			{card}
+			{week}
+			{lists}
+			{photoViewer}
 		</ScrollView>
 	);
 }

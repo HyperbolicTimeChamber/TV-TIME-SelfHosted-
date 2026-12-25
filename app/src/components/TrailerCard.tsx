@@ -121,6 +121,8 @@ const styles = themedStyles(() =>
 		// As wide as the stats bar
 		card: {
 			marginTop: spacing.xl,
+			// Without a width, the top margin comes off the ratio's height and the card ends up narrower
+			width: "100%",
 			aspectRatio: 16 / 9,
 			borderRadius: 12,
 			overflow: "hidden",

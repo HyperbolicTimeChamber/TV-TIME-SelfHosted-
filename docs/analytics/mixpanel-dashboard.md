@@ -51,6 +51,7 @@ clients send `clientPlatform` with every call), `system` (schedules, triggers, b
 | `app_opened` | app, web | `source` (organic / push / deep_link), `days_since_last_open`, `device_platform`, `app_version` |
 | `sign_up_completed` | app, web | `month_utc` — first auth of an account created < 10 min ago |
 | `page_viewed` | app, web | `page` — app screen name; web routes mapped to the same names (`Watchlist`, `ShowDetail`, …) |
+| `error_screen_shown` | app, web | `area` — screen name (app) or path without ids (web), `app` / `root` for the whole app; `error_name`, `error_message` (200 characters) |
 | `api_called` | app, web | `api_type` (tmdb / cloud_function / firestore), `endpoint` (ids → `:id`), `success`, `duration_ms`, `error` |
 | `firestore_ops` | app, web, cloud_function, script | `reads`, `writes`, `deletes`, `total_ops` (+ `function_name`, `caller_platform` from backend) |
 | `function_invoked` | cloud_function, script | `function_name`, `caller_platform`, `success`, `duration_ms`, `tmdb_calls`, `tvmaze_calls`, `other_api_calls` |

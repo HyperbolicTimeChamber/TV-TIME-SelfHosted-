@@ -30,7 +30,6 @@ import { batchEndOffsets, staggerFinishTimes } from "../utils/stagger";
 import { epKey, rewatchHeal, type EpisodeRef } from "../utils/trackingAdvance";
 import { watchTimesOnMark, watchTimeOnUnwatch, type EpisodeWatchTimes } from "../utils/watchTimes";
 
-/** Tracked Cloud Function call */
 /** A user-triggered callable: queued background heals wait while it runs */
 function callCF<T = any>(name: string, data: any): Promise<T> {
 	return foregroundCall(() =>
@@ -474,129 +473,6 @@ export async function setRewatchCount(userId: string, tmdbShowId: number, rewatc
 	emitHistoryChange({ userId, tmdbId: tmdbShowId, mediaType: MediaType.TV, rewatchCount });
 }
 
-export async function unmarkEpisodeWatched(
-	userId: string,
-	tmdbShowId: number,
-	season: number,
-	episode: number,
-	runtime: number,
-	episodeName?: string | null,
-	nextEpisodeAirDate?: string | null,
-	known?: KnownTracking,
-) {
-	const docId = episodeDocId(tmdbShowId, season, episode);
-	const epRef = doc(watchedEpisodesRef(userId), docId);
-
-	const batch = writeBatch(db);
-	batch.delete(epRef);
-	batch.set(
-		userRef(userId),
-		{
-			stats: {
-				episodesWatched: increment(-1),
-				totalMinutes: increment(-runtime),
-			},
-		},
-		{ merge: true },
-	);
-	// Update tracking to point to this now-unwatched episode
-	batch.set(
-		doc(trackingRef(userId), showDocId(tmdbShowId, MediaType.TV)),
-		{
-			nextEpisode: { season, episode },
-			nextEpisodeName: episodeName || null,
-			nextEpisodeAirDate: nextEpisodeAirDate || null,
-			status: WatchStatus.WATCHING,
-			priorityDate: Timestamp.now(),
-			...historyOnUnwatch(runtime),
-			...(await droppedRewatchFields(userId, tmdbShowId, known)),
-		},
-		{ merge: true },
-	);
-	await batch.commit();
-	trackEpisodeUnwatched(showDocId(tmdbShowId, MediaType.TV), docId, episode, 0);
-	emitHistoryChange({
-		userId,
-		tmdbId: tmdbShowId,
-		mediaType: MediaType.TV,
-		minutesDelta: -runtime,
-		playsDelta: -1,
-		nextEpisode: { season, episode },
-		status: WatchStatus.WATCHING,
-	});
-}
-
-export async function decrementEpisodeWatchCount(
-	userId: string,
-	tmdbShowId: number,
-	season: number,
-	episode: number,
-	runtime: number,
-	currentWatchCount: number,
-	episodeName?: string | null,
-	nextEpisodeAirDate?: string | null,
-	known?: KnownTracking,
-) {
-	const docId = episodeDocId(tmdbShowId, season, episode);
-	const epRef = doc(watchedEpisodesRef(userId), docId);
-	const batch = writeBatch(db);
-
-	const willDelete = currentWatchCount <= 1;
-	if (willDelete) {
-		batch.delete(epRef);
-	} else {
-		batch.update(epRef, {
-			watchCount: increment(-1),
-		});
-	}
-
-	batch.set(
-		userRef(userId),
-		{
-			stats: {
-				episodesWatched: increment(-1),
-				totalMinutes: increment(-runtime),
-			},
-		},
-		{ merge: true },
-	);
-
-	// When fully unwatched, update tracking to point back to this episode
-	batch.set(
-		doc(trackingRef(userId), showDocId(tmdbShowId, MediaType.TV)),
-		{
-			...(willDelete
-				? {
-						nextEpisode: { season, episode },
-						nextEpisodeName: episodeName || null,
-						nextEpisodeAirDate: nextEpisodeAirDate || null,
-						status: WatchStatus.WATCHING,
-						priorityDate: Timestamp.now(),
-						...(await droppedRewatchFields(userId, tmdbShowId, known)),
-					}
-				: {}),
-			...historyOnUnwatch(runtime),
-		},
-		{ merge: true },
-	);
-
-	await batch.commit();
-	trackEpisodeUnwatched(
-		showDocId(tmdbShowId, MediaType.TV),
-		docId,
-		episode,
-		Math.max(0, currentWatchCount - 1),
-	);
-	emitHistoryChange({
-		userId,
-		tmdbId: tmdbShowId,
-		mediaType: MediaType.TV,
-		minutesDelta: -runtime,
-		playsDelta: -1,
-		...(willDelete ? { nextEpisode: { season, episode }, status: WatchStatus.WATCHING } : {}),
-	});
-}
-
 /**
  * Rewatch floor heal: re-read this show's watched episodes FROM THE SERVER (a stale local list
  * could look inconsistent and wrongly end a rewatch), and if the rewatch count sits above the
@@ -644,33 +520,6 @@ export async function healRewatch(
 }
 
 /**
- * Move the watchlist pointer only (no watches written) — the watch count sheet's "Whoa there
- * Speedster!" "Just This One". Carries everything the watchlist card shows (next episode, its
- * name / air date) and bumps priorityDate so the card comes up top.
- */
-export async function setNextEpisode(
-	userId: string,
-	tmdbShowId: number,
-	next: { season: number; episode: number; name: string | null; airDate: string | null },
-) {
-	const now = Timestamp.now();
-	await updateDoc(doc(trackingRef(userId), showDocId(tmdbShowId, MediaType.TV)), {
-		nextEpisode: { season: next.season, episode: next.episode },
-		nextEpisodeName: next.name,
-		nextEpisodeAirDate: next.airDate,
-		lastWatchedAt: now,
-		priorityDate: now,
-		...historyOnChange(),
-	});
-	emitHistoryChange({
-		userId,
-		tmdbId: tmdbShowId,
-		mediaType: MediaType.TV,
-		nextEpisode: { season: next.season, episode: next.episode },
-	});
-}
-
-/**
  * Watch count sheet: set one episode's plays from → to (the sheet debounces taps, so +3 is one
  * write). Resolves with the count the episode ends up at.
  * - Up: one transaction (reads only the episode's watch times, see watchTimesOnMark);
@@ -680,7 +529,7 @@ export async function setNextEpisode(
  *   real 0 deletes it; the rest is taken off what's actually there.
  * `pointer`: an episode → the watchlist pointer moves there (info page, see stepperPointer);
  * null → it stays; omitted (watchlist, no episode order at hand) → only on a real 0, back to
- * this episode, as unmarkEpisodeWatched does.
+ * this episode.
  */
 export async function writeEpisodeWatchCount(
 	userId: string,
@@ -833,6 +682,12 @@ export async function writeEpisodeWatchCount(
 		return { final, removed, legacyBack, moveTo };
 	});
 	if (result.removed > 0) {
+		trackEpisodeUnwatched(
+			showDocId(tmdbShowId, MediaType.TV),
+			episodeDocId(tmdbShowId, ep.season, ep.episode),
+			ep.episode,
+			result.final,
+		);
 		emitHistoryChange({
 			userId,
 			tmdbId: tmdbShowId,
@@ -1196,49 +1051,6 @@ export async function markMovieWatched(
 	return true;
 }
 
-export async function decrementMovieWatchCount(
-	userId: string,
-	tmdbId: number,
-	runtime: number,
-	currentCount: number,
-): Promise<void> {
-	const batch = writeBatch(db);
-	const movieRef = doc(watchedMoviesRef(userId), String(tmdbId));
-
-	const willDelete = currentCount <= 1;
-	if (willDelete) {
-		batch.delete(movieRef);
-	} else {
-		batch.update(movieRef, { watchCount: increment(-1) });
-	}
-	batch.set(
-		userRef(userId),
-		{
-			stats: {
-				moviesWatched: increment(-1),
-				totalMinutes: increment(-(runtime || 0)),
-			},
-		},
-		{ merge: true },
-	);
-	// When fully unwatched, revert tracking status (and leave Watch History)
-	batch.set(
-		doc(trackingRef(userId), showDocId(tmdbId, MediaType.MOVIE)),
-		willDelete
-			? { status: WatchStatus.WATCHING, priorityDate: Timestamp.now(), ...historyCleared() }
-			: historyOnUnwatch(runtime || 0),
-		{ merge: true },
-	);
-
-	await batch.commit();
-	emitHistoryChange({
-		userId,
-		tmdbId,
-		mediaType: MediaType.MOVIE,
-		...(willDelete ? { cleared: true } : { minutesDelta: -(runtime || 0), playsDelta: -1 }),
-	});
-}
-
 /**
  * Detail page watch count sheet: set a movie's plays from → to in one batch (the sheet
  * debounces taps, so +3 is one write). 0 → unwatched (tracking back to watching, out of history).
@@ -1332,41 +1144,6 @@ export async function writeMovieWatchCount(
 		);
 	}
 	return result.final;
-}
-
-export async function unmarkMovieWatched(
-	userId: string,
-	tmdbId: number,
-	runtime: number,
-): Promise<void> {
-	runtime = await resolveMovieRuntime(tmdbId, runtime);
-	const batch = writeBatch(db);
-	const movieRef = doc(watchedMoviesRef(userId), String(tmdbId));
-
-	batch.delete(movieRef);
-	batch.set(
-		userRef(userId),
-		{
-			stats: {
-				moviesWatched: increment(-1),
-				totalMinutes: increment(-(runtime || 0)),
-			},
-		},
-		{ merge: true },
-	);
-	// Revert tracking status so UI shows "Mark as Watched" instead of "Watched ✓"
-	batch.set(
-		doc(trackingRef(userId), showDocId(tmdbId, MediaType.MOVIE)),
-		{
-			status: WatchStatus.WATCHING,
-			priorityDate: Timestamp.now(),
-			...historyCleared(),
-		},
-		{ merge: true },
-	);
-
-	await batch.commit();
-	emitHistoryChange({ userId, tmdbId, mediaType: MediaType.MOVIE, cleared: true });
 }
 
 /** Add movie to tracking + mark as watched in one batch (1 write round-trip). */
@@ -1644,16 +1421,9 @@ export async function markSeasonWatchedCF(
 	});
 }
 
-// Keep backward-compatible aliases during transition
-/** @deprecated Use addToTracking */
-export const addToWatchlist = addToTracking as any;
-/** @deprecated Use removeFromTracking */
-export const removeFromWatchlist = removeFromTracking as any;
-
 export {
 	db,
 	trackingRef,
-	trackingRef as watchlistRef,
 	watchedEpisodesRef,
 	watchedMoviesRef,
 	userRef,

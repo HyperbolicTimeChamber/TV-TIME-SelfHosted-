@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, themedStyles } from "../theme";
 import { LoadErrorKind, MediaType } from "../enums";
 import type { LoadErrorInfo } from "../utils";
-import NotFoundArt, { artHeight } from "./NotFoundArt";
+import NotFoundArt, { useArtHeight } from "./NotFoundArt";
 
 interface Action {
 	label: string;
@@ -40,13 +40,16 @@ export default function ErrorState({ info, mediaType, primary, secondary }: Prop
 					? "film-outline"
 					: "tv-outline";
 
+	// Reserve the character's height + a gap so the buttons never overlap it
+	const artH = useArtHeight();
+
 	return (
 		<View style={styles.root}>
 			{showArt && <NotFoundArt />}
 			<Animated.View
 				style={[
 					styles.container,
-					showArt && styles.containerWithArt,
+					showArt && [styles.containerWithArt, { paddingBottom: artH + spacing.xl }],
 					{ opacity: fade, transform: [{ translateY: rise }] },
 				]}
 			>
@@ -94,8 +97,6 @@ const styles = themedStyles(() => StyleSheet.create({
 	containerWithArt: {
 		justifyContent: "flex-end",
 		paddingTop: spacing.xxl,
-		// Reserve the character's height + a gap so the buttons never overlap it
-		paddingBottom: artHeight() + spacing.xl,
 	},
 	iconRing: {
 		width: 112,

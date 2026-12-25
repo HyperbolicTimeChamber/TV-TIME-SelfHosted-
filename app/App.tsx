@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import {
 	View,
 	StyleSheet,
@@ -74,11 +74,15 @@ import { alertTarget } from "./src/utils/airingPush";
 import UpdatePrompt, { useReleaseWatch, useUpdateForced } from "./src/components/UpdateGate";
 import LoginScreen from "./src/screens/LoginScreen";
 import ImportDataScreen from "./src/screens/ImportDataScreen";
-import AppNavigator, { openFromAlert } from "./src/navigation/AppNavigator";
+import AppNavigator, { openFromAlert, startAtWatchlist } from "./src/navigation/AppNavigator";
 import { NoInternetModal } from "./src/components/modals";
+import CrashScreen from "./src/components/CrashScreen";
+import ErrorBoundary, { type CrashInfo } from "./src/components/ErrorBoundary";
+import { CRASH_COPY } from "./src/utils/crashCopy";
 import { colors, themedStyles, useThemeVersion } from "./src/theme";
 import { AppOpenSource, FATAL_AUTH_ERRORS, OFFLINE_DELAY_MS, QueryKey } from "./src/enums";
 import { createConnectivityGate } from "./src/utils/connectivityGate";
+import { noteTouch } from "./src/hooks/useLayout";
 import { onReconnect, reportConnectivity, retryFailedQueries } from "./src/utils/reconnectRetry";
 import {
 	initMixpanel,
@@ -207,8 +211,15 @@ function AppContent() {
 	const forced = useUpdateForced();
 	return (
 		<>
-			<View style={styles.fill} pointerEvents={forced ? "none" : "auto"}>
-				<AppScreens />
+			<View
+				style={styles.fill}
+				pointerEvents={forced ? "none" : "auto"}
+				onTouchStart={(e) => noteTouch(e.nativeEvent.pageX)}
+			>
+				{/* Inside, so the update drawer still comes up over a crashed app */}
+				<ErrorBoundary area="app" fallback={(info) => <AppCrash {...info} />}>
+					<AppScreens />
+				</ErrorBoundary>
 			</View>
 			<UpdatePrompt />
 			{/* Offline actions (requireOnline) — browsing cached screens is never blocked */}
@@ -217,15 +228,34 @@ function AppContent() {
 	);
 }
 
+/** The whole app broke (a screen's own crash stays in its screen: navigation/crashLayout) */
+function AppCrash({ retry, reported }: CrashInfo) {
+	const signedIn = useAuthStore((s) => !!s.user);
+	// It can break before the splash screen is hidden
+	useEffect(() => {
+		SplashScreen.hideAsync();
+	}, []);
+	const goHome = () => {
+		startAtWatchlist();
+		retry();
+	};
+	return (
+		<CrashScreen
+			copy={CRASH_COPY}
+			onRetry={retry}
+			onHome={signedIn ? goHome : undefined}
+			reported={reported}
+		/>
+	);
+}
+
 function AppScreens() {
-	const {
-		user,
-		loading,
-		appTmdbApiKey,
-		appTmdbApiKeyLoading,
-		userFlagsLoading,
-		hasCompletedImport,
-	} = useAuthStore();
+	// Only what's read here: a profile setting changing must not re-render the whole navigator
+	const user = useAuthStore((s) => s.user);
+	const loading = useAuthStore((s) => s.loading);
+	const appTmdbApiKeyLoading = useAuthStore((s) => s.appTmdbApiKeyLoading);
+	const userFlagsLoading = useAuthStore((s) => s.userFlagsLoading);
+	const hasCompletedImport = useAuthStore((s) => s.hasCompletedImport);
 	// Which Home tab opens first and whether Calendar is on — read before the navigator mounts
 	const appPrefsLoaded = useAppPrefsStore((s) => s.loaded);
 	const calendarEnabled = useAppPrefsStore((s) => s.prefs.calendarEnabled);
@@ -407,23 +437,25 @@ export default function App() {
 
 	return (
 		<GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
-			<SafeAreaProvider>
-				<PersistQueryClientProvider
-					client={queryClient}
-					persistOptions={{
-						persister: asyncStoragePersister,
-						maxAge: ONE_WEEK,
-						dehydrateOptions: {
-							shouldDehydrateQuery: (q) => {
-								const key = q.queryKey[0] as string;
-								return PERSIST_PREFIXES.includes(key) && q.state.status === "success";
+			<ErrorBoundary area="root" fallback={(info) => <AppCrash {...info} />}>
+				<SafeAreaProvider>
+					<PersistQueryClientProvider
+						client={queryClient}
+						persistOptions={{
+							persister: asyncStoragePersister,
+							maxAge: ONE_WEEK,
+							dehydrateOptions: {
+								shouldDehydrateQuery: (q) => {
+									const key = q.queryKey[0] as string;
+									return PERSIST_PREFIXES.includes(key) && q.state.status === "success";
+								},
 							},
-						},
-					}}
-				>
-					<AppContent key={themeVersion} />
-				</PersistQueryClientProvider>
-			</SafeAreaProvider>
+						}}
+					>
+						<AppContent key={themeVersion} />
+					</PersistQueryClientProvider>
+				</SafeAreaProvider>
+			</ErrorBoundary>
 		</GestureHandlerRootView>
 	);
 }

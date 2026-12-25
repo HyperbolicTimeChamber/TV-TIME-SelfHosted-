@@ -1,16 +1,16 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { HomeStackParamList, Route } from "../types";
+import { crashLayout } from "./crashLayout";
 import { stackScreenOptions, swipeBackScreenOptions } from "./screenOptions";
 import HomeScreen from "../screens/HomeScreen";
 import ShowDetailScreen from "../screens/DetailScreens/ShowDetailScreen";
-import SeasonDetailScreen from "../screens/DetailScreens/SeasonDetailScreen";
 
 const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 
 export default function HomeStackScreen() {
 	return (
-		<HomeStack.Navigator screenOptions={stackScreenOptions}>
+		<HomeStack.Navigator screenOptions={stackScreenOptions} screenLayout={crashLayout}>
 			<HomeStack.Screen
 				name={Route.HOME_TABS}
 				component={HomeScreen}
@@ -20,11 +20,6 @@ export default function HomeStackScreen() {
 				name={Route.SHOW_DETAIL}
 				component={ShowDetailScreen}
 				options={swipeBackScreenOptions}
-			/>
-			<HomeStack.Screen
-				name={Route.SEASON_DETAIL}
-				component={SeasonDetailScreen}
-				options={({ route }) => ({ title: route.params.showTitle })}
 			/>
 		</HomeStack.Navigator>
 	);

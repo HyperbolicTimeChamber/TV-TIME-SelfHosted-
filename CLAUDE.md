@@ -24,6 +24,7 @@ On a fresh system check for the tools below (`claude plugin list`, `/mcp`, `adb`
 - **Test against the Firebase Emulator Suite, never production:** `npm run emulators` (+ `npm run emulators:seed` once); app `EXPO_PUBLIC_USE_EMULATORS=true` + `adb reverse tcp:9099/8080/5001`; web `VITE_USE_EMULATORS=true`. Only touch prod data when the user explicitly asks.
 - **Emulator safety:** emulator holds a REAL account. Screenshot-confirm before any `adb` tap/swipe that could mark something; back-key to dismiss confirm modals; avoid card swipes.
 - **Typecheck:** `npx tsc --noEmit` from `app/`, `functions/`, and `web` (`npx tsc -p tsconfig.app.json --noEmit`) — root has no TypeScript. Pre-existing TS error list may be empty now; don't add new ones.
+- **Lint:** `npm run lint` in `app/`, `functions/` and `web/` (ESLint, same rules) — no errors before pushing.
 - **LegendList** does not re-render on `extraData` — embed state in data items.
 - **Subagent models:** `haiku` for lookups/greps/file location, `sonnet` for routine edits/refactors/test runs, default (Opus) only for design/debugging/review/judgment; small edits stay inline (global inline threshold).
 
@@ -37,15 +38,16 @@ On a fresh system check for the tools below (`claude plugin list`, `/mcp`, `adb`
 - Upcoming keeps watched episodes; only untrack / pause removes Upcoming.
 - Watchlist: never Reanimated layout / `entering` animations on LegendList rows, never animate row height, RefreshControl always mounted, heals view-driven only, card handlers referentially stable.
 - Android AsyncStorage value > ~1M chars is unreadable → split per key.
+- Never read `Dimensions.get("window")` at load or in a StyleSheet: the window changes size on fold / unfold (`hooks/useLayout.ts`).
 - Mark buttons hidden for episodes with future `airDate`.
 
 ## Architecture
 - **Shared catalog:** `shows/{docId}` — metadata, seasons/episodes, `trackedBy[]`, `genres[]`.
 - **Per-user:** `users/{uid}/tracking`, `watchedEpisodes`, `watchedMovies`, `upcoming`.
-- **Config:** `config/app` — `tmdbApiKey` (server-only), `minVersion`, `lastCatalogSync`.
+- **Config:** `config/app` — `tmdbApiKey` (readable by signed-in clients, which call TMDB directly; guests go through tmdbProxy), `minVersion`, `lastCatalogSync`.
 - Functions layout: `shared/` (enums, types/, docId), `hooks/` (subfoldered by calling CF; shared → hooks root), `cloudFunctions/`.
 - App screens: `app/src/screens/{HomeScreen(WatchlistTab,UpcomingTab),CalendarScreen,SearchScreen,ProfileScreen,DetailScreens,ImportDataScreen}`; web mirrors under `web/src/screens`.
-- Cloud Functions: addShow, removeShow, importMatches, syncCatalog, markSeasonWatched, rebuildUpcoming, deleteAccount, purgeUserData, testFCM, migrateDocIds, tmdbProxy, searchTitles, sharePreview, exportAccountData, cancelAccountJob, budgetGuard, trackingSyncStamp, watchProviders, titleExtras, subjectLink, sendTestPush, notifyAirings. Details: docs/claude/cloud-functions.md.
+- Cloud Functions: addShow, removeShow, importMatches, syncCatalog, markSeasonWatched, rebuildUpcoming, deleteAccount, purgeUserData, testFCM, tmdbProxy, searchTitles, sharePreview, exportAccountData, cancelAccountJob, budgetGuard, trackingSyncStamp, watchProviders, titleExtras, subjectLink, sendTestPush, notifyAirings. Details: docs/claude/cloud-functions.md.
 
 ## Topic docs — read before touching
 - docs/claude/cloud-functions.md — CF / callable / TMDB / Mixpanel / rules
@@ -55,6 +57,7 @@ On a fresh system check for the tools below (`claude plugin list`, `/mcp`, `adb`
 - docs/claude/releases.md — versions, CI, in-app update, merge to main
 - docs/claude/patches.md — upgrading patched deps
 - docs/claude/debugging.md — crashes, emulator/Telegram setup, gotchas, condensed rules
+- docs/claude/foldables.md — two-page layouts, live window sizes, side of sheets, rotation
 - docs/claude/notifications.md — airing alerts, title topics, notifyAirings, quiet hours
 
 ## Build / run / test essentials

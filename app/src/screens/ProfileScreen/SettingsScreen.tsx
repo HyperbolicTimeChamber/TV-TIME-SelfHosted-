@@ -70,6 +70,13 @@ import { trackedIdsQuery } from "../../hooks/useTrackedIds";
 import { emitShowRemoved } from "../../utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { requireOnline } from "../../utils/requireOnline";
+import { useWide } from "../../hooks/useLayout";
+import { SettingsPaneContext } from "./SettingsFrame";
+import AppearanceScreen from "./AppearanceScreen";
+import ProfilePrefsScreen from "./ProfilePrefsScreen";
+import HomePrefsScreen from "./HomePrefsScreen";
+import CalendarPrefsScreen from "./CalendarPrefsScreen";
+import NotificationsScreen from "./NotificationsScreen";
 
 /** Why a picked import file can't be read */
 const IMPORT_FILE_ERRORS = {
@@ -103,6 +110,16 @@ const MODAL_GONE_MS = 300;
 
 /** A random id the running export is known by, so Cancel can stop it server-side */
 const newJobId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** The pages that can show beside the list */
+const SETTINGS_PAGES = {
+	[Route.APPEARANCE]: AppearanceScreen,
+	[Route.PROFILE_PREFS]: ProfilePrefsScreen,
+	[Route.HOME_PREFS]: HomePrefsScreen,
+	[Route.CALENDAR_PREFS]: CalendarPrefsScreen,
+	[Route.NOTIFICATIONS]: NotificationsScreen,
+};
+type SettingsPageRoute = keyof typeof SETTINGS_PAGES;
 
 export default function SettingsScreen() {
 	const { top, bottom } = useSafeAreaInsets();
@@ -317,223 +334,225 @@ export default function SettingsScreen() {
 		}
 	}, [signOut, user]);
 
+	// Side by side pages: the picked settings page shows beside the list instead of over it
+	const wide = useWide();
+	const [page, setPage] = useState<SettingsPageRoute>(Route.APPEARANCE);
+	const Page = SETTINGS_PAGES[page];
+	const pageRow = (route: SettingsPageRoute, label: string) => (
+		<TouchableOpacity
+			style={[styles.row, wide && page === route && styles.rowPicked]}
+			onPress={() => (wide ? setPage(route) : navigation.navigate(route))}
+			accessibilityState={wide ? { selected: page === route } : undefined}
+		>
+			<Text style={[styles.rowText, wide && page === route && styles.rowTextPicked]}>{label}</Text>
+		</TouchableOpacity>
+	);
+
 	return (
 		// Swipe right from anywhere slides the page off, back to the profile
 		<SwipeBackView onBack={() => navigation.goBack()} {...swipeBack} style={styles.container}>
-			<ScrollView
-				style={{ paddingTop: top }}
-				// Fills the screen so the TMDB credit sits at the bottom (below the rows when they
-				// run longer); the scroll view's top padding isn't part of its content height
-				contentContainerStyle={[styles.content, { paddingBottom: top + bottom + spacing.lg }]}
-			>
-				<View style={styles.headerRow}>
-					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text allowFontScaling={false} style={styles.headerTitle}>Settings</Text>
-					<View style={styles.headerSpacer} />
-				</View>
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Preferences</Text>
-					<TouchableOpacity style={styles.row} onPress={() => navigation.navigate(Route.APPEARANCE)}>
-						<Text style={styles.rowText}>Appearance</Text>
-					</TouchableOpacity>
-					<TouchableOpacity
-						style={styles.row}
-						onPress={() => navigation.navigate(Route.PROFILE_PREFS)}
-					>
-						<Text style={styles.rowText}>Profile</Text>
-					</TouchableOpacity>
-					<TouchableOpacity
-						style={styles.row}
-						onPress={() => navigation.navigate(Route.HOME_PREFS)}
-					>
-						<Text style={styles.rowText}>Home</Text>
-					</TouchableOpacity>
-					<TouchableOpacity
-						style={styles.row}
-						onPress={() => navigation.navigate(Route.CALENDAR_PREFS)}
-					>
-						<Text style={styles.rowText}>Calendar</Text>
-					</TouchableOpacity>
-					<TouchableOpacity
-						style={styles.row}
-						onPress={() => navigation.navigate(Route.NOTIFICATIONS)}
-					>
-						<Text style={styles.rowText}>Notifications</Text>
-					</TouchableOpacity>
-				</View>
-
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Data</Text>
-					<TouchableOpacity
-						style={styles.row}
-						onPress={() => navigation.navigate(Route.IMPORT_DATA)}
-					>
-						<Text style={styles.rowText}>
-							{hasCompletedImport ? "Re-sync TV Time Data" : "Import TV Time Data"}
+			<View style={styles.pages}>
+				<ScrollView
+					style={[styles.page, { paddingTop: top }]}
+					// Fills the screen so the TMDB credit sits at the bottom (below the rows when they
+					// run longer); the scroll view's top padding isn't part of its content height
+					contentContainerStyle={[styles.content, { paddingBottom: top + bottom + spacing.lg }]}
+				>
+					<View style={styles.headerRow}>
+						<CircleBackButton onPress={() => navigation.goBack()} />
+						<Text allowFontScaling={false} style={styles.headerTitle}>
+							Settings
 						</Text>
-					</TouchableOpacity>
-					<TouchableOpacity
-						style={styles.row}
-						onPress={() => requireOnline() && setExportSheetVisible(true)}
-						disabled={!!exporting}
-					>
-						<Text style={styles.rowText}>Export My Data</Text>
-					</TouchableOpacity>
-					<TouchableOpacity style={styles.row} onPress={pickImportFile} disabled={importing}>
-						<Text style={styles.rowText}>Import Data</Text>
-					</TouchableOpacity>
-				</View>
-
-				{__DEV__ && (
+						<View style={styles.headerSpacer} />
+					</View>
 					<View style={styles.section}>
-						<Text style={styles.sectionTitle}>Debug</Text>
-						<TouchableOpacity style={styles.row} onPress={handleTestFCM} disabled={testingFCM}>
-							{testingFCM ? (
-								<ActivityIndicator size="small" color={colors.accent} />
-							) : (
-								<Text style={styles.rowText}>Send Test Notification</Text>
-							)}
+						<Text style={styles.sectionTitle}>Preferences</Text>
+						{pageRow(Route.APPEARANCE, "Appearance")}
+						{pageRow(Route.PROFILE_PREFS, "Profile")}
+						{pageRow(Route.HOME_PREFS, "Home")}
+						{pageRow(Route.CALENDAR_PREFS, "Calendar")}
+						{pageRow(Route.NOTIFICATIONS, "Notifications")}
+					</View>
+
+					<View style={styles.section}>
+						<Text style={styles.sectionTitle}>Data</Text>
+						<TouchableOpacity
+							style={styles.row}
+							onPress={() => navigation.navigate(Route.IMPORT_DATA)}
+						>
+							<Text style={styles.rowText}>
+								{hasCompletedImport ? "Re-sync TV Time Data" : "Import TV Time Data"}
+							</Text>
+						</TouchableOpacity>
+						<TouchableOpacity
+							style={styles.row}
+							onPress={() => requireOnline() && setExportSheetVisible(true)}
+							disabled={!!exporting}
+						>
+							<Text style={styles.rowText}>Export My Data</Text>
+						</TouchableOpacity>
+						<TouchableOpacity style={styles.row} onPress={pickImportFile} disabled={importing}>
+							<Text style={styles.rowText}>Import Data</Text>
 						</TouchableOpacity>
 					</View>
-				)}
 
-				{/* Staging / dev builds: the in-app update test flow (docs/testing/in-app-update.md) */}
-				{UPDATES_SUPPORTED && UPDATE_CHANNEL === ReleaseChannel.DEV && <UpdateTestSection />}
-
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Account</Text>
-					{isEmailUser && (
-						<TouchableOpacity style={styles.row} onPress={handleChangePassword}>
-							<Text style={styles.rowText}>Change Password</Text>
-						</TouchableOpacity>
+					{__DEV__ && (
+						<View style={styles.section}>
+							<Text style={styles.sectionTitle}>Debug</Text>
+							<TouchableOpacity style={styles.row} onPress={handleTestFCM} disabled={testingFCM}>
+								{testingFCM ? (
+									<ActivityIndicator size="small" color={colors.accent} />
+								) : (
+									<Text style={styles.rowText}>Send Test Notification</Text>
+								)}
+							</TouchableOpacity>
+						</View>
 					)}
-					<TouchableOpacity style={styles.row} onPress={() => setLogoutVisible(true)}>
-						<Text style={styles.deleteText}>Log Out</Text>
-					</TouchableOpacity>
-					<TouchableOpacity
-						style={styles.row}
-						onPress={() => {
+
+					{/* Staging / dev builds: the in-app update test flow (docs/testing/in-app-update.md) */}
+					{UPDATES_SUPPORTED && UPDATE_CHANNEL === ReleaseChannel.DEV && <UpdateTestSection />}
+
+					<View style={styles.section}>
+						<Text style={styles.sectionTitle}>Account</Text>
+						{isEmailUser && (
+							<TouchableOpacity style={styles.row} onPress={handleChangePassword}>
+								<Text style={styles.rowText}>Change Password</Text>
+							</TouchableOpacity>
+						)}
+						<TouchableOpacity style={styles.row} onPress={() => setLogoutVisible(true)}>
+							<Text style={styles.deleteText}>Log Out</Text>
+						</TouchableOpacity>
+						<TouchableOpacity
+							style={styles.row}
+							onPress={() => {
+								if (!requireOnline()) return;
+								setDeleteError(null);
+								setDeleteVisible(true);
+							}}
+						>
+							<Text style={styles.deleteText}>Delete Account & Data</Text>
+						</TouchableOpacity>
+					</View>
+
+					<View style={styles.credit}>
+						<PoweredByTmdb />
+						{/* The very bottom, dim: which build this is (support / bug reports) */}
+						<Text style={styles.version}>{APP_VERSION_LABEL}</Text>
+					</View>
+
+					<ConfirmModal
+						visible={logoutVisible}
+						title="Until Next Time"
+						image={<ModalArt source={LOGOUT_ART} ratio={LOGOUT_RATIO} />}
+						hint="You can sign back in any time — your watchlist and history stay saved."
+						confirmLabel="Log Out"
+						onConfirm={() => {
+							// Signing back in needs a connection: offline it would lock the user out of
+							// the cached app until they're online again
 							if (!requireOnline()) return;
-							setDeleteError(null);
-							setDeleteVisible(true);
+							setLogoutVisible(false);
+							signOut();
 						}}
-					>
-						<Text style={styles.deleteText}>Delete Account & Data</Text>
-					</TouchableOpacity>
-				</View>
-
-				<View style={styles.credit}>
-					<PoweredByTmdb />
-					{/* The very bottom, dim: which build this is (support / bug reports) */}
-					<Text style={styles.version}>{APP_VERSION_LABEL}</Text>
-				</View>
-
-				<ConfirmModal
-					visible={logoutVisible}
-					title="Until Next Time"
-					image={<ModalArt source={LOGOUT_ART} ratio={LOGOUT_RATIO} />}
-					hint="You can sign back in any time — your watchlist and history stay saved."
-					confirmLabel="Log Out"
-					onConfirm={() => {
-						// Signing back in needs a connection: offline it would lock the user out of
-						// the cached app until they're online again
-						if (!requireOnline()) return;
-						setLogoutVisible(false);
-						signOut();
-
-					}}
-					onClose={() => setLogoutVisible(false)}
-				/>
-
-				<ConfirmModal
-					visible={deleteVisible}
-					title="Is This Goodbye?"
-					image={<ModalArt source={FAREWELL_ART} ratio={FAREWELL_RATIO} />}
-					hint="This will permanently delete your account and all data. This cannot be undone. Want a copy first?"
-					error={deleteError}
-					confirmLabel="Delete"
-					loading={deletingAccount}
-					onConfirm={handleDeleteAccount}
-					leadLabel="Export My Data First"
-					leadColor={colors.primary}
-					onLead={() => {
-						setDeleteVisible(false);
-						setExportSheetVisible(true);
-					}}
-					onClose={() => setDeleteVisible(false)}
-				/>
-
-				<ExportSheet
-					visible={exportSheetVisible}
-					onClose={() => setExportSheetVisible(false)}
-					onExport={runExport}
-				/>
-
-				<ConfirmModal
-					visible={!!importFile}
-					title="Is That Data?!"
-					image={<ModalArt source={IMPORT_CONFIRM_ART} ratio={IMPORT_CONFIRM_RATIO} />}
-					hint={
-						importFile
-							? `${importFile.summary}! I'm gonna eat it all! Don't worry — the stuff you already track stays exactly how it is. I won't eat anything twice! Heads up: you can't use the app while I'm eating.`
-							: undefined
-					}
-					confirmLabel="Import"
-					confirmColor={colors.primary}
-					onConfirm={runImport}
-					onClose={() => setImportFile(null)}
-				/>
-
-				<ConfirmModal
-					visible={!!importResult}
-					title={importResult?.fed === false ? "Huh? That's It?" : "Shishishi! I'm Stuffed!"}
-					image={
-						importResult?.fed === false ? (
-							<ModalArt source={IMPORT_NOTHING_ART} ratio={IMPORT_NOTHING_RATIO} />
-						) : (
-							<ModalArt source={IMPORT_DONE_ART} ratio={IMPORT_DONE_RATIO} />
-						)
-					}
-					hint={importResult?.text}
-					confirmLabel="Done"
-					confirmColor={colors.primary}
-					hideCancel
-					onConfirm={() => setImportResult(null)}
-					onClose={() => setImportResult(null)}
-				/>
-
-				<ExportingModal
-					visible={!!exporting}
-					detail={exporting ? describeAccountExport(exporting) : undefined}
-					onCancel={cancelExport}
-				/>
-				{/* Settings → Import Data: the import screen (as TV Time's), Pac-Man instead of the
-				    spinner. A full-screen Modal over Settings — the app is held while it runs */}
-				<Modal visible={importing} animationType="fade" onRequestClose={() => {}}>
-					<ImportingScreen
-						title="Gobbling up data"
-						hint="Om nom nom"
-						loader={<PacmanLoader background={colors.background} />}
-						lines={[
-							"This may take several minutes depending on how much is in your file.",
-							"You'll be notified once the import is complete.",
-						]}
-						onCancel={cancelImport}
+						onClose={() => setLogoutVisible(false)}
 					/>
-				</Modal>
 
-				<ConfirmModal
-					visible={importCancelled}
-					title="Okay! I Put It All Back!"
-					image={<ModalArt source={IMPORT_CANCELLED_ART} ratio={IMPORT_CANCELLED_RATIO} />}
-					hint="Import cancelled — nothing from that file was kept."
-					confirmLabel="Done"
-					confirmColor={colors.primary}
-					hideCancel
-					onConfirm={() => setImportCancelled(false)}
-					onClose={() => setImportCancelled(false)}
-				/>
-			</ScrollView>
+					<ConfirmModal
+						visible={deleteVisible}
+						title="Is This Goodbye?"
+						image={<ModalArt source={FAREWELL_ART} ratio={FAREWELL_RATIO} />}
+						hint="This will permanently delete your account and all data. This cannot be undone. Want a copy first?"
+						error={deleteError}
+						confirmLabel="Delete"
+						loading={deletingAccount}
+						onConfirm={handleDeleteAccount}
+						leadLabel="Export My Data First"
+						leadColor={colors.primary}
+						onLead={() => {
+							setDeleteVisible(false);
+							setExportSheetVisible(true);
+						}}
+						onClose={() => setDeleteVisible(false)}
+					/>
+
+					<ExportSheet
+						visible={exportSheetVisible}
+						onClose={() => setExportSheetVisible(false)}
+						onExport={runExport}
+					/>
+
+					<ConfirmModal
+						visible={!!importFile}
+						title="Is That Data?!"
+						image={<ModalArt source={IMPORT_CONFIRM_ART} ratio={IMPORT_CONFIRM_RATIO} />}
+						hint={
+							importFile
+								? `${importFile.summary}! I'm gonna eat it all! Don't worry — the stuff you already track stays exactly how it is. I won't eat anything twice! Heads up: you can't use the app while I'm eating.`
+								: undefined
+						}
+						confirmLabel="Import"
+						confirmColor={colors.primary}
+						onConfirm={runImport}
+						onClose={() => setImportFile(null)}
+					/>
+
+					<ConfirmModal
+						visible={!!importResult}
+						title={importResult?.fed === false ? "Huh? That's It?" : "Shishishi! I'm Stuffed!"}
+						image={
+							importResult?.fed === false ? (
+								<ModalArt source={IMPORT_NOTHING_ART} ratio={IMPORT_NOTHING_RATIO} />
+							) : (
+								<ModalArt source={IMPORT_DONE_ART} ratio={IMPORT_DONE_RATIO} />
+							)
+						}
+						hint={importResult?.text}
+						confirmLabel="Done"
+						confirmColor={colors.primary}
+						hideCancel
+						onConfirm={() => setImportResult(null)}
+						onClose={() => setImportResult(null)}
+					/>
+
+					<ExportingModal
+						visible={!!exporting}
+						detail={exporting ? describeAccountExport(exporting) : undefined}
+						onCancel={cancelExport}
+					/>
+					{/* Settings → Import Data: the import screen (as TV Time's), Pac-Man instead of the
+				    spinner. A full-screen Modal over Settings — the app is held while it runs */}
+					<Modal visible={importing} animationType="fade" onRequestClose={() => {}}>
+						<ImportingScreen
+							title="Gobbling up data"
+							hint="Om nom nom"
+							loader={<PacmanLoader background={colors.background} />}
+							lines={[
+								"This may take several minutes depending on how much is in your file.",
+								"You'll be notified once the import is complete.",
+							]}
+							onCancel={cancelImport}
+						/>
+					</Modal>
+
+					<ConfirmModal
+						visible={importCancelled}
+						title="Okay! I Put It All Back!"
+						image={<ModalArt source={IMPORT_CANCELLED_ART} ratio={IMPORT_CANCELLED_RATIO} />}
+						hint="Import cancelled — nothing from that file was kept."
+						confirmLabel="Done"
+						confirmColor={colors.primary}
+						hideCancel
+						onConfirm={() => setImportCancelled(false)}
+						onClose={() => setImportCancelled(false)}
+					/>
+				</ScrollView>
+				{wide && (
+					<View style={styles.page}>
+						<SettingsPaneContext.Provider value={true}>
+							<Page />
+						</SettingsPaneContext.Provider>
+					</View>
+				)}
+			</View>
 		</SwipeBackView>
 	);
 }
@@ -545,6 +564,8 @@ export default function SettingsScreen() {
 function UpdateTestSection() {
 	const { release, simulation, simulate, clearSkip } = useUpdateStore();
 	const offered = offeredRelease({ release, simulation });
+	const [crash, setCrash] = useState(false);
+	if (crash) throw new Error("Test crash from Settings");
 	const row = (label: string, onPress: () => void, disabled = false) => (
 		<TouchableOpacity style={styles.row} onPress={onPress} disabled={disabled}>
 			<Text style={[styles.rowText, disabled && { opacity: 0.4 }]}>{label}</Text>
@@ -561,10 +582,11 @@ function UpdateTestSection() {
 			{row("Simulate Update", () => simulate({ force: false }), !release)}
 			{row("Simulate Force Update", () => simulate({ force: true }), !release)}
 			{row("Stop Simulation", () => simulate(null), !simulation)}
-			{row("Reset \"Not Now\"", clearSkip)}
+			{row('Reset "Not Now"', clearSkip)}
 			{row("Show Update Notification", () => offered && showUpdateNotification(offered), !offered)}
 			{row("Schedule Fake Airing In 2 Min", () => scheduleFakeAiring().catch(() => {}))}
 			{row("Send Sample Alerts", () => sendSampleAlerts().catch(() => {}))}
+			{row("Show Error Screen", () => setCrash(true))}
 		</View>
 	);
 }
@@ -575,6 +597,11 @@ const styles = themedStyles(() => StyleSheet.create({
 		backgroundColor: colors.background,
 	},
 	content: { flexGrow: 1 },
+	// The list, and beside it (open foldable) the picked page
+	pages: { flex: 1, flexDirection: "row" },
+	page: { flex: 1 },
+	rowPicked: { backgroundColor: colors.surfaceLight },
+	rowTextPicked: { color: colors.text },
 	// Pushed to the bottom of the page by its auto top margin
 	credit: { marginTop: "auto", paddingTop: spacing.xl },
 	updateStatus: { ...typography.caption, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },

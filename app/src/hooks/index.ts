@@ -4,7 +4,6 @@ export {
 	removeShowFromCalendarGlobal,
 	addMovieToCalendarGlobal,
 } from "./useCalendarEpisodes";
-export { useForceUpdate } from "./useForceUpdate";
 export { useSearch } from "./useSearch";
 export { useSeasonDetails } from "./useSeasonDetails";
 export { useEpisodeInfoLoader, loadSeasonEpisodes } from "./useEpisodeInfoLoader";
@@ -52,7 +51,5 @@ export {
 	tmdbStillUri,
 } from "./useTmdbImage";
 export { useWatchHistory } from "./useWatchHistory";
-export { useRecentlyWatched } from "./useRecentlyWatched";
-export type { RecentlyWatchedItem } from "./useRecentlyWatched";
 export { useTitleLogo } from "./useTitleLogo";
 export { useSlowPending } from "./useSlowPending";

@@ -3,7 +3,7 @@ import { uncountTitleFacets } from "../hooks/titleFacets";
 import { FacetDelta } from "../shared/titleFacets";
 import { getFirestore } from "firebase-admin/firestore";
 import { removeFromTrackedBy } from "../hooks/trackedBy";
-import { showDocId } from "../shared/docId";
+import { isTitleRef, showDocId } from "../shared/docId";
 import { RemoveShowRequest } from "../shared/types";
 import { trackedOnCall } from "../hooks/trackedTriggers";
 import { FunctionName, Callable } from "../shared/enums";
@@ -21,7 +21,7 @@ export const removeShow = trackedOnCall(
     if (request.data?.warmup) return { success: true };
 
     const { tmdbId, mediaType } = request.data as RemoveShowRequest;
-    if (typeof tmdbId !== "number" || tmdbId <= 0 || !mediaType) {
+    if (!isTitleRef(tmdbId, mediaType)) {
       throw new HttpsError("invalid-argument", "tmdbId and mediaType required");
     }
 

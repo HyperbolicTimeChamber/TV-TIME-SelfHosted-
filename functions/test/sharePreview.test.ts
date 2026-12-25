@@ -86,3 +86,20 @@ test("long overviews are truncated at a word boundary", () => {
   assert.ok(t.length <= 50);
   assert.ok(t.endsWith("…"));
 });
+
+test("a title with $ codes is written as it is, not expanded", () => {
+  const title = "$& $' Money $1";
+  const html = buildPreviewHtml(
+    TEMPLATE,
+    previewMetaFor(
+      { title, overview: "Costs $& more", mediaType: "tv" },
+      `${BASE}/show/tv/1`,
+      BASE,
+      "Track What You Watch",
+    ),
+  );
+  assert.ok(html.includes("<title>$&amp; $' Money $1 · Watchloom</title>"));
+  assert.equal(html.match(/<title>/g)?.length, 1);
+  assert.equal(html.match(/<\/head>/g)?.length, 1);
+  assert.ok(html.includes('<meta property="og:description" content="Costs $&amp; more" />'));
+});

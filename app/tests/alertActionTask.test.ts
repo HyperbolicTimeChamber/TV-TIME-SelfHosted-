@@ -9,6 +9,7 @@ import Module from "node:module";
 type Call = [string, ...unknown[]];
 let calls: Call[] = [];
 let result = "marked";
+const platform = { OS: "android" };
 const stubs: Record<string, unknown> = {
 	"expo-notifications": {
 		DEFAULT_ACTION_IDENTIFIER: "expo.modules.notifications.actions.DEFAULT",
@@ -16,20 +17,26 @@ const stubs: Record<string, unknown> = {
 		scheduleNotificationAsync: async (r: unknown) => void calls.push(["post", r]),
 	},
 	"expo-task-manager": { defineTask: (name: string) => calls.push(["define", name]) },
-	"react-native": { Platform: { OS: "android" } },
+	"react-native": { Platform: platform },
 	"./airingScheduler": { replanAiring: async () => void calls.push(["replan"]) },
 	"./alertActions": { markFromAlert: async (t: unknown) => (calls.push(["mark", t]), result) },
 };
 const loader = Module as unknown as { _load: (id: string, ...rest: unknown[]) => unknown };
 const load = loader._load;
 loader._load = (id, ...rest) => stubs[id] ?? load(id, ...rest);
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { handleAlertAction } = require("../src/services/alertActionTask") as typeof import("../src/services/alertActionTask");
 
 const data = { alert: "episode", uid: "u1", tmdbId: 7, mediaType: "tv", markSeason: 1, markEpisode: 4, channel: "airings-x", bigPicture: "https://x", list: "[]", bar: "wn" };
-const tap = (d: unknown, actionIdentifier = "mark_watched") => ({
+const tap = (d: unknown, actionIdentifier = "mark_watched", identifier = "air-1") => ({
 	actionIdentifier,
-	notification: { request: { identifier: "air-1", content: { title: "Paper Lanterns", categoryIdentifier: "alert_mark_mark_watched", dataString: typeof d === "string" ? d : JSON.stringify(d) } } },
+	notification: { request: { identifier, content: { title: "Paper Lanterns", categoryIdentifier: "alert_mark_mark_watched", dataString: typeof d === "string" ? d : JSON.stringify(d) } } },
+});
+
+/** The confirmation: no button, no picture, and the state the native builder makes it silent and short-lived by */
+const answer = (body: string, identifier = "air-1") => ({
+	identifier,
+	content: { title: "Paper Lanterns", body, data: { alert: "episode", tmdbId: 7, mediaType: "tv", markState: "done" } },
+	trigger: { channelId: "airings-x" },
 });
 
 beforeEach(() => {
@@ -37,16 +44,16 @@ beforeEach(() => {
 	result = "marked";
 });
 
-test("marked: the alert goes and the next ones are re-planned", async () => {
+test("marked: the alert says so, leaves by itself, and the next ones are re-planned", async () => {
 	assert.equal(await handleAlertAction(tap(data)), true);
-	assert.deepEqual(calls, [["mark", { uid: "u1", tmdbId: 7, mediaType: "tv", title: "Paper Lanterns", season: 1, episode: 4 }], ["dismiss", "air-1"], ["replan"]]);
+	assert.deepEqual(calls, [["mark", { uid: "u1", tmdbId: 7, mediaType: "tv", title: "Paper Lanterns", season: 1, episode: 4 }], ["post", answer("✓ S1 E4 marked as watched")], ["replan"]]);
 });
 
 test("a test alert's button never marks anything", async () => {
 	for (const sample of ["1", 1]) {
 		calls = [];
 		assert.equal(await handleAlertAction(tap({ ...data, sample })), true);
-		assert.deepEqual(calls, [["dismiss", "air-1"]]);
+		assert.deepEqual(calls, [["post", answer("Test alert: nothing was marked")]]);
 	}
 });
 
@@ -64,15 +71,31 @@ test("failed: the alert says so, keeps its button and what the retry needs", asy
 	calls = [];
 	result = "marked";
 	await handleAlertAction(tap(posted.content.data));
-	assert.deepEqual(calls.map(([c]) => c), ["mark", "dismiss", "replan"]);
+	assert.deepEqual(calls.map(([c]) => c), ["mark", "post", "replan"]);
 });
 
-test("already watched or untracked: the alert just goes", async () => {
-	for (result of ["already", "not_tracked"]) {
+test("already watched or untracked: the alert says so and leaves", async () => {
+	for (const [r, text] of [["already", "✓ S1 E4 already watched"], ["not_tracked", "Not on your watch list any more"]]) {
 		calls = [];
-		await handleAlertAction(tap(data));
-		assert.deepEqual(calls.map(([c]) => c), ["mark", "dismiss"]);
+		result = r;
+		await handleAlertAction(tap(data, "mark_watched", `air-${r}`));
+		assert.deepEqual(calls.slice(1), [["post", answer(text, `air-${r}`)]]);
 	}
+});
+
+test("one tap heard twice keeps saying marked", async () => {
+	await handleAlertAction(tap(data, "mark_watched", "air-twice"));
+	result = "already";
+	calls = [];
+	await handleAlertAction(tap(data, "mark_watched", "air-twice"));
+	assert.deepEqual(calls.map(([c]) => c), ["mark"]);
+});
+
+test("iOS: the alert is gone already, nothing new pops up", async () => {
+	platform.OS = "ios";
+	await handleAlertAction(tap(data));
+	platform.OS = "android";
+	assert.deepEqual(calls.map(([c]) => c), ["mark", "dismiss", "replan"]);
 });
 
 test("a plain tap is left to the app, junk is ignored", async () => {

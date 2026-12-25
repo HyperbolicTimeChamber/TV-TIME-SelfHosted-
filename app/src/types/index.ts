@@ -28,19 +28,10 @@ export type {
 	PhotoSubject,
 	SubjectLinkResult,
 } from "./catalog";
-export type {
-	TrackingItem,
-	WatchlistItem,
-	WatchedEpisode,
-	WatchedMovie,
-	UserStats,
-	UserProfile,
-} from "./user";
+export type { TrackingItem, WatchedEpisode, WatchedMovie, UserStats } from "./user";
 export type { TMDBShow, TMDBSeason, TMDBEpisode, UpcomingEpisode } from "./tmdb";
 export type { CustomList, CustomListItem, CustomListEntry } from "./customList";
 export type {
-	RootStackParamList,
-	MainTabParamList,
 	MainStackParamList,
 	HomeStackParamList,
 	SwipeTabParamList,

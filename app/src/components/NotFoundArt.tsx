@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Dimensions, Easing, StyleSheet, View } from "react-native";
+import { Animated, Dimensions, Easing, StyleSheet, useWindowDimensions, View } from "react-native";
 import { themedStyles } from "../theme";
 
 const NOT_FOUND_ART = require("../../assets/not-found.webp");
@@ -8,19 +8,19 @@ const NOT_FOUND_RATIO = 600 / 587;
 export const NO_RESULTS_ART = require("../../assets/no-results.webp");
 export const NO_RESULTS_RATIO = 306 / 646;
 
-const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get("window");
-
 /**
  * Art height for an image of this width / height ratio: half the screen, never wider
  * than the screen; the last term shrinks it on short screens so it never
  * reaches the text and buttons above.
  */
-export const artHeight = (ratio = NOT_FOUND_RATIO) =>
-	Math.max(0, Math.min(SCREEN_W / ratio, SCREEN_H * 0.5, 560, SCREEN_H * 0.9 - 280));
+export function useArtHeight(ratio = NOT_FOUND_RATIO): number {
+	const { width, height } = useWindowDimensions();
+	return Math.max(0, Math.min(width / ratio, height * 0.5, 560, height * 0.9 - 280));
+}
 
 /**
  * Character art flush with the bottom edge of its (flex: 1) parent: the cropped legs
- * read as climbing out of the screen. Reserve artHeight(ratio) under content above it.
+ * read as climbing out of the screen. Reserve useArtHeight(ratio) under content above it.
  */
 export default function NotFoundArt({
 	source = NOT_FOUND_ART,
@@ -33,7 +33,7 @@ export default function NotFoundArt({
 	/** Told how far the parent reaches below the screen, so content above can move up with the art */
 	onOverhang?: (px: number) => void;
 }) {
-	const height = artHeight(ratio);
+	const height = useArtHeight(ratio);
 	// How far the parent reaches below the screen — the art sits at the visible bottom instead
 	const [overhang, setOverhang] = useState(0);
 	const climb = useRef(new Animated.Value(height)).current;

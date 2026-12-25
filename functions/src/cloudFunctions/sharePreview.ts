@@ -78,12 +78,17 @@ export const sharePreview = trackedOnRequest(
     const match = SHOW_PATH.exec(req.path);
     const url = `${base}${req.path}`;
     let show = null;
+    let failed = false;
     if (match) {
       const mediaType = match[1] === "movie" ? MediaType.MOVIE : MediaType.TV;
-      show = await loadShow(mediaType, Number(match[2])).catch(() => null);
+      show = await loadShow(mediaType, Number(match[2])).catch(() => {
+        failed = true;
+        return null;
+      });
     }
 
-    res.set("Cache-Control", "public, max-age=300, s-maxage=86400");
+    // The brand card after a failed lookup isn't kept for a day: the next visitor may get the show
+    res.set("Cache-Control", `public, max-age=300, s-maxage=${failed ? 300 : 86400}`);
     res.set("Content-Type", "text/html; charset=utf-8");
     res
       .status(200)

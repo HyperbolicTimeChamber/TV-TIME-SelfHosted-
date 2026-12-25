@@ -18,6 +18,7 @@ import { colors, spacing, typography, themedStyles } from "../../theme";
 import { SearchStackParamList, Route } from "../../types";
 import { SEARCH_MAX_QUERY_LENGTH } from "../../enums";
 import { IoIosCloseCircle } from "../../components/HiIcons";
+import { useWide } from "../../hooks/useLayout";
 import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { CLEAR_ICON_SIZE } from "./styles";
 import { requireOnline } from "../../utils/requireOnline";
@@ -100,13 +101,51 @@ export default function SearchInputScreen() {
 		navigation.goBack();
 	}, [navigation]);
 	const swipeBack = useSwipeBackPop(navigation);
+	const wide = useWide();
+
+	const suggestions = suggestionItems.length > 0 && (
+		<View style={styles.section}>
+			{suggestionItems.map((term, idx) => (
+				<TouchableOpacity
+					key={`sug_${term}_${idx}`}
+					style={styles.listItem}
+					onPress={() => submitSearch(term)}
+				>
+					<Text style={styles.listIcon}>{idx === 0 ? "🔍" : "→"}</Text>
+					<Text style={styles.listText} numberOfLines={1}>
+						{term}
+					</Text>
+				</TouchableOpacity>
+			))}
+		</View>
+	);
+	const recent = filteredHistory.length > 0 && (
+		<View style={styles.section}>
+			<View style={styles.sectionHeader}>
+				<Text style={styles.sectionTitle}>Recent</Text>
+				{query.length === 0 && (
+					<TouchableOpacity onPress={clearHistory}>
+						<Text style={styles.clearAllText}>Clear All</Text>
+					</TouchableOpacity>
+				)}
+			</View>
+			{filteredHistory.map((term, idx) => (
+				<TouchableOpacity
+					key={`hist_${term}_${idx}`}
+					style={styles.listItem}
+					onPress={() => submitSearch(term)}
+				>
+					<Text style={styles.listIcon}>↻</Text>
+					<Text style={styles.listText} numberOfLines={1}>
+						{term}
+					</Text>
+				</TouchableOpacity>
+			))}
+		</View>
+	);
 
 	return (
-		<SwipeBackView
-			onBack={goBack}
-			{...swipeBack}
-			style={[styles.container, { paddingTop: top }]}
-		>
+		<SwipeBackView onBack={goBack} {...swipeBack} style={[styles.container, { paddingTop: top }]}>
 			<View style={styles.searchBarRow}>
 				<TouchableOpacity
 					style={styles.backButton}
@@ -149,127 +188,103 @@ export default function SearchInputScreen() {
 				</View>
 			</View>
 
-			<ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollArea}>
-				{suggestionItems.length > 0 && (
-					<View style={styles.section}>
-						{suggestionItems.map((term, idx) => (
-							<TouchableOpacity
-								key={`sug_${term}_${idx}`}
-								style={styles.listItem}
-								onPress={() => submitSearch(term)}
-							>
-								<Text style={styles.listIcon}>{idx === 0 ? "🔍" : "→"}</Text>
-								<Text style={styles.listText} numberOfLines={1}>
-									{term}
-								</Text>
-							</TouchableOpacity>
-						))}
-					</View>
-				)}
-
-				{filteredHistory.length > 0 && (
-					<View style={styles.section}>
-						<View style={styles.sectionHeader}>
-							<Text style={styles.sectionTitle}>Recent</Text>
-							{query.length === 0 && (
-								<TouchableOpacity onPress={clearHistory}>
-									<Text style={styles.clearAllText}>Clear All</Text>
-								</TouchableOpacity>
-							)}
-						</View>
-						{filteredHistory.map((term, idx) => (
-							<TouchableOpacity
-								key={`hist_${term}_${idx}`}
-								style={styles.listItem}
-								onPress={() => submitSearch(term)}
-							>
-								<Text style={styles.listIcon}>↻</Text>
-								<Text style={styles.listText} numberOfLines={1}>
-									{term}
-								</Text>
-							</TouchableOpacity>
-						))}
-					</View>
-				)}
-			</ScrollView>
+			{wide ? (
+				// Side by side pages: suggestions left, recent searches right
+				<View style={styles.columns}>
+					<ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollArea}>
+						{suggestions}
+					</ScrollView>
+					<ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollArea}>
+						{recent}
+					</ScrollView>
+				</View>
+			) : (
+				<ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollArea}>
+					{suggestions}
+					{recent}
+				</ScrollView>
+			)}
 		</SwipeBackView>
 	);
 }
 
-const styles = themedStyles(() => StyleSheet.create({
-	container: {
-		flex: 1,
-		backgroundColor: colors.background,
-	},
-	// One surface, like the results bar: outlined back icon, no highlighted box
-	searchBarRow: {
-		flexDirection: "row",
-		alignItems: "stretch",
-		marginHorizontal: spacing.md,
-		marginVertical: spacing.md,
-		backgroundColor: colors.surface,
-		borderRadius: 8,
-	},
-	// Left inset only — the input's own padding is the gap to the text
-	backButton: {
-		paddingLeft: spacing.md,
-		justifyContent: "center",
-	},
-	searchRow: {
-		flex: 1,
-		flexDirection: "row",
-		alignItems: "center",
-	},
-	searchIcon: {
-		marginLeft: spacing.md,
-	},
-	searchInput: {
-		...typography.body,
-		flex: 1,
-		color: colors.text,
-		paddingHorizontal: spacing.md,
-		paddingVertical: spacing.md,
-	},
-	clearButton: {
-		paddingHorizontal: spacing.md,
-		paddingVertical: spacing.sm,
-	},
-	scrollArea: {
-		flex: 1,
-	},
-	section: {
-		marginHorizontal: spacing.lg,
-		marginBottom: spacing.md,
-	},
-	sectionHeader: {
-		flexDirection: "row",
-		justifyContent: "space-between",
-		alignItems: "center",
-		marginBottom: spacing.sm,
-	},
-	sectionTitle: {
-		...typography.subtitle,
-	},
-	clearAllText: {
-		...typography.caption,
-		color: colors.primary,
-	},
-	listItem: {
-		flexDirection: "row",
-		alignItems: "center",
-		paddingHorizontal: spacing.md,
-		paddingVertical: spacing.sm,
-		borderBottomWidth: StyleSheet.hairlineWidth,
-		borderBottomColor: colors.border,
-	},
-	listIcon: {
-		color: colors.textMuted,
-		fontSize: 14,
-		marginRight: spacing.sm,
-	},
-	listText: {
-		...typography.body,
-		color: colors.text,
-		flex: 1,
-	},
-}));
+const styles = themedStyles(() =>
+	StyleSheet.create({
+		container: {
+			flex: 1,
+			backgroundColor: colors.background,
+		},
+		// One surface, like the results bar: outlined back icon, no highlighted box
+		searchBarRow: {
+			flexDirection: "row",
+			alignItems: "stretch",
+			marginHorizontal: spacing.md,
+			marginVertical: spacing.md,
+			backgroundColor: colors.surface,
+			borderRadius: 8,
+		},
+		// Left inset only — the input's own padding is the gap to the text
+		backButton: {
+			paddingLeft: spacing.md,
+			justifyContent: "center",
+		},
+		searchRow: {
+			flex: 1,
+			flexDirection: "row",
+			alignItems: "center",
+		},
+		searchIcon: {
+			marginLeft: spacing.md,
+		},
+		searchInput: {
+			...typography.body,
+			flex: 1,
+			color: colors.text,
+			paddingHorizontal: spacing.md,
+			paddingVertical: spacing.md,
+		},
+		clearButton: {
+			paddingHorizontal: spacing.md,
+			paddingVertical: spacing.sm,
+		},
+		scrollArea: {
+			flex: 1,
+		},
+		columns: { flex: 1, flexDirection: "row" },
+		section: {
+			marginHorizontal: spacing.lg,
+			marginBottom: spacing.md,
+		},
+		sectionHeader: {
+			flexDirection: "row",
+			justifyContent: "space-between",
+			alignItems: "center",
+			marginBottom: spacing.sm,
+		},
+		sectionTitle: {
+			...typography.subtitle,
+		},
+		clearAllText: {
+			...typography.caption,
+			color: colors.primary,
+		},
+		listItem: {
+			flexDirection: "row",
+			alignItems: "center",
+			paddingHorizontal: spacing.md,
+			paddingVertical: spacing.sm,
+			borderBottomWidth: StyleSheet.hairlineWidth,
+			borderBottomColor: colors.border,
+		},
+		listIcon: {
+			color: colors.textMuted,
+			fontSize: 14,
+			marginRight: spacing.sm,
+		},
+		listText: {
+			...typography.body,
+			color: colors.text,
+			flex: 1,
+		},
+	}),
+);

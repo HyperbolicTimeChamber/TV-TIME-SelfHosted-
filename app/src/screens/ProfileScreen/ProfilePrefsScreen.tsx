@@ -1,13 +1,9 @@
-import React, { useState } from "react";
+import React from "react";
 import { View, Text, ScrollView, StyleSheet, Switch, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, themedStyles } from "../../theme";
-import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
-import { CircleBackButton, CIRCLE_BUTTON_SIZE } from "../../components/CircleButton";
-import { ProfileStackParamList } from "../../types";
+import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
 import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN } from "../../enums";
 import { useAuthStore } from "../../stores";
 import { requireOnline } from "../../utils/requireOnline";
@@ -17,8 +13,6 @@ import NameSection from "./NameSection";
 /** Settings -> Profile: the name shown, how many lists the profile shows, and the completed rows */
 export default function ProfilePrefsScreen() {
 	const { top } = useSafeAreaInsets();
-	const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
-	const swipeBack = useSwipeBackPop(navigation);
 	const user = useAuthStore((s) => s.user);
 	const prefs = useAuthStore((s) => s.profilePrefs);
 	const setProfilePrefs = useAuthStore((s) => s.setProfilePrefs);
@@ -32,13 +26,9 @@ export default function ProfilePrefsScreen() {
 	};
 
 	return (
-		<SwipeBackView onBack={() => navigation.goBack()} {...swipeBack} style={styles.container}>
+		<SettingsFrame style={styles.container}>
 			<ScrollView style={{ paddingTop: top }} keyboardShouldPersistTaps="handled">
-				<View style={styles.headerRow}>
-					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text allowFontScaling={false} style={styles.headerTitle}>Profile</Text>
-					<View style={styles.headerSpacer} />
-				</View>
+				<SettingsHeader title="Profile" />
 
 				<NameSection />
 
@@ -100,7 +90,7 @@ export default function ProfilePrefsScreen() {
 					</View>
 				</View>
 			</ScrollView>
-		</SwipeBackView>
+		</SettingsFrame>
 	);
 }
 
@@ -109,14 +99,6 @@ const STEP_SIZE = 36;
 const styles = themedStyles(() =>
 	StyleSheet.create({
 		container: { flex: 1, backgroundColor: colors.background },
-		headerRow: {
-			flexDirection: "row",
-			alignItems: "center",
-			paddingHorizontal: spacing.sm,
-			paddingVertical: spacing.sm,
-		},
-		headerSpacer: { width: CIRCLE_BUTTON_SIZE },
-		headerTitle: { ...typography.title, flex: 1, textAlign: "center", fontSize: 18 },
 		section: {
 			marginTop: spacing.lg,
 			marginHorizontal: spacing.lg,

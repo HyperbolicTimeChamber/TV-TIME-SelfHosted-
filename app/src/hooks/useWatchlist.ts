@@ -41,12 +41,13 @@ import {
 } from "./trackingStore";
 import { useAuthStore } from "../stores";
 import { fetchCatalogDocs } from "../services/historyApi";
-import { getShowDetails, getSeasonDetails } from "../services/tmdb";
+import { getShowDetails, getSeasonDetails, pooled } from "../services/tmdb";
 import {
 	requestShowRefresh,
 	requestCatalogCreate,
 	awaitCatalogCreate,
 } from "../services/refreshShow";
+import { catalogChanges, type SavedCatalog } from "../utils/catalogPersist";
 import { requestAiringReplan } from "../utils/airingReplanSignal";
 
 export interface EnrichedTrackingItem extends TrackingItem {
@@ -60,32 +61,29 @@ export interface EnrichedTrackingItem extends TrackingItem {
 // one value (~2M chars) failed to load on every start ("Row too big to fit into CursorWindow"), so
 // each show is its own value. A show this big is left unsaved rather than stored unreadable
 const CATALOG_ENTRY_MAX_CHARS = 900_000;
-// docId → JSON last written, so a persist only writes the shows that changed
-const persistedCatalog = new Map<string, string>();
+// docId → the show last written, so a persist only serializes and writes the ones that changed
+const persistedCatalog = new Map<string, SavedCatalog>();
 
-/** Persist catalog cache to AsyncStorage (skip null entries — they represent missing docs that may appear later) */
+/** Persist catalog cache to AsyncStorage (what's new or replaced, see catalogChanges) */
 function persistCatalogCache(cache: Map<string, CatalogShow | null>) {
-	const changed: Record<string, string> = {};
-	const kept = new Set<string>();
-	for (const [key, val] of cache) {
-		if (val == null) continue;
-		const json = JSON.stringify(val);
-		if (json.length > CATALOG_ENTRY_MAX_CHARS) continue;
-		kept.add(key);
-		if (persistedCatalog.get(key) === json) continue;
-		persistedCatalog.set(key, json);
-		changed[CacheKey.CATALOG_SHOW + key] = json;
-	}
-	const dropped = [...persistedCatalog.keys()].filter((key) => !kept.has(key));
-	for (const key of dropped) persistedCatalog.delete(key);
-	if (Object.keys(changed).length === 0 && dropped.length === 0) return;
-	changed[CacheKey.CATALOG_INDEX] = JSON.stringify([...kept]);
-	AsyncStorage.setMany(changed)
+	const { changed, dropped, kept } = catalogChanges(
+		cache,
+		persistedCatalog,
+		CATALOG_ENTRY_MAX_CHARS,
+	);
+	if (changed.size === 0 && dropped.length === 0) return;
+	const values: Record<string, string> = { [CacheKey.CATALOG_INDEX]: JSON.stringify(kept) };
+	for (const [key, json] of changed) values[CacheKey.CATALOG_SHOW + key] = json;
+	AsyncStorage.setMany(values)
 		.then(requestAiringReplan)
 		.catch(() => {});
 	if (dropped.length)
 		AsyncStorage.removeMany(dropped.map((key) => CacheKey.CATALOG_SHOW + key)).catch(() => {});
 }
+
+/** Every episode's air day: tells whether localizeCatalog moved any */
+const airDays = (show: CatalogShow) =>
+	(show.seasons ?? []).map((s) => (s.episodes ?? []).map((e) => e.airDate).join()).join("|");
 
 /** Restore catalog cache from AsyncStorage */
 async function restoreCatalogCache(): Promise<Map<string, CatalogShow | null>> {
@@ -103,8 +101,11 @@ async function restoreCatalogCache(): Promise<Map<string, CatalogShow | null>> {
 			if (!raw) continue;
 			try {
 				// Re-derive local air days (timezone may have changed since it was cached)
-				restored.set(key, localizeCatalog(JSON.parse(raw) as CatalogShow));
-				persistedCatalog.set(key, raw);
+				const show = JSON.parse(raw) as CatalogShow;
+				const savedDays = airDays(show);
+				restored.set(key, localizeCatalog(show));
+				// Days moved with the timezone → the next persist writes it again
+				if (airDays(show) === savedDays) persistedCatalog.set(key, { show, json: raw });
 			} catch {}
 		}
 	} catch {}
@@ -452,10 +453,14 @@ async function fetchCatalogFromTmdb(
 		? seasonNumbers.filter((n) => onlySeasons.includes(n))
 		: seasonNumbers;
 	const fetched = new Map<number, CatalogShow["seasons"][number]>();
-	for (const sn of toFetch) {
+	// A few at once; `seasons` below keeps their order
+	const responses = await pooled(
+		toFetch.map((sn) => () => getSeasonDetails(apiKey, tmdbId, sn).catch(() => null)),
+	);
+	toFetch.forEach((sn, i) => {
 		try {
-			const sd: any = await getSeasonDetails(apiKey, tmdbId, sn);
-			if (!sd?.episodes) continue;
+			const sd: any = responses[i];
+			if (!sd?.episodes) return;
 			const eps = sd.episodes as any[];
 			fetched.set(sn, {
 				seasonNumber: sn,
@@ -474,7 +479,7 @@ async function fetchCatalogFromTmdb(
 				})),
 			});
 		} catch {}
-	}
+	});
 
 	let seasons: CatalogShow["seasons"];
 	if (base && onlySeasons) {

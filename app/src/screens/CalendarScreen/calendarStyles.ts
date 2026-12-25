@@ -57,6 +57,8 @@ export const styles = themedStyles(() => StyleSheet.create({
 	weekdays: { flexDirection: "row", height: WEEKDAY_ROW, paddingHorizontal: 4 },
 	weekday: { flex: 1, textAlign: "center", fontSize: 11, color: colors.textSecondary },
 	body: { flex: 1 },
+	// The month, and beside it (open foldable) the day's list
+	pages: { flexDirection: "row" },
 	calendar: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
 	weekRow: { flexDirection: "row", paddingHorizontal: 4 },
 	cell: { flex: 1, padding: 1.5 },

@@ -18,6 +18,7 @@ import "@fontsource/handjet/latin-800.css";
 import "./theme/tailwind.css";
 import "./theme/global.scss";
 import App from "./App";
+import RootBoundary from "./layout/RootBoundary";
 import { initTheme } from "./theme/applyTheme";
 
 initTheme();
@@ -44,7 +45,9 @@ void useAppPrefsStore
 	.finally(() =>
 		createRoot(document.getElementById("root")!).render(
 			<StrictMode>
-				<App />
+				<RootBoundary>
+					<App />
+				</RootBoundary>
 			</StrictMode>,
 		),
 	);

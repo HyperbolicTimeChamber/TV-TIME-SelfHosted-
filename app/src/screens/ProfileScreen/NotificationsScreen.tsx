@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, AppState, Platform } from "react-native";
+import { View, Text, ScrollView, StyleSheet, AppState, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -7,8 +7,7 @@ import * as Notifications from "expo-notifications";
 import * as Battery from "expo-battery";
 import * as IntentLauncher from "expo-intent-launcher";
 import { colors, spacing, typography, themedStyles } from "../../theme";
-import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
-import { CircleBackButton, CIRCLE_BUTTON_SIZE } from "../../components/CircleButton";
+import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
 import { ProfileStackParamList, Route } from "../../types";
 import {
 	AlertPriority,
@@ -133,7 +132,6 @@ const when = (ms: number) => `${dayLabel(localDate(ms))}, ${clockLabel(ms)}`;
 export default function NotificationsScreen() {
 	const { top } = useSafeAreaInsets();
 	const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
-	const swipeBack = useSwipeBackPop(navigation);
 	const [prefs, setPrefs] = useState<NotifyPrefs>(DEFAULT_NOTIFY_PREFS);
 	const [permissionDenied, setPermissionDenied] = useState(false);
 	const [batteryRestricted, setBatteryRestricted] = useState(false);
@@ -233,13 +231,9 @@ export default function NotificationsScreen() {
 	};
 
 	return (
-		<SwipeBackView onBack={() => navigation.goBack()} {...swipeBack} style={styles.container}>
+		<SettingsFrame style={styles.container}>
 			<ScrollView style={{ paddingTop: top }} contentContainerStyle={styles.scrollContent}>
-				<View style={styles.headerRow}>
-					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text allowFontScaling={false} style={styles.headerTitle}>Notifications</Text>
-					<View style={styles.headerSpacer} />
-				</View>
+				<SettingsHeader title="Notifications" />
 
 				{permissionDenied || batteryRestricted ? (
 					<Section>
@@ -652,7 +646,7 @@ export default function NotificationsScreen() {
 				}))}
 				onClose={() => setPicker(null)}
 			/>
-		</SwipeBackView>
+		</SettingsFrame>
 	);
 }
 
@@ -660,14 +654,6 @@ const styles = themedStyles(() =>
 	StyleSheet.create({
 		container: { flex: 1, backgroundColor: colors.background },
 		scrollContent: { paddingBottom: spacing.xl },
-		headerRow: {
-			flexDirection: "row",
-			alignItems: "center",
-			paddingHorizontal: spacing.sm,
-			paddingVertical: spacing.sm,
-		},
-		headerSpacer: { width: CIRCLE_BUTTON_SIZE },
-		headerTitle: { ...typography.title, flex: 1, textAlign: "center", fontSize: 18 },
 		textWrap: { flex: 1 },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },
 		rowTextDanger: { color: colors.destructiveRed },

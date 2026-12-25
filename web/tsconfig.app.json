@@ -28,7 +28,6 @@
 			"react-native": ["./src/platform/reactNative.ts"],
 			"@react-navigation/native": ["./src/platform/reactNavigation.ts"],
 			"expo-file-system": ["./src/platform/expoFileSystem.ts"],
-			"sp-react-native-in-app-updates": ["./src/platform/inAppUpdates.ts"],
 			"mixpanel-react-native": ["./src/platform/mixpanel.ts"],
 			"react": ["./node_modules/@types/react"],
 			"react/*": ["./node_modules/@types/react/*"],

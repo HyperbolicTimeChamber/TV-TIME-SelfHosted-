@@ -133,6 +133,7 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 				startSwipe("left", 0.3);
 			},
 		}),
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- startSwipe is rebuilt with complete
 		[state, complete, x],
 	);
 

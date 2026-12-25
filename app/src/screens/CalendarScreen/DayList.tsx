@@ -20,7 +20,7 @@ import {
 	type CalendarGroup,
 } from "../../utils/calendarGroups";
 import { formatAirTime } from "../../utils/airTime";
-import { CARD_WIDTH, listStyles as styles } from "./listStyles";
+import { CARD_LOGO_W, listStyles as styles } from "./listStyles";
 import EmptyDay from "./EmptyDay";
 import DayLoad, { type DayLoadState } from "./DayLoad";
 import { CalendarDayAction } from "../../utils/calendarRange";
@@ -164,7 +164,7 @@ export default function DayList({
 					{/* Title logo when TMDB has one, else the name */}
 					{item.logoPath ? (
 						<Image
-							source={{ uri: tmdbLogoUri(item.logoPath, CARD_WIDTH * 0.6) }}
+							source={{ uri: tmdbLogoUri(item.logoPath, CARD_LOGO_W) }}
 							style={styles.logo}
 							contentFit="contain"
 							contentPosition="left center"

@@ -27,14 +27,12 @@ const nativeModuleShims: Record<string, string> = {
 	"@react-native-async-storage/async-storage": `${PLATFORM}/asyncStorage.ts`,
 	"react-native": `${PLATFORM}/reactNative.ts`,
 	"expo-file-system": `${PLATFORM}/expoFileSystem.ts`,
-	"sp-react-native-in-app-updates": `${PLATFORM}/inAppUpdates.ts`,
 	"mixpanel-react-native": `${PLATFORM}/mixpanel.ts`,
 };
 
 /** App files replaced wholesale on web (native-only implementations) */
 const appFileOverrides: Record<string, string> = {
 	[`${APP_SRC}/stores/index.ts`]: `${PLATFORM}/stores.ts`,
-	[`${APP_SRC}/hooks/useForceUpdate.ts`]: `${PLATFORM}/useForceUpdate.ts`,
 };
 
 function appOverrides(): Plugin {

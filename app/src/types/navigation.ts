@@ -1,21 +1,8 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import { MediaType, Route } from "../enums";
 
-export type RootStackParamList = {
-	Login: undefined;
-	ImportData: undefined;
-	Main: undefined;
-};
-
 export type MainStackParamList = {
 	SwipeTabs: NavigatorScreenParams<SwipeTabParamList> | undefined;
-};
-
-export type MainTabParamList = {
-	Home: undefined;
-	Search: undefined;
-	Calendar: undefined;
-	Profile: undefined;
 };
 
 export type SwipeTabParamList = {
@@ -29,7 +16,6 @@ export type HomeStackParamList = {
 	/** screen: which Home tab to show (Watch List / Upcoming) */
 	HomeTabs: { screen?: Route.WATCHLIST | Route.UPCOMING } | undefined;
 	ShowDetail: { tmdbId: number; mediaType: MediaType };
-	SeasonDetail: { tmdbId: number; seasonNumber: number; showTitle: string };
 };
 
 export type SearchStackParamList = {
@@ -55,7 +41,8 @@ export type ProfileStackParamList = {
 	CalendarPrefs: undefined;
 	ImportData: undefined;
 	WatchHistory: undefined;
-	Lists: undefined;
+	/** `listId`: the list picked beside the others (open foldable) */
+	Lists: { listId?: string } | undefined;
 	ListDetail: { listId: string };
 	ShowDetail: { tmdbId: number; mediaType: MediaType };
 };

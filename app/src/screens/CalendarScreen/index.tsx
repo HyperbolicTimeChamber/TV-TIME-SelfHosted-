@@ -26,11 +26,12 @@ import { useSharedShimmer } from "../../components/SkeletonLine";
 import crashlytics from "@react-native-firebase/crashlytics";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import { CARD_WIDTH as INFO_CARD_W } from "../../components/modals/EpisodeDetailModal/constants";
+import { useCarouselSize } from "../../components/modals/EpisodeDetailModal/useCarouselSize";
 import { getCachedCatalogShow, loadSeasonEpisodes, useEpisodeInfoLoader } from "../../hooks";
 import { tmdbBackdropUri, tmdbStillUri } from "../../hooks/useTmdbImage";
 import { CalendarStackParamList, Route, MediaType } from "../../types";
 import { useCalendarScreen, YEARS, type CalendarEpisode } from "../useCalendarScreen";
+import { usePaneWidth, useWide } from "../../hooks/useLayout";
 import { calendarEpisodeInfo } from "../../utils/calendarGroups";
 import {
 	WEEKDAY_LABELS,
@@ -110,7 +111,10 @@ function DayHeader({ date }: { date: string }) {
  */
 export default function CalendarScreen() {
 	const { top } = useSafeAreaInsets();
-	const { width, height: windowH } = useWindowDimensions();
+	const { width: windowW, height: windowH } = useWindowDimensions();
+	// Side by side pages: the month (titled days) on the left, the picked day's list on the right
+	const wide = useWide();
+	const width = usePaneWidth();
 	const navigation = useNavigation<NavProp>();
 	const yearListRef = useRef<any>(null);
 	const c = useCalendarScreen();
@@ -154,8 +158,8 @@ export default function CalendarScreen() {
 	);
 
 	// --- View size: week strip / month / full, animated through `progress` ---------------
-	const [mode, setMode] = useState(CalendarMode.MONTH);
-	const progress = useSharedValue<number>(CalendarMode.MONTH);
+	const [mode, setMode] = useState(wide ? CalendarMode.FULL : CalendarMode.MONTH);
+	const progress = useSharedValue<number>(wide ? CalendarMode.FULL : CalendarMode.MONTH);
 	const bodyH = useSharedValue(0);
 	const weeks = useMemo(() => monthWeeks(currentYear, currentMonth), [currentYear, currentMonth]);
 	const rows = useSharedValue(weeks.length);
@@ -214,11 +218,11 @@ export default function CalendarScreen() {
 	// pick which shows. Between month and full both hide (the rows are being stretched) and
 	// the right one fades back in the instant the resize lands — all on the UI thread, no
 	// re-render (remounting waits on JS: up to ~1.5s on a slow phone)
-	const barsOpacity = useSharedValue(1);
-	const chipsOpacity = useSharedValue(0);
+	const barsOpacity = useSharedValue(wide ? 0 : 1);
+	const chipsOpacity = useSharedValue(wide ? 1 : 0);
 	const marksHidden = useSharedValue(false);
 	// Rows rest at full height in full mode (switched on the UI thread when a resize lands)
-	const fullLayout = useSharedValue(false);
+	const fullLayout = useSharedValue(wide);
 	const syncMarks = (settled: boolean) => {
 		"worklet";
 		// Only while rows are really stretched: a pull down in full view (nothing left to grow)
@@ -243,6 +247,20 @@ export default function CalendarScreen() {
 	};
 	const barsStyle = useAnimatedStyle(() => ({ opacity: barsOpacity.value }));
 	const chipsStyle = useAnimatedStyle(() => ({ opacity: chipsOpacity.value }));
+	// Unfolded: the full-height month stays put beside the list. Folded: back to the month over it
+	const wideNow = useRef(wide);
+	useLayoutEffect(() => {
+		if (wideNow.current === wide) return;
+		wideNow.current = wide;
+		const next = wide ? CalendarMode.FULL : CalendarMode.MONTH;
+		progress.value = next;
+		fullLayout.value = wide;
+		marksHidden.value = false;
+		barsOpacity.value = wide ? 0 : 1;
+		chipsOpacity.value = wide ? 1 : 0;
+		listY.value = 0;
+		setMode(next);
+	}, [wide, progress, fullLayout, marksHidden, barsOpacity, chipsOpacity, listY]);
 	const listMax = () => {
 		"worklet";
 		const viewport = bodyH.value - heightAt(progress.value, rows.value, bodyH.value);
@@ -317,7 +335,7 @@ export default function CalendarScreen() {
 			});
 	// Built once — rebuilding a gesture mid-drag (the drag itself re-renders) loses its callbacks
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-	const calendarScroll = useMemo(() => makeScroll(), []);
+	const calendarScroll = useMemo(() => makeScroll().enabled(!wide), [wide]);
 	// eslint-disable-next-line react-hooks/exhaustive-deps
 	const listScrollGesture = useMemo(() => makeScroll(), []);
 	// Each day page's height, by date. A day swiped in keeps its views (the pager keys pages by
@@ -367,6 +385,11 @@ export default function CalendarScreen() {
 		setPopupDate(null);
 	}, [selectDate]);
 
+	// Unfolded with a day's popup open: its list is on the right now
+	useEffect(() => {
+		if (wide && popupDateRef.current) closePopup();
+	}, [wide, closePopup]);
+
 	// The list no longer swipes between days (that stole the sideways drag the bottom tabs
 	// need). A tapped date's cards slide in instead, from the side the new day lies on.
 	const daySwap = useSharedValue(0);
@@ -385,13 +408,15 @@ export default function CalendarScreen() {
 
 	// Mode read through a ref: a mode change must not hand every day cell a new onPress
 	// (that would re-render all three grids the moment a resize lands)
+	const wideRef = useRef(wide);
+	wideRef.current = wide;
 	const modeRef = useRef(mode);
 	modeRef.current = mode;
 	const onDayPress = useCallback(
 		(date: string) => {
 			selectDate(date);
 			// Full view has no list — the day opens in a popup instead
-			if (modeRef.current === CalendarMode.FULL) setPopupDate(date);
+			if (modeRef.current === CalendarMode.FULL && !wideRef.current) setPopupDate(date);
 		},
 		[selectDate],
 	);
@@ -485,6 +510,7 @@ export default function CalendarScreen() {
 	// Warm the selected day's info cards: their seasons (query-cached, the loader above then hits
 	// the cache) and stills (image cache), so a tapped card opens with its screenshot instead of
 	// waiting on both in turn. Settled days only — swiping through days doesn't fire requests
+	const { cardW: infoCardW } = useCarouselSize();
 	const queryClient = useQueryClient();
 	const selectedEpisodes = useMemo(() => episodesForDate(selected), [episodesForDate, selected]);
 	useEffect(() => {
@@ -504,8 +530,8 @@ export default function CalendarScreen() {
 					const urls = eps
 						.map((ep) => {
 							const still = season?.find((s) => s.episode === ep.episode)?.stillPath;
-							if (still) return tmdbStillUri(still, INFO_CARD_W);
-							return ep.backdropPath ? tmdbBackdropUri(ep.backdropPath, INFO_CARD_W) : null;
+							if (still) return tmdbStillUri(still, infoCardW);
+							return ep.backdropPath ? tmdbBackdropUri(ep.backdropPath, infoCardW) : null;
 						})
 						.filter((url): url is string => !!url);
 					if (urls.length) Image.prefetch(urls);
@@ -516,7 +542,7 @@ export default function CalendarScreen() {
 			cancelled = true;
 			clearTimeout(timer);
 		};
-	}, [selectedEpisodes, queryClient]);
+	}, [selectedEpisodes, queryClient, infoCardW]);
 	const openMovie = useCallback(
 		(ep: CalendarEpisode) => {
 			closePopup();
@@ -529,7 +555,7 @@ export default function CalendarScreen() {
 	// Most of the window, leaving the backdrop visible around it; capped on tall screens
 	const popupMaxH = Math.min(windowH * 0.65, 640);
 	// AnimatedModal's wide box (92%, at most 560) less the popup border
-	const popupW = Math.min(width * 0.92, 560) - 2;
+	const popupW = Math.min(windowW * 0.92, 560) - 2;
 	// Only the popup's own date moves while it's open: selecting the day as well re-rendered
 	// the three month grids and the day list in the middle of every slide (the stutter).
 	// The selection catches up when the popup closes.
@@ -576,6 +602,22 @@ export default function CalendarScreen() {
 		</Animated.View>
 	);
 
+	/** The picked day beside the month: scrolls by itself */
+	const sideList = c.loading ? (
+		<CalendarSkeleton />
+	) : (
+		<Animated.View style={[styles.body, daySwapStyle]}>
+			<DayHeader date={selected} />
+			<DayList
+				episodes={episodesForDate(selected)}
+				onOpenEpisode={openInfo}
+				onOpenMovie={openMovie}
+				collapseSignal={collapseSignal}
+				load={loadFor(selected)}
+			/>
+		</Animated.View>
+	);
+
 	const openYearModal = useCallback(() => {
 		c.setYearModalVisible(true);
 		setTimeout(() => {
@@ -592,77 +634,88 @@ export default function CalendarScreen() {
 		currentYear === new Date().getFullYear() ? monthName : `${monthName} ${currentYear}`;
 
 	return (
-		<View style={[styles.container, { paddingTop: top }]}>
-			<View style={styles.header}>
-				<TouchableOpacity onPress={openYearModal}>
-					<Text allowFontScaling={false} style={styles.monthTitle}>{title}</Text>
-				</TouchableOpacity>
-				{/* Today: the date over a TODAY label (fixed type size: the box is sized for it) */}
-				<TouchableOpacity
-					style={styles.todayButton}
-					onPress={c.resetToToday}
-					accessibilityLabel={`Go to today, ${Number(today.slice(8))}`}
-				>
-					<Text style={styles.todayButtonNumber} allowFontScaling={false}>
-						{Number(today.slice(8))}
-					</Text>
-					<Text style={styles.todayButtonLabel} allowFontScaling={false}>
-						TODAY
-					</Text>
-				</TouchableOpacity>
-			</View>
-			<View style={styles.weekdays}>
-				{WEEKDAY_LABELS.map((d, i) => (
-					<Text key={i} allowFontScaling={false} style={[styles.weekday, i === 6 && styles.sunday]}>
-						{d}
-					</Text>
-				))}
-			</View>
-
-			<View
-				style={styles.body}
-				onLayout={(e) => {
-					bodyH.value = e.nativeEvent.layout.height;
-					setBodyPx(e.nativeEvent.layout.height);
-					fullRowH.value = e.nativeEvent.layout.height / weeks.length;
-				}}
-			>
-				<View style={[styles.calendar, { height: bodyPx }]}>
-					<Pager
-						width={width}
-						index={
-							weekPaging ? dayNumber(weekStart(selected)) / 7 : currentYear * 12 + currentMonth
-						}
-						keyFor={(offset) => {
-							if (weekPaging) return `w${weekStart(addDays(selected, offset * 7))}`;
-							const m = shiftMonth(currentYear, currentMonth, offset);
-							return `m${m.year}-${m.month}`;
-						}}
-						renderPage={renderCalendarPage}
-						onPage={onCalendarPage}
-						race={calendarScroll}
-						style={styles.body}
-					/>
+		<View style={[styles.container, styles.pages, { paddingTop: top }]}>
+			<View style={styles.body}>
+				<View style={styles.header}>
+					<TouchableOpacity onPress={openYearModal}>
+						<Text allowFontScaling={false} style={styles.monthTitle}>
+							{title}
+						</Text>
+					</TouchableOpacity>
+					{/* Today: the date over a TODAY label (fixed type size: the box is sized for it) */}
+					<TouchableOpacity
+						style={styles.todayButton}
+						onPress={c.resetToToday}
+						accessibilityLabel={`Go to today, ${Number(today.slice(8))}`}
+					>
+						<Text style={styles.todayButtonNumber} allowFontScaling={false}>
+							{Number(today.slice(8))}
+						</Text>
+						<Text style={styles.todayButtonLabel} allowFontScaling={false}>
+							TODAY
+						</Text>
+					</TouchableOpacity>
+				</View>
+				<View style={styles.weekdays}>
+					{WEEKDAY_LABELS.map((d, i) => (
+						<Text
+							key={i}
+							allowFontScaling={false}
+							style={[styles.weekday, i === 6 && styles.sunday]}
+						>
+							{d}
+						</Text>
+					))}
 				</View>
 
-				<Animated.View
-					style={[styles.listArea, { height: Math.max(0, bodyPx - ROW_MONTH) }, listStyle]}
+				<View
+					style={styles.body}
+					onLayout={(e) => {
+						bodyH.value = e.nativeEvent.layout.height;
+						setBodyPx(e.nativeEvent.layout.height);
+						fullRowH.value = e.nativeEvent.layout.height / weeks.length;
+					}}
 				>
-					{/* Skeleton only until the shown month has data (cached or built) — not for neighbours */}
-					{c.loading ? (
-						<CalendarSkeleton />
-					) : (
-						// Vertical drag only (it scrolls the list / resizes the grid). Sideways drags
-						// fail it and reach the bottom tab pager, so Calendar ↔ Search swiping works.
-						<GestureDetector gesture={listScrollGesture}>
-							<Animated.View style={[styles.body, daySwapStyle]}>{dayPage}</Animated.View>
-						</GestureDetector>
+					<View style={[styles.calendar, { height: bodyPx }]}>
+						<Pager
+							width={width}
+							index={
+								weekPaging ? dayNumber(weekStart(selected)) / 7 : currentYear * 12 + currentMonth
+							}
+							keyFor={(offset) => {
+								if (weekPaging) return `w${weekStart(addDays(selected, offset * 7))}`;
+								const m = shiftMonth(currentYear, currentMonth, offset);
+								return `m${m.year}-${m.month}`;
+							}}
+							renderPage={renderCalendarPage}
+							onPage={onCalendarPage}
+							race={calendarScroll}
+							style={styles.body}
+						/>
+					</View>
+
+					{!wide && (
+						<Animated.View
+							style={[styles.listArea, { height: Math.max(0, bodyPx - ROW_MONTH) }, listStyle]}
+						>
+							{/* Skeleton only until the shown month has data (cached or built) — not for neighbours */}
+							{c.loading ? (
+								<CalendarSkeleton />
+							) : (
+								// Vertical drag only (it scrolls the list / resizes the grid). Sideways drags
+								// fail it and reach the bottom tab pager, so Calendar ↔ Search swiping works.
+								<GestureDetector gesture={listScrollGesture}>
+									<Animated.View style={[styles.body, daySwapStyle]}>{dayPage}</Animated.View>
+								</GestureDetector>
+							)}
+						</Animated.View>
 					)}
-				</Animated.View>
+				</View>
 			</View>
+			{wide && <View style={styles.body}>{sideList}</View>}
 
 			{/* Full view: tapping a day shows its cards in a popup */}
-			<AnimatedModal visible={!!popupDate} onClose={closePopup} wide>
+			<AnimatedModal visible={!!popupDate && !wide} onClose={closePopup} wide>
 				{popupDate && (
 					// Own gesture root: a Modal renders outside the app's. The rounded box is a plain View
 					// inside it — on Android the root's native view ignores borderRadius / overflow, so

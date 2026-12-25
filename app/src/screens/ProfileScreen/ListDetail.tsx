@@ -1,13 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
-import {
-	View,
-	Text,
-	FlatList,
-	TouchableOpacity,
-	StyleSheet,
-	Alert,
-	useWindowDimensions,
-} from "react-native";
+import React, { useCallback, useEffect, useState, type RefObject } from "react";
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert } from "react-native";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,6 +18,7 @@ import ListMenuSheet from "./ListMenuSheet";
 import { shareListsExport } from "../../services/customListsFiles";
 import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { moveElement, sameItemOrder, titleCount } from "../../utils";
+import { usePaneWidth, useWide } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles, tint } from "../../theme";
 import { ListGridCard, ListItemPreview, ListRow, ReorderRow } from "./ListItemViews";
 import { useSearchActions } from "../SearchScreen/useSearchActions";
@@ -41,9 +34,16 @@ const FADE_HEIGHT = spacing.lg;
 const topFade = () => [colors.background, tint(colors.background, 0)] as const;
 /** Grid view is Search's result grid */
 const COLUMNS = 2;
+/** Across both pages of an open foldable */
+const WIDE_COLUMNS = 4;
+
+const padRow = (items: CustomListItem[], columns: number): (CustomListItem | null)[] => {
+	const short = (columns - (items.length % columns)) % columns;
+	return short ? [...items, ...Array<null>(short).fill(null)] : items;
+};
 
 /** Empty list art (transparent PNG, width / height) */
-const EMPTY_ART = require("../../../assets/list-empty.png");
+const EMPTY_ART = require("../../../assets/list-empty.webp");
 const EMPTY_ART_RATIO = 1300 / 1500;
 /** A drawer / sheet is closing under the next one: wait so iOS never sees two modals at once */
 const MODAL_HANDOFF_MS = 350;
@@ -59,11 +59,37 @@ const RENAME_ERRORS = {
  * list / remove / export); the reorder button switches to pick-up-and-drop mode.
  */
 export default function ListDetailScreen() {
-	const navigation = useNavigation<Nav>();
-	const swipeBack = useSwipeBackPop(navigation);
 	const { listId } = useRoute<RouteProp<ProfileStackParamList, Route.LIST_DETAIL>>().params;
+	return <ListDetailView listId={listId} />;
+}
+
+/** What the Lists page can do to the list it shows beside the others */
+export interface ListDetailControls {
+	view: CustomListView;
+	toggleView: () => void;
+	startReorder: () => void;
+}
+
+/** A list's titles: its own page, or (`beside`) the right half of the Lists page on an open foldable */
+export function ListDetailView({
+	listId,
+	beside = false,
+	controls,
+	onReordering,
+}: Readonly<{
+	listId: string;
+	/** No bars of its own: the Lists page's ⋮ has their buttons */
+	beside?: boolean;
+	controls?: RefObject<ListDetailControls | null>;
+	/** Dragging titles about: the page must not swipe back */
+	onReordering?: (reordering: boolean) => void;
+}>) {
+	const navigation = useNavigation<Nav>();
+	const wide = useWide();
+	const columns = wide && !beside ? WIDE_COLUMNS : COLUMNS;
+	const swipeBack = useSwipeBackPop(navigation);
 	const { top } = useSafeAreaInsets();
-	const { width } = useWindowDimensions();
+	const width = usePaneWidth();
 	const user = useAuthStore((s) => s.user);
 	const { lists, loading, renameList, deleteList, removeFromList, reorderItems } = useCustomLists(
 		user?.uid,
@@ -94,13 +120,16 @@ export default function ListDetailScreen() {
 
 	// Deleted (here or on another device): nothing left to show
 	useEffect(() => {
-		if (!loading && !list) goBack();
-	}, [loading, list, goBack]);
+		if (!loading && !list && !beside) goBack();
+	}, [loading, list, goBack, beside]);
+	useEffect(() => onReordering?.(reordering), [reordering, onReordering]);
 
 	const emptyArtWidth = Math.min(width * 0.6, 260);
 
 	if (!list) return null;
 
+	const toggleView = () =>
+		setView(view === CustomListView.GRID ? CustomListView.LIST : CustomListView.GRID);
 	const dirty = reordering && !sameItemOrder(draft, list.items);
 	const openTitle = (item: CustomListItem) =>
 		navigation.navigate(Route.SHOW_DETAIL, { tmdbId: item.tmdbId, mediaType: item.mediaType });
@@ -122,6 +151,7 @@ export default function ListDetailScreen() {
 		setDraft(list.items);
 		setReordering(true);
 	};
+	if (controls) controls.current = { view, toggleView, startReorder };
 	const saveReorder = async () => {
 		if (!dirty || saving || !requireOnline()) return;
 		setSaving(true);
@@ -162,22 +192,26 @@ export default function ListDetailScreen() {
 			]
 		: [];
 
-	return (
-		<SwipeBackView onBack={goBack} disabled={reordering} {...swipeBack} style={styles.container}>
-			<View style={[styles.topBar, { paddingTop: top + 8 }]}>
-				<CircleBackButton tone={CircleButtonTone.SURFACE_LIGHT} onPress={goBack} />
-				<Text allowFontScaling={false} style={styles.title} numberOfLines={1}>
-					{list.name}
-				</Text>
-				{/* Rename / share / delete behind one ⋮, as on the Lists page */}
-				<TouchableOpacity
-					onPress={() => setMenuOpen(true)}
-					hitSlop={8}
-					accessibilityLabel="List options"
-				>
-					<Ionicons name="ellipsis-vertical" size={24} color={colors.text} />
-				</TouchableOpacity>
-			</View>
+	const page = (
+		<>
+			{beside ? (
+				<View style={{ height: top + 8 }} />
+			) : (
+				<View style={[styles.topBar, { paddingTop: top + 8 }]}>
+					<CircleBackButton tone={CircleButtonTone.SURFACE_LIGHT} onPress={goBack} />
+					<Text allowFontScaling={false} style={styles.title} numberOfLines={1}>
+						{list.name}
+					</Text>
+					{/* Rename / share / delete behind one ⋮, as on the Lists page */}
+					<TouchableOpacity
+						onPress={() => setMenuOpen(true)}
+						hitSlop={8}
+						accessibilityLabel="List options"
+					>
+						<Ionicons name="ellipsis-vertical" size={24} color={colors.text} />
+					</TouchableOpacity>
+				</View>
+			)}
 
 			{reordering ? (
 				<View style={styles.subBar}>
@@ -198,7 +232,7 @@ export default function ListDetailScreen() {
 						<HiCheck size={28} color={dirty ? colors.accent : colors.textMuted} />
 					</TouchableOpacity>
 				</View>
-			) : (
+			) : beside ? null : (
 				<View style={styles.subBar}>
 					<Text style={[styles.count, styles.countGrow]} numberOfLines={1}>
 						{titleCount(list.items.length)} · long-press for options
@@ -213,9 +247,7 @@ export default function ListDetailScreen() {
 						</TouchableOpacity>
 					)}
 					<TouchableOpacity
-						onPress={() =>
-							setView(view === CustomListView.GRID ? CustomListView.LIST : CustomListView.GRID)
-						}
+						onPress={toggleView}
 						hitSlop={8}
 						accessibilityLabel={view === CustomListView.GRID ? "Show as list" : "Show as grid"}
 					>
@@ -262,14 +294,14 @@ export default function ListDetailScreen() {
 				<View style={styles.listArea}>
 					{view === CustomListView.GRID ? (
 						<FlatList
-							key="grid"
-							// An odd count ends on a spacer cell: a lone last card is flex: 1 and would
-							// stretch across both columns
-							data={list.items.length % COLUMNS ? [...list.items, null] : list.items}
+							key={`grid${columns}`}
+							// A short last row is filled up with spacer cells: its cards are flex: 1 and would
+							// stretch across the empty columns
+							data={padRow(list.items, columns)}
 							keyExtractor={(item, index) =>
 								item ? `${item.mediaType}_${item.tmdbId}` : `spacer_${index}`
 							}
-							numColumns={COLUMNS}
+							numColumns={columns}
 							columnWrapperStyle={searchStyles.row}
 							contentContainerStyle={[searchStyles.grid, styles.gridContent]}
 							renderItem={({ item }) =>
@@ -413,12 +445,17 @@ export default function ListDetailScreen() {
 				confirmLabel="Remove"
 				onConfirm={() => {
 					if (!requireOnline()) return;
-					if (removeTarget) removeFromList(
-listId, removeTarget.tmdbId, removeTarget.mediaType);
+					if (removeTarget) removeFromList(listId, removeTarget.tmdbId, removeTarget.mediaType);
 					setRemoveTarget(null);
 				}}
 				onClose={() => setRemoveTarget(null)}
 			/>
+		</>
+	);
+	if (beside) return <View style={styles.container}>{page}</View>;
+	return (
+		<SwipeBackView onBack={goBack} disabled={reordering} {...swipeBack} style={styles.container}>
+			{page}
 		</SwipeBackView>
 	);
 }
