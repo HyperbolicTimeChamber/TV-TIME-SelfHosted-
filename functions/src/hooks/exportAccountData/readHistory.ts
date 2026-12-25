@@ -2,8 +2,6 @@ import { FieldPath, type Firestore } from "firebase-admin/firestore";
 import { EXPORT_EPISODE_PAGE, FIRESTORE_IN_LIMIT } from "../../shared/enums";
 
 type Doc = FirebaseFirestore.QueryDocumentSnapshot;
-/** Watched-movie docs fetched per getAll */
-const GET_ALL_CHUNK = 300;
 /** Called between reads: throws when the export was cancelled */
 type Checkpoint = () => Promise<void>;
 
@@ -46,14 +44,15 @@ async function episodesOf(
 
 /**
  * The watch history an export carries: `all` = the whole account (every watched episode and
- * movie, tracked or not); otherwise only these shows' episodes and these movies
+ * movie, tracked or not); otherwise only these shows' episodes and these movies. Movies are
+ * matched by their tmdbId field: the app names those docs "{tmdbId}", older imports "movie_{tmdbId}"
  */
 export async function readHistory(
   db: Firestore,
   uid: string,
   all: boolean,
   showIds: number[],
-  movieDocIds: string[],
+  movieIds: number[],
   checkpoint: Checkpoint,
 ): Promise<{ episodes: Doc[]; movies: FirebaseFirestore.DocumentSnapshot[] }> {
   const episodes = all
@@ -61,17 +60,17 @@ export async function readHistory(
     : await episodesOf(db, uid, showIds, checkpoint);
   await checkpoint();
   const moviesCol = db.collection(`users/${uid}/watchedMovies`);
-  let movies: FirebaseFirestore.DocumentSnapshot[];
+  let movies: FirebaseFirestore.DocumentSnapshot[] = [];
   if (all) {
     movies = (await moviesCol.get()).docs;
-  } else if (movieDocIds.length > 0) {
-    movies = [];
-    for (let i = 0; i < movieDocIds.length; i += GET_ALL_CHUNK) {
-      const refs = movieDocIds.slice(i, i + GET_ALL_CHUNK).map((id) => moviesCol.doc(id));
-      movies.push(...(await db.getAll(...refs)).filter((d) => d.exists));
-    }
   } else {
-    movies = [];
+    for (let i = 0; i < movieIds.length; i += FIRESTORE_IN_LIMIT) {
+      const snap = await moviesCol.where("tmdbId", "in", movieIds.slice(i, i + FIRESTORE_IN_LIMIT)).get();
+      movies.push(...snap.docs);
+    }
   }
+  // "movie_" docs first: a restore keeps the last doc per film, and the app's own is the newer
+  const older = (d: FirebaseFirestore.DocumentSnapshot) => Number(d.id.startsWith("movie_"));
+  movies = [...movies].sort((a, b) => older(b) - older(a));
   return { episodes, movies };
 }
