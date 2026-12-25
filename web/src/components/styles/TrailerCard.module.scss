@@ -1,14 +1,14 @@
 @use "../../theme/tokens" as *;
 
-/* As wide as the stats bar */
+/* In line with the description and Where to Watch (8px) */
 .card {
 	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 100%;
+	width: calc(100% - 16px);
 	aspect-ratio: 16 / 9;
-	margin-top: 24px;
+	margin: 24px 8px 0;
 	padding: 0;
 	border: none;
 	border-radius: 12px;
