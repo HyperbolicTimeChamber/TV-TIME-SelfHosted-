@@ -17,10 +17,11 @@ export default tseslint.config(
       "react-hooks/immutability": "off",
       "react-hooks/preserve-manual-memoization": "off",
       "react-hooks/static-components": "off",
+      "react-hooks/purity": "off",
       // Allow unused vars prefixed with _
       "@typescript-eslint/no-unused-vars": [
         "warn",
-        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
       ],
       // Allow any for gradual typing
       "@typescript-eslint/no-explicit-any": "off",

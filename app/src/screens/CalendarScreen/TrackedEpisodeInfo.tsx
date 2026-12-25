@@ -29,7 +29,6 @@ export default function TrackedEpisodeInfo({ episode, onShowPress, onClose, onUn
 		<Opener
 			key={`${episode.tmdbShowId}_${episode.season}_${episode.episode}`}
 			episode={episode}
-			show={show}
 			season={season}
 			episodesBySeason={episodesBySeason}
 			watchlistItem={watchlistItem}
@@ -52,7 +51,6 @@ function Unavailable({ ready, onUnavailable }: { ready: boolean; onUnavailable: 
 
 function Opener({
 	episode,
-	show,
 	season,
 	episodesBySeason,
 	watchlistItem,
@@ -62,8 +60,9 @@ function Opener({
 	onClose,
 	onUnavailable,
 }: Props & {
-	show: NonNullable<ReturnType<typeof useShowDetailActions>["show"]>;
-	season: NonNullable<NonNullable<typeof show.seasons>[number]>;
+	season: NonNullable<
+		NonNullable<NonNullable<ReturnType<typeof useShowDetailActions>["show"]>["seasons"]>[number]
+	>;
 	episodesBySeason: ReturnType<typeof useShowDetailActions>["episodesBySeason"];
 	watchlistItem: any;
 	trackingLoading: boolean;
