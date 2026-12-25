@@ -65,7 +65,7 @@ const NAME_ERRORS = {
 /**
  * "Add to List" (app AddToListSheet): click the lists a title belongs to (each click saves at
  * once), or make a new one with it inside. A list is a bookmark — this never starts tracking the
- * title. The title's logo on top, a New List button, then the lists (cover, name,
+ * title. The title's logo on top, a New List link under it, then the lists (cover, name,
  * count) with the search cards' bookmark badge.
  */
 export default function AddToListSheet({ entry, onClose, hideCounts = false }: Props) {
@@ -259,11 +259,16 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: P
 						<SheetHeader
 							title={entry.title}
 							heading={ADD_TO_LIST_HEADING}
-							subtitle={ADD_TO_LIST_SUBTITLE}
 							tmdbId={entry.tmdbId}
 							mediaType={entry.mediaType}
 							centered
 						/>
+						<div className={styles.introRow}>
+							<span className={styles.intro}>{ADD_TO_LIST_SUBTITLE}</span>
+							<button type="button" className={styles.newList} onClick={() => startNaming()}>
+								New List
+							</button>
+						</div>
 						<div className={styles.divider} />
 						{/* The heading scrolls away with the lists; they run off the bottom edge and,
 						    scrolled to the end, a nav-bar-high gap closes them. The sheet drags from
@@ -283,11 +288,6 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: P
 								</div>
 							) : (
 								<>
-									<button type="button" className={styles.newList} onClick={() => startNaming()}>
-										<IoAdd size={20} />
-										New List
-									</button>
-
 									{/* Only when it holds the title already: nothing to show for a title in no list */}
 									{saved.length > 0 && (
 										<>
