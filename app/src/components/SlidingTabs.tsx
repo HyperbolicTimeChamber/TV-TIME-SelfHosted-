@@ -74,7 +74,10 @@ export default function SlidingTabs({ tabs, activeKey, onTabPress, style }: Prop
 					onLayout={handleLayout(index)}
 					activeOpacity={0.7}
 				>
-					<Text style={[styles.tabText, tab.key === activeKey && styles.tabTextActive]}>
+					<Text
+						allowFontScaling={false}
+						style={[styles.tabText, tab.key === activeKey && styles.tabTextActive]}
+					>
 						{tab.label}
 					</Text>
 				</TouchableOpacity>

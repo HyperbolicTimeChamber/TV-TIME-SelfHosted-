@@ -90,7 +90,11 @@ function TabLabel({
 		),
 		opacity: pressedTab.value === tabIndex ? PRESSED_OPACITY : 1,
 	}));
-	return <Animated.Text style={[styles.tabLabel, animated]}>{label}</Animated.Text>;
+	return (
+		<Animated.Text allowFontScaling={false} style={[styles.tabLabel, animated]}>
+			{label}
+		</Animated.Text>
+	);
 }
 
 export default function HomeScreen() {

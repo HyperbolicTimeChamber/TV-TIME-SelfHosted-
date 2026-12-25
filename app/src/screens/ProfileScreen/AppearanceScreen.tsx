@@ -48,7 +48,7 @@ export default function AppearanceScreen() {
 			<ScrollView style={{ paddingTop: top }}>
 				<View style={styles.headerRow}>
 					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text style={styles.headerTitle}>Appearance</Text>
+					<Text allowFontScaling={false} style={styles.headerTitle}>Appearance</Text>
 					<View style={styles.headerSpacer} />
 				</View>
 

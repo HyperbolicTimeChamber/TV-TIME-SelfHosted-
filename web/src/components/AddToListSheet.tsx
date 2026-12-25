@@ -65,7 +65,7 @@ const NAME_ERRORS = {
 /**
  * "Add to List" (app AddToListSheet): click the lists a title belongs to (each click saves at
  * once), or make a new one with it inside. A list is a bookmark — this never starts tracking the
- * title. The title's logo on top, a Lists heading with New list, then the lists (cover, name,
+ * title. The title's logo on top, a New List button, then the lists (cover, name,
  * count) with the search cards' bookmark badge.
  */
 export default function AddToListSheet({ entry, onClose, hideCounts = false }: Props) {
@@ -283,18 +283,16 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: P
 								</div>
 							) : (
 								<>
+									<button type="button" className={styles.newList} onClick={() => startNaming()}>
+										<IoAdd size={20} />
+										New List
+									</button>
+
 									{/* Only when it holds the title already: nothing to show for a title in no list */}
 									{saved.length > 0 && (
 										<>
 											<div className={styles.heading}>
 												<span className={styles.headingText}>In Lists</span>
-												<button
-													type="button"
-													className={styles.newList}
-													onClick={() => startNaming()}
-												>
-													New List
-												</button>
 											</div>
 											{saved.map(renderRow)}
 										</>

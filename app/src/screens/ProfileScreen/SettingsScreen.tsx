@@ -328,7 +328,7 @@ export default function SettingsScreen() {
 			>
 				<View style={styles.headerRow}>
 					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text style={styles.headerTitle}>Settings</Text>
+					<Text allowFontScaling={false} style={styles.headerTitle}>Settings</Text>
 					<View style={styles.headerSpacer} />
 				</View>
 				<View style={styles.section}>

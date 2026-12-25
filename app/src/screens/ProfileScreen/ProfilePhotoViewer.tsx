@@ -134,7 +134,7 @@ export default function ProfilePhotoViewer({
 				>
 					<Ionicons name="arrow-back" size={24} color={WHITE} />
 				</Pressable>
-				<Text style={styles.headerName} numberOfLines={1}>
+				<Text allowFontScaling={false} style={styles.headerName} numberOfLines={1}>
 					{name}
 				</Text>
 				<Pressable

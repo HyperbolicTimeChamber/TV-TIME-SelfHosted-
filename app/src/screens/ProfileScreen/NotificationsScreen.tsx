@@ -237,7 +237,7 @@ export default function NotificationsScreen() {
 			<ScrollView style={{ paddingTop: top }} contentContainerStyle={styles.scrollContent}>
 				<View style={styles.headerRow}>
 					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text style={styles.headerTitle}>Notifications</Text>
+					<Text allowFontScaling={false} style={styles.headerTitle}>Notifications</Text>
 					<View style={styles.headerSpacer} />
 				</View>
 

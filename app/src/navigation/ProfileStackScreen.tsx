@@ -79,7 +79,7 @@ export default function ProfileStackScreen() {
 			<ProfileStack.Screen
 				name={Route.IMPORT_DATA}
 				component={ImportDataScreen}
-				options={{ headerTitle: "Import Data" }}
+				options={{ title: "Import Data" }}
 			/>
 			<ProfileStack.Screen
 				name={Route.SHOW_DETAIL}

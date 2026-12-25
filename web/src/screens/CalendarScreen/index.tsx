@@ -13,7 +13,7 @@ import { formatAirTime } from "@app/utils/airTime";
 import {
 	groupCalendarDay,
 	episodeCountLabel,
-	seasonRangeLabel,
+	groupSubtitle,
 	calendarEpisodeInfo,
 } from "@app/utils/calendarGroups";
 import { getCachedCatalogShow } from "@app/hooks/useWatchlist";
@@ -146,9 +146,9 @@ function DayCard({ ep, groupEps, expanded, child, onClick }: DayCardProps) {
 				{isMovie ? (
 					<span className={styles.movieBadge}>MOVIE</span>
 				) : (
-					// Collapsed show: its season(s) where an episode name would be; count is in the square
+					// Collapsed show: its season + episodes (Exx–Exx) where an episode name would be; count is in the square
 					<span className={styles.epTitle}>
-						{groupEps ? seasonRangeLabel(groupEps) : ep.episodeTitle}
+						{groupEps ? groupSubtitle(groupEps) : ep.episodeTitle}
 					</span>
 				)}
 			</span>

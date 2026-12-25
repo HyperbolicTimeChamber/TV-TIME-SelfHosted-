@@ -367,7 +367,11 @@ export default function SearchScreen() {
 								onPress={openSearchInput}
 								activeOpacity={0.7}
 							>
-								<Text style={[styles.searchInput, { color: colors.textMuted }]} numberOfLines={1}>
+								<Text
+									allowFontScaling={false}
+									style={[styles.searchInput, { color: colors.textMuted }]}
+									numberOfLines={1}
+								>
 									{submittedQuery || "Search Shows & Movies"}
 								</Text>
 							</TouchableOpacity>
