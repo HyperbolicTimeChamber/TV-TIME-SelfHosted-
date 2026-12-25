@@ -15,6 +15,7 @@ import DetailBackdrop from "./DetailBackdrop";
 import ActionPills from "./ActionPills";
 import DetailCredits from "./DetailCredits";
 import WhereToWatch from "../../components/WhereToWatch";
+import TrailerCard from "../../components/TrailerCard";
 import CastRow from "../../components/CastRow";
 import LocalReleaseLine from "../../components/LocalReleaseLine";
 import { releaseStatLabel } from "../../utils/localRelease";
@@ -121,6 +122,7 @@ export default function ShowDetailScreen() {
 	// The directors' photos for the credits (every extras section reads the same query)
 	const { data: extras, isPending: extrasPending } = useTitleExtras(tmdbId, mediaType);
 	const extrasSlow = useSlowPending(extrasPending && tmdbId > 0);
+	const [trailerPlaying, setTrailerPlaying] = useState(false);
 	const insets = useSafeAreaInsets();
 	// "Add to List" button (next to Share): blue once the title is in any list
 	const userId = useAuthStore((s) => s.user?.uid);
@@ -216,7 +218,13 @@ export default function ShowDetailScreen() {
 
 	return (
 		// Right swipe anywhere → back, the screen underneath showing through (transparent modal route)
-		<SwipeBackView onBack={handleBack} {...swipeBack} style={styles.container}>
+		<SwipeBackView
+			onBack={handleBack}
+			{...swipeBack}
+			// Dragging the trailer's seek bar isn't a swipe back
+			disabled={trailerPlaying}
+			style={styles.container}
+		>
 			{/* The poster runs under the status bar: light icons on it, whatever the theme */}
 			<StatusBar style={pastPoster && isLightTheme() ? "dark" : "light"} />
 			<Reanimated.ScrollView
@@ -318,6 +326,12 @@ export default function ShowDetailScreen() {
 						{whereToWatch}
 						{/* One note for every extras section (they share one query), under the first: Where to Watch */}
 						{extrasSlow && <SlowLoadNote />}
+						<TrailerCard
+							tmdbId={tmdbId}
+							mediaType={mediaType}
+							title={title ?? ""}
+							onPlayingChange={setTrailerPlaying}
+						/>
 
 						{mediaType === MediaType.MOVIE && (
 							<LocalReleaseLine

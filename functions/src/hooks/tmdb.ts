@@ -5,6 +5,7 @@ import {
   MediaType,
   TMDB_BASE,
   ENDED_STATUSES,
+  TRAILER_LANGUAGES,
 } from "../shared/enums";
 import {
   applyAirStamps,
@@ -12,6 +13,7 @@ import {
   lookupTvmazeId,
   needsAirStamps,
 } from "./tvmaze";
+import { trailerFields } from "./titleExtras/trailers";
 import {
   CatalogShow,
   CatalogSeason,
@@ -167,9 +169,10 @@ export async function fetchShowFromTMDB(
       api_key: apiKey,
       append_to_response:
         mediaType === MediaType.MOVIE
-          ? "credits,images,keywords"
-          : "images,external_ids,keywords",
+          ? "credits,images,keywords,videos"
+          : "images,external_ids,keywords,videos",
       include_image_language: "en,null",
+      include_video_language: TRAILER_LANGUAGES,
     },
   });
 
@@ -265,6 +268,7 @@ export async function fetchShowFromTMDB(
     countries: countryCodes(data.origin_country),
     studios: studioNames(data.networks, data.production_companies),
     logoPath: pickLogo(data.images?.logos),
+    ...trailerFields(data.videos?.results, mediaType, data.original_language),
     ...(mediaType === MediaType.TV ? { tvmazeId } : {}),
     ...(mediaType === MediaType.MOVIE && data.credits?.crew
       ? {

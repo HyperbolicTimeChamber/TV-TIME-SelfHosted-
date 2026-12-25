@@ -328,6 +328,31 @@ export const COUNTRY_LOOKUP_TIMEOUT_MS = 3000;
 export const USER_REGION_TTL_MS = 24 * 60 * 60 * 1000;
 /** A title's extras change rarely: a CF answer is reused this long in a session */
 export const TITLE_EXTRAS_STALE_MS = 24 * 60 * 60 * 1000;
+/** Info page trailer. "None" is asked again after this long (functions TRAILERS_EMPTY_RECHECK_MS) */
+export const TRAILERS_EMPTY_RECHECK_MS = 7 * 24 * 60 * 60 * 1000;
+/** A YouTube video id (functions TRAILER_KEY) */
+export const TRAILER_KEY = /^[\w-]{6,20}$/;
+/** Who the player's page is from: YouTube refuses a web view that doesn't say, and wants the app's id as the domain */
+export const TRAILER_PLAYER_ORIGIN = "https://com.tvtimerevived.app";
+export const YOUTUBE_EMBED_URL = "https://www.youtube.com/embed/";
+export const YOUTUBE_IFRAME_API_URL = "https://www.youtube.com/iframe_api";
+export const YOUTUBE_ANDROID_PACKAGE = "com.google.android.youtube";
+/** The player not up after this long → "Open in YouTube" */
+export const TRAILER_GIVE_UP_MS = 15000;
+export enum TrailerState {
+	IDLE = "idle",
+	PLAYING = "playing",
+	/** Nothing can play here: the card opens YouTube */
+	BLOCKED = "blocked",
+}
+/** What the player's page tells the app */
+export enum TrailerEvent {
+	READY = "ready",
+	ERROR = "error",
+	OFFLINE = "offline",
+	FULLSCREEN = "fullscreen",
+	INLINE = "inline",
+}
 /** A just-added movie's credits are fetched in the background; after this the info page stops showing credit placeholders */
 export const CREDITS_GIVE_UP_MS = 10000;
 /** An info page's extras still loading after this long: one "taking longer than usual" note appears (the call is never aborted) */

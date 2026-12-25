@@ -30,6 +30,7 @@ import { appIntentLink, isAndroidBrowser, useLatestApkUrl } from "../../utils/de
 import styles from "./styles/ShowDetailScreen.module.scss";
 import { cssVars, px } from "../../utils/cssVars";
 import WhereToWatch from "../../components/WhereToWatch";
+import TrailerCard from "../../components/TrailerCard";
 import CastRow from "../../components/CastRow";
 import LocalReleaseLine from "../../components/LocalReleaseLine";
 import PhotoTrigger from "../../components/PhotoViewer";
@@ -305,6 +306,7 @@ export default function ShowDetailScreen() {
 				{whereToWatch}
 				{/* One note for every extras section (they share one query), under the first: Where to Watch */}
 				{extrasSlow && <SlowLoadNote />}
+				<TrailerCard tmdbId={tmdbId} mediaType={mediaType} title={d.title ?? ""} />
 
 				{mediaType === MediaType.MOVIE && (
 					<LocalReleaseLine

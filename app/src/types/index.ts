@@ -21,6 +21,8 @@ export type {
 	Studio,
 	TitleCastPage,
 	TitleExtras,
+	Trailer,
+	TrailerFields,
 	RegionWatchProviders,
 	WatchProvider,
 	PhotoSubject,

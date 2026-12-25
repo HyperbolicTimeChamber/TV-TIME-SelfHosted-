@@ -97,6 +97,18 @@ export interface CrewMember {
 	imdbId?: string | null;
 }
 
+/** A YouTube trailer: `key` is the video's id */
+export interface Trailer {
+	key: string;
+	name: string;
+}
+
+/** Best first (the second is a spare); empty = there were none when last asked (epoch ms) */
+export interface TrailerFields {
+	trailers?: Trailer[];
+	trailersCheckedAt?: number;
+}
+
 /** What the titleExtras CF answers (functions TitleExtras) */
 export interface TitleExtras {
 	/** Featured: a movie's leads / a show's regulars */
@@ -110,6 +122,9 @@ export interface TitleExtras {
 	writers: CrewMember[];
 	studios: Studio[];
 	providers: RegionWatchProviders;
+	/** Absent from a server older than these fields */
+	trailers?: Trailer[];
+	trailersCheckedAt?: number;
 }
 
 /** One page of the full cast (functions TitleCastPage) */
@@ -119,7 +134,7 @@ export interface TitleCastPage {
 	hasMore: boolean;
 }
 
-export interface CatalogShow {
+export interface CatalogShow extends TrailerFields {
 	/** Info page extras (titleExtras CF) — empty lists mean TMDB has none. Featured cast: */
 	cast?: CastMember[];
 	/** Everyone in the full cast (paged in the View All sheet) */
