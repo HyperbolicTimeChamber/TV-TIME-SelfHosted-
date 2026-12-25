@@ -34,7 +34,9 @@ export async function ensureCatalog(
 
   // Existing docs: one batched trackedBy write each (already read above) instead of a transaction
   const trackedByWrites: DocWrite[] = [];
-  const catalogTasks = matches.map((m) => async () => {
+  // Two entries of a file can be the same title: each is added to trackedBy (and counted) once
+  const titles = new Map(matches.map((m) => [showDocId(m.tmdbId, m.mediaType), m]));
+  const catalogTasks = [...titles.values()].map((m) => async () => {
     const showId = showDocId(m.tmdbId, m.mediaType);
     const showRef = db.doc(`shows/${showId}`);
 

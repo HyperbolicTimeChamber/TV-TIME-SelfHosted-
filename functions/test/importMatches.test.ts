@@ -199,3 +199,18 @@ test("a malformed episode entry is left out, not written to a path or failing th
     ],
   );
 });
+
+test("a title matched twice in one import counts its tracker once", async () => {
+  const written: unknown[] = [];
+  const db = {
+    doc: (path: string) => ({ path }),
+    getAll: async (...refs: unknown[]) =>
+      refs.map(() => ({ exists: true, data: () => ({ ...catalog(MediaType.TV, 60, "Drama"), trackedBy: [] }) })),
+    batch: () => ({ set: (_ref: unknown, data: unknown) => written.push(data), commit: async () => {} }),
+  } as unknown as FirebaseFirestore.Firestore;
+  const match: ImportMatch = { tmdbId: 1399, mediaType: MediaType.TV, status: WatchStatus.WATCHING };
+
+  await ensureCatalog(db, "u", "key", [match, { ...match }]);
+
+  assert.equal(written.length, 1);
+});
