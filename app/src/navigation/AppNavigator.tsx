@@ -189,10 +189,16 @@ function withoutNavigateHints(state: NavigationState): NavigationState {
 	};
 }
 
+/** After the whole app crashed: the next navigator opens on the watchlist, not on what broke */
+export function startAtWatchlist() {
+	savedNavState = { routes: [{ name: Route.SWIPE_TABS }] } as unknown as NavigationState;
+}
+
 function onNavStateChange(state?: NavigationState) {
 	savedNavState = state && withoutNavigateHints(state);
 	trackFocusedScreen();
 }
+
 export default function AppNavigator() {
 	// After a remount (theme change) the saved state is the truth: don't re-run the launch deep link
 	const remounted = savedNavState !== undefined;

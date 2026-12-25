@@ -1,6 +1,7 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { HomeStackParamList, Route } from "../types";
+import { crashLayout } from "./crashLayout";
 import { stackScreenOptions, swipeBackScreenOptions } from "./screenOptions";
 import HomeScreen from "../screens/HomeScreen";
 import ShowDetailScreen from "../screens/DetailScreens/ShowDetailScreen";
@@ -9,7 +10,7 @@ const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 
 export default function HomeStackScreen() {
 	return (
-		<HomeStack.Navigator screenOptions={stackScreenOptions}>
+		<HomeStack.Navigator screenOptions={stackScreenOptions} screenLayout={crashLayout}>
 			<HomeStack.Screen
 				name={Route.HOME_TABS}
 				component={HomeScreen}

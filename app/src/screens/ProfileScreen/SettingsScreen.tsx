@@ -564,6 +564,8 @@ export default function SettingsScreen() {
 function UpdateTestSection() {
 	const { release, simulation, simulate, clearSkip } = useUpdateStore();
 	const offered = offeredRelease({ release, simulation });
+	const [crash, setCrash] = useState(false);
+	if (crash) throw new Error("Test crash from Settings");
 	const row = (label: string, onPress: () => void, disabled = false) => (
 		<TouchableOpacity style={styles.row} onPress={onPress} disabled={disabled}>
 			<Text style={[styles.rowText, disabled && { opacity: 0.4 }]}>{label}</Text>
@@ -584,6 +586,7 @@ function UpdateTestSection() {
 			{row("Show Update Notification", () => offered && showUpdateNotification(offered), !offered)}
 			{row("Schedule Fake Airing In 2 Min", () => scheduleFakeAiring().catch(() => {}))}
 			{row("Send Sample Alerts", () => sendSampleAlerts().catch(() => {}))}
+			{row("Show Error Screen", () => setCrash(true))}
 		</View>
 	);
 }
