@@ -127,3 +127,40 @@ test("weekly sync: one call per title, Where to Watch, release date and trailer 
   assert.equal((await db.doc(`shows/tv_${show}`).get()).get("watchProviders").DE.providers.length, 1);
   assert.equal((await db.doc(`titleExtras/movie_${loose}`).get()).get("watchProviders").DE.providers.length, 1);
 });
+
+test("a second weekly sync with nothing new leaves the catalog docs alone", { skip }, async () => {
+  const { db, add, sync } = await setup();
+  const movie = ++id;
+  await add(movie, MediaType.MOVIE, "DE");
+  const ref = db.doc(`shows/movie_${movie}`);
+  await sync();
+  const first = (await ref.get()).updateTime!;
+  await sync();
+  assert.ok((await ref.get()).updateTime!.isEqual(first));
+  await ref.update({ title: "Old name" });
+  await sync();
+  assert.equal((await ref.get()).get("title"), "Paper Lanterns");
+});
+
+test("rebuilding Upcoming writes only the episodes that changed", { skip }, async () => {
+  const { db } = await setup();
+  const { rebuildUserUpcoming } = await import("../src/hooks/upcoming/rebuildUpcoming");
+  const [show, uid] = [++id, `up${id}`];
+  const ep = (episodeNumber: number, title: string) => ({ episodeNumber, title, airDate: "2999-01-0" + episodeNumber, overview: "", runtime: 30, stillPath: null });
+  const catalog = (...eps: object[]) =>
+    new Map([[`tv_${show}`, { tmdbId: show, mediaType: "tv", title: "Show", posterPath: null, status: "Returning Series", totalEpisodes: eps.length, seasons: [{ seasonNumber: 1, episodes: eps }] }]]) as never;
+  await db.doc(`users/${uid}/tracking/tv_${show}`).set({ tmdbId: show, mediaType: "tv", status: "watching", nextEpisode: { season: 1, episode: 1 } });
+  const col = db.collection(`users/${uid}/upcoming`);
+  const times = async () => new Map((await col.get()).docs.map((d) => [d.id, d.updateTime.toMillis() + "." + d.updateTime.nanoseconds]));
+  await rebuildUserUpcoming(db, uid, catalog(ep(1, "A"), ep(2, "B"), ep(3, "C")));
+  const before = await times();
+  assert.equal(before.size, 3);
+  await rebuildUserUpcoming(db, uid, catalog(ep(1, "A"), ep(2, "B"), ep(3, "C")));
+  assert.deepEqual(await times(), before);
+  // E2 renamed, E3 dropped, E4 new
+  await rebuildUserUpcoming(db, uid, catalog(ep(1, "A"), ep(2, "B2"), ep(4, "D")));
+  const after = await times();
+  assert.deepEqual([...after.keys()], [1, 2, 4].map((n) => `tv_${show}_S01E0${n}`));
+  assert.equal(after.get(`tv_${show}_S01E01`), before.get(`tv_${show}_S01E01`));
+  assert.equal((await col.doc(`tv_${show}_S01E02`).get()).get("episodeTitle"), "B2");
+});

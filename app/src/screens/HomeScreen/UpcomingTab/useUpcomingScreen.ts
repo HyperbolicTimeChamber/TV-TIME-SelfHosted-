@@ -78,6 +78,7 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 			ep.mediaType === MediaType.MOVIE ? MediaType.MOVIE : MediaType.TV,
 		);
 		if (catalog) {
+			const catalogGenres = catalog.genres?.length ? catalog.genres.join(", ") : null;
 			setDrawerShow({
 				tmdbId: catalog.tmdbId,
 				title: catalog.title,
@@ -90,8 +91,11 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 				totalEpisodes: catalog.totalEpisodes,
 				runtime: catalog.runtime,
 				voteAverage: catalog.voteAverage,
+				...(catalogGenres ? { genres: catalogGenres } : {}),
 			});
 			setDrawerVisible(true);
+			// The catalog has all the drawer shows: no TMDB call
+			if (catalogGenres && catalog.overview) return;
 
 			const apiKey = useAuthStore.getState().appTmdbApiKey;
 			if (apiKey) {

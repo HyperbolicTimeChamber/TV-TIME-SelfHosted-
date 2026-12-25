@@ -1,14 +1,15 @@
 import { useEffect } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { QueryKey } from "../types";
-import { getFirestore, collection, doc, getDocs } from "@react-native-firebase/firestore";
 import { onShowAdded, onShowRemoved } from "../utils";
+import { loadTrackedDocIds } from "./trackedIdsStore";
 
-/** Every tracked tmdbId (tv + movie). One tracking read per session, shared by Search + Calendar */
+/** Every tracked tmdbId (tv + movie), shared by Search + Calendar: the saved ids + what changed since */
 async function fetchTrackedIds(userId: string): Promise<Set<number>> {
-	const snapshot = await getDocs(collection(doc(getFirestore(), "users", userId), "tracking"));
 	const tracked = new Set<number>();
-	for (const d of snapshot.docs) tracked.add(Number(d.id.replace(/^(tv|movie)_/, "")));
+	for (const id of await loadTrackedDocIds(userId)) {
+		tracked.add(Number(id.replace(/^(tv|movie)_/, "")));
+	}
 	return tracked;
 }
 
