@@ -48,5 +48,5 @@ All settings are one JSON object (`NotifyPrefs`, `app/src/utils/notifyConfig.ts`
 ## Testing
 - Settings → Updates (test) → "Send Sample Alerts" posts one alert of every kind at once (from the saved titles) to check the styles.
 - Settings → Updates (test) → "Schedule Fake Airing In 2 Min", swipe the app away, the alert fires. Reboot the emulator: it still fires. `adb shell am force-stop` means no delivery by design.
-- `npm run test:alert-mark` (repo root, needs the Firebase CLI): "Mark watched" against the Auth + Firestore emulators with the real `firestore.rules`. Skipped in a plain `npm test`.
+- `npm run test:emulator` (repo root, needs the Firebase CLI): "Mark watched" against the Auth + Firestore emulators with the real `firestore.rules`. Skipped in a plain `npm test`.
 - `app/tests/alertChaos.test.ts`: random libraries, settings and button data. `app/tests/alertActionTask.test.ts`: the tap handler.

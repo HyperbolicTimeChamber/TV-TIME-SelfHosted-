@@ -59,6 +59,7 @@ On a fresh system check for the tools below (`claude plugin list`, `/mcp`, `adb`
 - docs/claude/debugging.md — crashes, emulator/Telegram setup, gotchas, condensed rules
 - docs/claude/foldables.md — two-page layouts, live window sizes, side of sheets, rotation
 - docs/claude/notifications.md — airing alerts, title topics, notifyAirings, quiet hours
+- docs/claude/testing.md — test commands (affected-only, watch, emulator), offline web tests, clocks, CI
 
 ## Build / run / test essentials
 - App: `cd app && npx expo start --dev-client`, `adb reverse tcp:8081 tcp:8081`, open `exp+watchloom://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081`.
