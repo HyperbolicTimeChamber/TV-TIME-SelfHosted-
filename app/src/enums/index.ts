@@ -925,7 +925,12 @@ export enum AnalyticsEvent {
 	NOTIFICATION_SCHEDULED = "notification_scheduled",
 	/** A local alert was tapped (category = AlertType) */
 	NOTIFICATION_OPENED = "notification_opened",
+	/** Something crashed and its error screen came up (area = screen / page) */
+	ERROR_SCREEN_SHOWN = "error_screen_shown",
 }
+
+/** error_screen_shown keeps this much of the error's message */
+export const ERROR_MESSAGE_MAX_CHARS = 200;
 
 /** update_drawer_action `action` */
 export enum UpdateDrawerAction {

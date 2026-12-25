@@ -1,6 +1,7 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { ProfileStackParamList, Route } from "../types";
+import { crashLayout } from "./crashLayout";
 import { stackScreenOptions, swipeBackScreenOptions } from "./screenOptions";
 import ProfileScreen from "../screens/ProfileScreen";
 import SettingsScreen from "../screens/ProfileScreen/SettingsScreen";
@@ -20,7 +21,7 @@ const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
 
 export default function ProfileStackScreen() {
 	return (
-		<ProfileStack.Navigator screenOptions={stackScreenOptions}>
+		<ProfileStack.Navigator screenOptions={stackScreenOptions} screenLayout={crashLayout}>
 			<ProfileStack.Screen
 				name={Route.PROFILE_MAIN}
 				component={ProfileScreen}

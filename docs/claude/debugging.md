@@ -5,6 +5,9 @@ Moved from CLAUDE.md; loaded on demand.
 ## Crashlytics
 `App.tsx` enables collection, hooks `ErrorUtils` (JS errors), plugin + gradle plugin present for native crashes (sent on NEXT launch). It does **not** capture Android low-memory-killer SIGKILLs (RAM pressure) — those leave no report. Calendar mode changes leave `crashlytics().log` breadcrumbs. Measured: release build on emulator = ~500 MB total PSS on Home (flat while scrolling the watchlist), calendar resize cycles add ~80 MB over the first ~4 cycles then plateau (~580 MB) — no leak. The earlier 800 MB+ native / 1.2 GB figures were dev-build inflation. A kill under heavy background apps is Android's LMK, not an app bug; it can't be reported. Emulator `/data` was enlarged to 16G (AVD config) because the release APK would not install at 6G.
 
+## Error screens
+Render crashes are caught by `app/src/components/ErrorBoundary.tsx` (shared with web), reported by `services/crashReport.ts` (Crashlytics in the app, Mixpanel `error_screen_shown` in both) and shown as `CrashScreen` (one per platform, copy in `utils/crashCopy.ts`). App: every stack has `screenLayout={crashLayout}`, a new stack needs it too; `App.tsx` has one around the screens (the update drawer stays outside it) and one around everything. Web: `layout/PageBoundary` in `AppShell` (cleared by navigating; a page whose code failed to load reloads instead) and `RootBoundary`. Staging builds: Settings → Updates (test) → Show Error Screen.
+
 ## Build / run / test (details)
 - App dev: `cd app && npx expo start --dev-client`, `adb reverse tcp:8081 tcp:8081`, open `exp+watchloom://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081` (scheme `watchloom`; first cold launch may crash once — relaunch). Editing a file can trigger a full reload back to Home.
 - `prebuild --clean` wipes `android/` — re-copy `google-services.json`. Node 20 CF runtime deprecated (deadline Oct 2026).

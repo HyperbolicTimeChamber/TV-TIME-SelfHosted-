@@ -1,6 +1,7 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SearchStackParamList, Route } from "../types";
+import { crashLayout } from "./crashLayout";
 import { stackScreenOptions, swipeBackScreenOptions } from "./screenOptions";
 import SearchScreen from "../screens/SearchScreen";
 import SearchInputScreen from "../screens/SearchScreen/SearchInputScreen";
@@ -10,7 +11,7 @@ const SearchStack = createNativeStackNavigator<SearchStackParamList>();
 
 export default function SearchStackScreen() {
 	return (
-		<SearchStack.Navigator screenOptions={stackScreenOptions}>
+		<SearchStack.Navigator screenOptions={stackScreenOptions} screenLayout={crashLayout}>
 			<SearchStack.Screen
 				name={Route.SEARCH_MAIN}
 				component={SearchScreen}
