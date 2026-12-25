@@ -429,6 +429,16 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 	}));
 	const spinnerFade = useAnimatedStyle(() => ({ opacity: centred.value }));
 
+	// An unwatch (the right action) turns the other way round: as a card an unwatch flips back
+	const flipStyle = useAnimatedStyle(() => ({
+		transform: [
+			{ perspective: 800 },
+			{
+				rotateX: `${(actionLeft.value ? 1 : -1) * (flip.value < 0.5 ? 180 * flip.value : 180 * flip.value - 180)}deg`,
+			},
+		],
+	}));
+
 	// A recycled list row shows its new item from the first render: the reset below runs after
 	// it, and a row drawn one frame in the old item's swipe state (blank / banner) was measured
 	// at that size — the list placed every row under it by that and corrected it a moment later
@@ -500,16 +510,6 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 			</Animated.View>
 		);
 	};
-
-	// An unwatch (the right action) turns the other way round: as a card an unwatch flips back
-	const flipStyle = useAnimatedStyle(() => ({
-		transform: [
-			{ perspective: 800 },
-			{
-				rotateX: `${(actionLeft.value ? 1 : -1) * (flip.value < 0.5 ? 180 * flip.value : 180 * flip.value - 180)}deg`,
-			},
-		],
-	}));
 
 	return (
 		<Animated.View

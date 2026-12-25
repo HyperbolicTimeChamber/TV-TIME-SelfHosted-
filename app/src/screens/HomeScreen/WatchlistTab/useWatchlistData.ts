@@ -992,7 +992,6 @@ export function useWatchlistData(userId: string | undefined) {
 			setEntryRun(null);
 		}, CARD_ENTRY_RUN_MS);
 		return () => clearTimeout(t);
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- the run's own timer
 	}, [entryRun]);
 
 	// --- Convert to WatchlistListItem for renderItem ---
