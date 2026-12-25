@@ -1,12 +1,12 @@
 import { CatalogShow } from "../tmdb";
 
 export function lookupEpisode(
-  catalogMap: Map<number, CatalogShow>,
-  tmdbId: number,
+  catalogMap: Map<string, CatalogShow>,
+  showId: string,
   season: number,
   episode: number,
 ): { title: string; runtime: number } {
-  const catalog = catalogMap.get(tmdbId);
+  const catalog = catalogMap.get(showId);
   if (!catalog) return { title: "", runtime: 0 };
   const s = catalog.seasons.find((s) => s.seasonNumber === season);
   if (!s) return { title: "", runtime: catalog.runtime || 0 };

@@ -6,7 +6,7 @@ import { removeFromTrackedBy } from "../hooks/trackedBy";
 import { isTitleRef, showDocId } from "../shared/docId";
 import { RemoveShowRequest } from "../shared/types";
 import { trackedOnCall } from "../hooks/trackedTriggers";
-import { FunctionName, Callable } from "../shared/enums";
+import { FunctionName, Callable, MediaType } from "../shared/enums";
 import { requireCaller } from "../hooks/requireCaller";
 
 export const removeShow = trackedOnCall(
@@ -31,14 +31,17 @@ export const removeShow = trackedOnCall(
     // The client already deleted the tracking doc (+ its deletion log entry). This only cleans
     // up what the client can't write: upcoming, trackedBy, the catalog
 
-    const upcomingSnap = await db
-      .collection(`users/${uid}/upcoming`)
-      .where("tmdbShowId", "==", tmdbId)
-      .get();
-    if (upcomingSnap.size > 0) {
-      const batch = db.batch();
-      for (const d of upcomingSnap.docs) batch.delete(d.ref);
-      await batch.commit();
+    // Only shows have upcoming episodes, and a film can carry a show's TMDB number
+    if (mediaType === MediaType.TV) {
+      const upcomingSnap = await db
+        .collection(`users/${uid}/upcoming`)
+        .where("tmdbShowId", "==", tmdbId)
+        .get();
+      if (upcomingSnap.size > 0) {
+        const batch = db.batch();
+        for (const d of upcomingSnap.docs) batch.delete(d.ref);
+        await batch.commit();
+      }
     }
 
     // Its facets (genres / keywords / countries / studios) out of the user's filter choices — read from the catalog before
