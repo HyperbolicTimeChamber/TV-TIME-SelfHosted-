@@ -80,6 +80,8 @@ const styles = themedStyles(() =>
 		body: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
 		inputRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 		input: {
+			// Gives way to Save on a narrow page
+			minWidth: 0,
 			...typography.subtitle,
 			fontSize: 15,
 			flex: 1,

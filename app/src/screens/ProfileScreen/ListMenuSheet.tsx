@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import BottomSheet, { SheetGroup, SheetOption } from "../../components/modals/BottomSheet";
+import { CustomListView } from "../../enums";
 import type { CustomList } from "../../types";
 import { listCoverItem, titleCount } from "../../utils";
 import { colors, spacing, typography, themedStyles } from "../../theme";
@@ -12,12 +13,19 @@ import { colors, spacing, typography, themedStyles } from "../../theme";
  */
 export default function ListMenuSheet({
 	list,
+	onReorder,
+	view,
+	onToggleView,
 	onRename,
 	onShare,
 	onDelete,
 	onClose,
 }: {
 	list: CustomList | null;
+	/** Beside the lists (open foldable) a list has no bar of its own: its buttons are in here */
+	onReorder?: () => void;
+	view?: CustomListView;
+	onToggleView?: () => void;
 	onRename: (list: CustomList) => void;
 	onShare: (list: CustomList) => void;
 	onDelete: (list: CustomList) => void;
@@ -35,6 +43,29 @@ export default function ListMenuSheet({
 							</Text>
 							<Text style={styles.count}>{titleCount(list.items.length)}</Text>
 						</View>
+						{(onReorder || onToggleView) && (
+							<>
+								<SheetGroup>
+									{onReorder && (
+										<SheetOption
+											icon="swap-vertical"
+											color={colors.accent}
+											title="Reorder titles"
+											onPress={() => close(onReorder)}
+										/>
+									)}
+									{onToggleView && (
+										<SheetOption
+											icon={view === CustomListView.GRID ? "list" : "grid"}
+											color={colors.accent}
+											title={view === CustomListView.GRID ? "Show as list" : "Show as grid"}
+											onPress={() => close(onToggleView)}
+										/>
+									)}
+								</SheetGroup>
+								<View style={styles.gap} />
+							</>
+						)}
 						<SheetGroup>
 							<SheetOption
 								icon="create-outline"

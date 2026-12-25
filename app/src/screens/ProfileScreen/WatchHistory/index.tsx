@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, ActivityIndicator, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -42,7 +42,8 @@ import type { ProfileStackParamList } from "../../../types";
 import type { HistoryCard } from "../../../utils";
 import SortFab, { SORT_FAB_CLEARANCE } from "../../../components/SortFab";
 import HistoryViewSheet from "./HistoryViewSheet";
-import { colors } from "../../../theme";
+import { useWide } from "../../../hooks/useLayout";
+import { colors, spacing } from "../../../theme";
 import HistoryCardView from "./HistoryCardView";
 import HistoryGridCard from "./HistoryGridCard";
 import HistoryCardSkeleton from "./HistoryCardSkeleton";
@@ -58,6 +59,13 @@ const TABS = [
 const SKELETONS = [0, 1, 2];
 /** Grid view: posters two across, like a list's own grid */
 const GRID_COLUMNS = 2;
+/** Side by side pages: twice as many across, in both views */
+const WIDE_GRID_COLUMNS = 4;
+const WIDE_LIST_COLUMNS = 2;
+const LIST_GAP = spacing.md;
+// The columns' gaps are each cell's own padding (Cell): the list's columnGap also widens it past its margins
+const WIDE_GRID_GAP = 8;
+const WIDE_GRID_GAPS = { rowGap: 4 };
 /** Search's grid spacing (its row gap / margin) */
 const GRID_GAPS = { columnGap: 8, rowGap: 4 };
 // Tab pager — same feel as Home's Watch List / Upcoming swipe
@@ -65,6 +73,11 @@ const SLIDE_MS = 250;
 const START_PX = 25;
 const TURN_SHARE = 0.3;
 const FLICK_VELOCITY = 500;
+
+/** One of several columns: half the gap on each side */
+function Cell({ gap, children }: Readonly<{ gap: number; children: React.ReactNode }>) {
+	return <View style={{ flex: 1, paddingHorizontal: gap / 2 }}>{children}</View>;
+}
 
 /** One tab's list — mounted once its page is first shown, so an unseen tab doesn't fetch */
 function HistoryList({
@@ -84,6 +97,11 @@ function HistoryList({
 	bottomInset: number;
 }) {
 	const navigation = useNavigation<Nav>();
+	const wide = useWide();
+	const { width } = useWindowDimensions();
+	const gridColumns = wide ? WIDE_GRID_COLUMNS : GRID_COLUMNS;
+	const listColumns = wide ? WIDE_LIST_COLUMNS : 1;
+	const cardW = (width - spacing.lg * 2 - LIST_GAP * (listColumns - 1)) / listColumns;
 	// Sort / filters run in the Firestore query — still 20 a page
 	const { cards, loading, loadingMore, hasMore, error, loadMore } = useWatchHistory(
 		mediaType,
@@ -108,6 +126,7 @@ function HistoryList({
 			item.ready ? (
 				<HistoryCardView
 					card={item}
+					width={cardW}
 					onAddToList={() => setListTarget(item)}
 					onPress={() =>
 						navigation.navigate(Route.SHOW_DETAIL, {
@@ -119,7 +138,7 @@ function HistoryList({
 			) : (
 				<HistoryCardSkeleton />
 			),
-		[navigation],
+		[navigation, cardW],
 	);
 
 	const renderGridItem = useCallback(
@@ -143,10 +162,14 @@ function HistoryList({
 
 	if (loading) {
 		return (
-			<View style={styles.list}>
-				{SKELETONS.map((i) => (
-					<View key={i} style={i > 0 ? { marginTop: 16 } : undefined}>
-						<HistoryCardSkeleton />
+			<View style={[styles.list, wide && styles.pages]}>
+				{(wide ? [SKELETONS, SKELETONS] : [SKELETONS]).map((column, c) => (
+					<View key={c} style={wide && [styles.skeletonColumn, c > 0 && { marginLeft: LIST_GAP }]}>
+						{column.map((i) => (
+							<View key={i} style={i > 0 ? { marginTop: 16 } : undefined}>
+								<HistoryCardSkeleton />
+							</View>
+						))}
 					</View>
 				))}
 			</View>
@@ -162,14 +185,22 @@ function HistoryList({
 		<>
 			{view === CustomListView.GRID ? (
 				<LegendList
-					key="grid"
+					key={`grid${gridColumns}`}
 					data={data}
 					keyExtractor={(c) => c.id}
-					renderItem={renderGridItem}
-					numColumns={GRID_COLUMNS}
-					columnWrapperStyle={GRID_GAPS}
+					renderItem={
+						wide
+							? (info) => <Cell gap={WIDE_GRID_GAP}>{renderGridItem(info)}</Cell>
+							: renderGridItem
+					}
+					numColumns={gridColumns}
+					columnWrapperStyle={wide ? WIDE_GRID_GAPS : GRID_GAPS}
 					estimatedItemSize={300}
-					contentContainerStyle={[styles.grid, { paddingBottom: bottomInset }]}
+					contentContainerStyle={[
+						styles.grid,
+						wide && { paddingHorizontal: spacing.lg - WIDE_GRID_GAP / 2 },
+						{ paddingBottom: bottomInset },
+					]}
 					onEndReached={hasMore ? loadMore : undefined}
 					onEndReachedThreshold={0.6}
 					recycleItems
@@ -181,12 +212,17 @@ function HistoryList({
 				/>
 			) : (
 				<LegendList
-					key="list"
+					key={`list${listColumns}`}
+					numColumns={listColumns}
 					data={data}
 					keyExtractor={(c) => c.id}
-					renderItem={renderItem}
+					renderItem={wide ? (info) => <Cell gap={LIST_GAP}>{renderItem(info)}</Cell> : renderItem}
 					estimatedItemSize={210}
-					contentContainerStyle={[styles.list, { paddingBottom: bottomInset }]}
+					contentContainerStyle={[
+						styles.list,
+						wide && { paddingHorizontal: spacing.lg - LIST_GAP / 2 },
+						{ paddingBottom: bottomInset },
+					]}
 					ItemSeparatorComponent={() => <View style={styles.separator} />}
 					onEndReached={hasMore ? loadMore : undefined}
 					onEndReachedThreshold={0.6}
@@ -283,8 +319,16 @@ export default function WatchHistoryScreen() {
 	const settle = useSharedValue(index * width);
 	// translationX at activation — the pan only starts after START_PX, without this the row jumps
 	const grab = useSharedValue(0);
+	const placedW = useRef(width);
 	useEffect(() => {
 		const to = index * width;
+		// Folded, unfolded or turned: straight to its new place
+		if (placedW.current !== width) {
+			placedW.current = width;
+			settle.value = to;
+			pos.value = to;
+			return;
+		}
 		if (dragging.value || settle.value === to) return;
 		settle.value = to;
 		pos.value = withTiming(to, { duration: SLIDE_MS });
@@ -351,7 +395,9 @@ export default function WatchHistoryScreen() {
 			<View style={[styles.topBar, { paddingTop: top + 8 }]}>
 				<View style={styles.titleRow}>
 					<CircleBackButton tone={CircleButtonTone.SURFACE_LIGHT} onPress={goBack} />
-					<Text allowFontScaling={false} style={styles.title}>Hall of Shame</Text>
+					<Text allowFontScaling={false} style={styles.title}>
+						Hall of Shame
+					</Text>
 					{/* Same size as the back button, so the title stays centred on the bar */}
 					<CircleButton
 						tone={CircleButtonTone.SURFACE_LIGHT}

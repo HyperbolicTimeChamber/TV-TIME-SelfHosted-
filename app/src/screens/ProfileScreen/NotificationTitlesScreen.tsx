@@ -2,13 +2,9 @@ import React, { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, TouchableOpacity } from "react-native";
 import ConfirmModal from "../../components/modals/ConfirmModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, themedStyles } from "../../theme";
-import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
-import { CircleBackButton, CIRCLE_BUTTON_SIZE } from "../../components/CircleButton";
-import { ProfileStackParamList } from "../../types";
+import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
 import { MediaType } from "../../enums";
 import { DEFAULT_NOTIFY_PREFS, localDate, titleSilenced, type NotifyPrefs } from "../../utils/notifyConfig";
 import { dayLabel } from "../../utils/notifyEvents";
@@ -27,8 +23,6 @@ interface TitleRow {
 /** Settings → Notifications → Choose titles: mute a show or movie (for a week, a month, for good) or alert only for a few */
 export default function NotificationTitlesScreen() {
 	const { top } = useSafeAreaInsets();
-	const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
-	const swipeBack = useSwipeBackPop(navigation);
 	const [prefs, setPrefs] = useState<NotifyPrefs>(DEFAULT_NOTIFY_PREFS);
 	const [titles, setTitles] = useState<TitleRow[]>([]);
 	const [loaded, setLoaded] = useState(false);
@@ -72,13 +66,9 @@ export default function NotificationTitlesScreen() {
 	};
 
 	return (
-		<SwipeBackView onBack={() => navigation.goBack()} {...swipeBack} style={styles.container}>
+		<SettingsFrame style={styles.container}>
 			<View style={{ paddingTop: top }}>
-				<View style={styles.headerRow}>
-					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text allowFontScaling={false} style={styles.headerTitle}>Choose titles</Text>
-					<View style={styles.headerSpacer} />
-				</View>
+				<SettingsHeader title="Choose titles" />
 			</View>
 			<FlatList
 				data={titles}
@@ -153,21 +143,13 @@ export default function NotificationTitlesScreen() {
 				onTertiary={() => muteFor(null)}
 				onClose={() => setMuting(null)}
 			/>
-		</SwipeBackView>
+		</SettingsFrame>
 	);
 }
 
 const styles = themedStyles(() =>
 	StyleSheet.create({
 		container: { flex: 1, backgroundColor: colors.background },
-		headerRow: {
-			flexDirection: "row",
-			alignItems: "center",
-			paddingHorizontal: spacing.sm,
-			paddingVertical: spacing.sm,
-		},
-		headerSpacer: { width: CIRCLE_BUTTON_SIZE },
-		headerTitle: { ...typography.title, flex: 1, textAlign: "center", fontSize: 18 },
 		list: { paddingBottom: spacing.xl },
 		card: {
 			marginVertical: spacing.md,

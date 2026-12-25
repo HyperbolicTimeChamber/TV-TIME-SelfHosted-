@@ -1,5 +1,5 @@
 import React, { memo } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, themedStyles } from "../../../theme";
@@ -12,8 +12,8 @@ import WatchCountPill from "../../../components/WatchCountPill";
 import StatusPill from "../../../components/StatusPill";
 import { CARD_ASPECT, styles } from "./styles";
 
-const CARD_WIDTH = Dimensions.get("window").width - 32;
-const CARD_MIN_HEIGHT = CARD_WIDTH / CARD_ASPECT;
+/** The width a card's title logo is loaded for */
+const LOGO_W = 260;
 
 /** Status colours at 60% (hex alpha 99) — translucent over the backdrop */
 export const PILL_COLOR = themedStyles<Record<HistoryPill, string>>(() => ({
@@ -26,10 +26,13 @@ export const PILL_COLOR = themedStyles<Record<HistoryPill, string>>(() => ({
 /** Watch History card (16:9): logo + title + status, time spent, progress, Ongoing/Ended */
 function HistoryCardView({
 	card,
+	width,
 	onPress,
 	onAddToList,
 }: {
 	card: HistoryCard & { listCount?: number };
+	/** Its column's width: the card is at least 16:9 */
+	width: number;
 	onPress: () => void;
 	/** Opens the Add to List sheet for this title */
 	onAddToList?: () => void;
@@ -37,7 +40,7 @@ function HistoryCardView({
 	const listCount = card.listCount ?? 0;
 	return (
 		<TouchableOpacity
-			style={[styles.card, { minHeight: CARD_MIN_HEIGHT }]}
+			style={[styles.card, { minHeight: width / CARD_ASPECT }]}
 			onPress={onPress}
 			activeOpacity={0.85}
 		>
@@ -60,7 +63,7 @@ function HistoryCardView({
 					    from its shape, never wider than the space left of the corner pill */}
 					{card.logoPath ? (
 						<Image
-							source={{ uri: tmdbLogoUri(card.logoPath, CARD_WIDTH * 0.7) }}
+							source={{ uri: tmdbLogoUri(card.logoPath, LOGO_W) }}
 							style={styles.logo}
 							contentFit="contain"
 							contentPosition="left center"

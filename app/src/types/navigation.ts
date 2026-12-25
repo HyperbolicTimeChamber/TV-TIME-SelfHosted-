@@ -55,7 +55,8 @@ export type ProfileStackParamList = {
 	CalendarPrefs: undefined;
 	ImportData: undefined;
 	WatchHistory: undefined;
-	Lists: undefined;
+	/** `listId`: the list picked beside the others (open foldable) */
+	Lists: { listId?: string } | undefined;
 	ListDetail: { listId: string };
 	ShowDetail: { tmdbId: number; mediaType: MediaType };
 };
