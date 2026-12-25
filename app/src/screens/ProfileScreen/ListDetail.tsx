@@ -166,7 +166,7 @@ export default function ListDetailScreen() {
 		<SwipeBackView onBack={goBack} disabled={reordering} {...swipeBack} style={styles.container}>
 			<View style={[styles.topBar, { paddingTop: top + 8 }]}>
 				<CircleBackButton tone={CircleButtonTone.SURFACE_LIGHT} onPress={goBack} />
-				<Text style={styles.title} numberOfLines={1}>
+				<Text allowFontScaling={false} style={styles.title} numberOfLines={1}>
 					{list.name}
 				</Text>
 				{/* Rename / share / delete behind one ⋮, as on the Lists page */}

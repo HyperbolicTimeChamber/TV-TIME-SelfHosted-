@@ -22,7 +22,7 @@ export default function SettingsPage({ title, children }: { title: string; child
 			>
 				<View style={styles.headerRow}>
 					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text style={styles.headerTitle}>{title}</Text>
+					<Text allowFontScaling={false} style={styles.headerTitle}>{title}</Text>
 					<View style={styles.headerSpacer} />
 				</View>
 				{children}

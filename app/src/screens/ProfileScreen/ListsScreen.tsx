@@ -619,7 +619,7 @@ export default function ListsScreen() {
 		<SwipeBackView onBack={goBack} {...swipeBack} style={styles.container}>
 			<View style={[styles.topBar, { paddingTop: top + 8 }]}>
 				<CircleBackButton tone={CircleButtonTone.SURFACE_LIGHT} onPress={goBack} />
-				<Text style={styles.title}>Lists</Text>
+				<Text allowFontScaling={false} style={styles.title}>Lists</Text>
 				<TouchableOpacity
 					onPress={() => {
 						setNameError(null);

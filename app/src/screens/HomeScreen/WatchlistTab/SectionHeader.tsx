@@ -10,7 +10,7 @@ export default memo(function SectionHeader({ title }: Props) {
 	return (
 		<View style={styles.container} pointerEvents="box-none">
 			<View style={styles.pill}>
-				<Text style={styles.text}>{title}</Text>
+				<Text allowFontScaling={false} style={styles.text}>{title}</Text>
 			</View>
 		</View>
 	);

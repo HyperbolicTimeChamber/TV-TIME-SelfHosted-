@@ -351,7 +351,7 @@ export default function WatchHistoryScreen() {
 			<View style={[styles.topBar, { paddingTop: top + 8 }]}>
 				<View style={styles.titleRow}>
 					<CircleBackButton tone={CircleButtonTone.SURFACE_LIGHT} onPress={goBack} />
-					<Text style={styles.title}>Hall of Shame</Text>
+					<Text allowFontScaling={false} style={styles.title}>Hall of Shame</Text>
 					{/* Same size as the back button, so the title stays centred on the bar */}
 					<CircleButton
 						tone={CircleButtonTone.SURFACE_LIGHT}

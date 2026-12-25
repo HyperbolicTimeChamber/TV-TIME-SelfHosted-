@@ -117,6 +117,7 @@ export default function SearchInputScreen() {
 				</TouchableOpacity>
 				<View style={styles.searchRow}>
 					<TextInput
+						allowFontScaling={false}
 						ref={inputRef}
 						style={styles.searchInput}
 						placeholder="Search Shows & Movies..."
