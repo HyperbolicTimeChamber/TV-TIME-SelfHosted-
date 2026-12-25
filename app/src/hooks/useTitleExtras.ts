@@ -58,6 +58,8 @@ export function useTitleExtras(tmdbId: number, mediaType: MediaType) {
 			return extras;
 		},
 		staleTime: TITLE_EXTRAS_STALE_MS,
+		// Kept as long as it's fresh: the 5 min default asked again on reopening the page
+		gcTime: TITLE_EXTRAS_STALE_MS,
 	});
 	return {
 		region,
@@ -82,5 +84,7 @@ export function useCastPages(tmdbId: number, mediaType: MediaType, enabled: bool
 		queryFn: ({ pageParam }) => fetchCastPage(tmdbId, mediaType, pageParam, query),
 		getNextPageParam: (last, pages) => (last.hasMore ? pages.length : undefined),
 		staleTime: TITLE_EXTRAS_STALE_MS,
+		// Kept as long as it's fresh: the 5 min default asked again on reopening the page
+		gcTime: TITLE_EXTRAS_STALE_MS,
 	});
 }

@@ -67,6 +67,8 @@ export function useRegionProviders(
 			return extras;
 		},
 		staleTime: TITLE_EXTRAS_STALE_MS,
+		// Kept as long as it's fresh: the 5 min default asked again on reopening the page
+		gcTime: TITLE_EXTRAS_STALE_MS,
 	});
 	const waiting = !!region && !stored;
 	// A Netflix / Amazon original lists its service in every country (studio names: the catalog's

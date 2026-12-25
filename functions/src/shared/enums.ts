@@ -365,6 +365,15 @@ export const SEARCH_KEYWORD_MAX = 3;
 export const SEARCH_INDEX_COLLECTION = "searchIndex";
 /** A filed answer is searched afresh after this (Firestore TTL on `expireAt`) */
 export const SEARCH_INDEX_TTL_MS = 7 * DAY_MS;
+/** A studio's / regional genre's catalogue is filed for less: new releases join it all the time */
+export const SEARCH_CATALOGUE_TTL_MS = DAY_MS;
+/** Most popular titles filed under a person's name (one doc holds at most 1 MiB) */
+export const SEARCH_PERSON_MAX_TITLES = 400;
+/** What a searchIndex doc answers; its id starts with it (none = a whole answer) */
+export enum SearchIndexKind {
+  PERSON = "person",
+  KEYWORD = "keyword",
+}
 /** Longest person's name tried when a search also names someone ("batman christian bale") */
 export const SEARCH_PERSON_NAME_MAX_WORDS = 3;
 /** People whose credits are fetched for one such search, at most */

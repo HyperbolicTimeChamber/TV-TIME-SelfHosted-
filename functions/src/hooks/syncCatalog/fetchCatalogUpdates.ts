@@ -8,6 +8,7 @@ import {
 } from "../tmdb";
 import { MediaType, ENDED_STATUSES } from "../../shared/enums";
 import { hasCatalogChanged } from "./hasCatalogChanged";
+import { needsCatalogWrite } from "./needsCatalogWrite";
 import { filledRuntimes } from "../runtimeHeal/healRuntimes";
 import { tvCatalogFields } from "../catalogFields";
 import { facetFields } from "../titleFacets";
@@ -180,16 +181,14 @@ export async function fetchCatalogUpdates(
         runtimeFills.push({ showId: showDoc.id, tmdbId: oldData.tmdbId, runtimes: filled });
       }
 
-      pendingWrites.push({
-        ref: showDoc.ref,
-        data: {
-          ...tvCatalogFields(freshData),
-          ...regionUpdates(oldData, bundle),
-          ...(changed && castStored ? await changedCredits(bundle) : {}),
-          // refreshShow's change already reached the doc — this sync announces it to clients
-          ...(oldData.refreshedSinceSync ? { refreshedSinceSync: FieldValue.delete() } : {}),
-        },
-      });
+      const data = {
+        ...tvCatalogFields(freshData),
+        ...regionUpdates(oldData, bundle),
+        ...(changed && castStored ? await changedCredits(bundle) : {}),
+        // refreshShow's change already reached the doc — this sync announces it to clients
+        ...(oldData.refreshedSinceSync ? { refreshedSinceSync: FieldValue.delete() } : {}),
+      };
+      if (needsCatalogWrite({ ...oldData }, data)) pendingWrites.push({ ref: showDoc.ref, data });
 
       freshCatalogMap.set(showDoc.id, freshData);
 
