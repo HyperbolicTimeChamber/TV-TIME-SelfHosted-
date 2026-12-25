@@ -76,7 +76,7 @@ export default function NotificationTitlesScreen() {
 			<View style={{ paddingTop: top }}>
 				<View style={styles.headerRow}>
 					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text style={styles.headerTitle}>Choose titles</Text>
+					<Text allowFontScaling={false} style={styles.headerTitle}>Choose titles</Text>
 					<View style={styles.headerSpacer} />
 				</View>
 			</View>

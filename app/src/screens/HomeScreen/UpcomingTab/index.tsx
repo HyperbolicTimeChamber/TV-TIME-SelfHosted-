@@ -9,6 +9,7 @@ import { HomeStackParamList, MainStackParamList, Route, MediaType } from "../../
 import DateHeader from "./DateHeader";
 import { useUpcomingScreen, type ListItem } from "./useUpcomingScreen";
 import UpcomingEpisodeRow from "./UpcomingEpisodeRow";
+import TrackedEpisodeInfo from "../../CalendarScreen/TrackedEpisodeInfo";
 import HomeEmpty, { UPCOMING_EMPTY_ART } from "../HomeEmpty";
 import { todayStr } from "../../../utils";
 
@@ -41,9 +42,10 @@ export default function UpcomingTab() {
 
 	const {
 		epModalVisible,
-		setEpModalVisible,
 		epModalData,
-		setEpModalData,
+		trackedInfo,
+		handleTrackedUnavailable,
+		closeEpModal,
 		drawerVisible,
 		setDrawerVisible,
 		drawerShow,
@@ -143,7 +145,15 @@ export default function UpcomingTab() {
 				contentContainerStyle={styles.listContent}
 			/>
 
-			{epModalData && (
+			{trackedInfo && (
+				<TrackedEpisodeInfo
+					episode={trackedInfo}
+					onUnavailable={handleTrackedUnavailable}
+					onShowPress={handleEpModalShowPress}
+					onClose={closeEpModal}
+				/>
+			)}
+			{epModalData && !trackedInfo && (
 				<EpisodeDetailModal
 					visible={epModalVisible}
 					tmdbId={epModalData.tmdbId}
@@ -154,15 +164,13 @@ export default function UpcomingTab() {
 					initialIndex={epModalData.initialIndex}
 					watchedKeys={epModalData.watchedKeys}
 					currentNextEpisode={epModalData.currentNextEpisode}
+					readOnly
 					onMarkWatched={noopMark}
 					onMarkWatchedThrough={noopMark}
 					onUnmarkWatched={noopMark}
 					onLoadEpisodeDetails={handleLoadEpisodeDetails}
 					onShowPress={handleEpModalShowPress}
-					onClose={() => {
-						setEpModalVisible(false);
-						setEpModalData(null);
-					}}
+					onClose={closeEpModal}
 				/>
 			)}
 

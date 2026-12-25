@@ -36,7 +36,7 @@ export default function ProfilePrefsScreen() {
 			<ScrollView style={{ paddingTop: top }} keyboardShouldPersistTaps="handled">
 				<View style={styles.headerRow}>
 					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text style={styles.headerTitle}>Profile</Text>
+					<Text allowFontScaling={false} style={styles.headerTitle}>Profile</Text>
 					<View style={styles.headerSpacer} />
 				</View>
 

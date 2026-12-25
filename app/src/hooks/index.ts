@@ -19,6 +19,7 @@ export {
 	useWatchedEpisodes,
 	WATCHED_EPISODES_PAGE_SIZE,
 	insertWatchedEpisodeCache,
+	showWatchedEpisodeRow,
 	removeWatchedEpisodeCache,
 	setWatchedEpisodeCountsCache,
 } from "./useWatchedEpisodes";

@@ -24,7 +24,7 @@ export default function HomeStackScreen() {
 			<HomeStack.Screen
 				name={Route.SEASON_DETAIL}
 				component={SeasonDetailScreen}
-				options={({ route }) => ({ headerTitle: route.params.showTitle })}
+				options={({ route }) => ({ title: route.params.showTitle })}
 			/>
 		</HomeStack.Navigator>
 	);

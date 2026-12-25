@@ -34,7 +34,7 @@ export default memo(function DateHeader({ date }: Props) {
 	return (
 		<View style={styles.container}>
 			<View style={[styles.pill, isPast && styles.pillPast]}>
-				<Text style={[styles.text, isPast && styles.textPast]}>{formatDate(date)}</Text>
+				<Text allowFontScaling={false} style={[styles.text, isPast && styles.textPast]}>{formatDate(date)}</Text>
 			</View>
 		</View>
 	);

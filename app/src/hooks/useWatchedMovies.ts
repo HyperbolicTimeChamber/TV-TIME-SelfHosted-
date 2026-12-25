@@ -11,8 +11,14 @@ import {
 	QueryDocumentSnapshot,
 } from "@react-native-firebase/firestore";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { CacheKey } from "../enums";
-import { useRestoredHistory, useSaveHistory, type HistoryPage } from "./watchedHistoryCache";
+import { CacheKey, HISTORY_CLOCK_SKEW_MS } from "../enums";
+import {
+	noteHistoryChange,
+	useRestoredHistory,
+	useSaveHistory,
+	withLocalChanges,
+	type HistoryPage,
+} from "./watchedHistoryCache";
 import { WatchedMovie, QueryKey } from "../types";
 
 export const WATCHED_MOVIES_PAGE_SIZE = 5;
@@ -53,6 +59,7 @@ export function useWatchedMovies(userId?: string) {
 			}
 			constraints.push(limit(WATCHED_MOVIES_PAGE_SIZE));
 
+			const startedAt = Date.now();
 			const snapshot = await getDocs(query(colRef, ...constraints));
 
 			const movies = snapshot.docs.map((d) => ({
@@ -61,13 +68,16 @@ export function useWatchedMovies(userId?: string) {
 			})) as WatchedMovie[];
 
 			return {
-				movies,
-				lastDoc: snapshot.docs[snapshot.docs.length - 1] || null,
+				movies: pageParam
+					? movies
+					: withLocalChanges(CacheKey.WATCHED_MOVIES_HISTORY, userId!, movies, startedAt),
+				// No older page → no cursor (see useWatchedEpisodes)
+				lastDoc: movies.length >= WATCHED_MOVIES_PAGE_SIZE ? snapshot.docs[snapshot.docs.length - 1] : null,
 			};
 		},
 		initialPageParam: null as QueryDocumentSnapshot | null,
 		getNextPageParam: (lastPage) =>
-			lastPage.movies.length >= WATCHED_MOVIES_PAGE_SIZE ? lastPage.lastDoc : undefined,
+			lastPage.movies.length >= WATCHED_MOVIES_PAGE_SIZE ? (lastPage.lastDoc ?? undefined) : undefined,
 		enabled: !!userId && restoredReady,
 		// Today's page is kept (marks update it locally); a new day's launch refetches
 		staleTime: Infinity,
@@ -86,38 +96,59 @@ export function useWatchedMovies(userId?: string) {
 	return { movies, loading, loadMore, loadingMore, hasMore: !!hasNextPage };
 }
 
-/** Insert or update a watched movie in the query cache (no Firestore refetch). */
+const watchedMs = (m: WatchedMovie) => m.lastWatchedAt?.toMillis?.() ?? 0;
+
+function insertRow(rows: WatchedMovie[], movie: WatchedMovie): WatchedMovie[] {
+	if (!rows.some((m) => m.tmdbId === movie.tmdbId)) return [movie, ...rows];
+	return rows.map((m) =>
+		m.tmdbId === movie.tmdbId
+			? { ...m, watchCount: (m.watchCount || 0) + 1, lastWatchedAt: movie.lastWatchedAt }
+			: m,
+	);
+}
+
+/** Insert or update a watched movie in the query cache (no Firestore refetch). Returns the undo, for a failed
+ *  write. Not loaded yet → left to the load (see insertWatchedEpisodeCache) */
 export function insertWatchedMovieCache(
-	queryClient: { setQueryData: (key: any, updater: any) => void },
+	queryClient: { setQueryData: (key: any, updater: any) => void; getQueryData?: (key: any) => any },
 	userId: string,
 	movie: WatchedMovie,
-) {
-	queryClient.setQueryData([QueryKey.WATCHED_MOVIES, userId], (old: any) => {
-		if (!old?.pages) {
-			return { pages: [{ movies: [movie], lastDoc: null }], pageParams: [null] };
-		}
-		// Check if movie already exists in any page
-		const exists = old.pages.some((p: any) =>
-			p.movies.some((m: WatchedMovie) => m.tmdbId === movie.tmdbId),
+): () => void {
+	const key = [QueryKey.WATCHED_MOVIES, userId];
+	const before = (queryClient.getQueryData?.(key)?.pages as WatchedMoviesPage[] | undefined)
+		?.flatMap((p) => p.movies)
+		.find((m) => m.tmdbId === movie.tmdbId);
+	// Movie watches are stamped by the server: its clock may run a little behind the device's
+	const forget = noteHistoryChange<WatchedMovie>(CacheKey.WATCHED_MOVIES_HISTORY, userId, (rows) =>
+		rows.some((m) => m.tmdbId === movie.tmdbId && watchedMs(m) >= watchedMs(movie) - HISTORY_CLOCK_SKEW_MS)
+			? rows
+			: insertRow(rows, movie),
+	);
+	queryClient.setQueryData(key, (old: any) => {
+		if (!old?.pages) return old;
+		const at = Math.max(
+			0,
+			old.pages.findIndex((p: any) => p.movies.some((m: WatchedMovie) => m.tmdbId === movie.tmdbId)),
 		);
-		if (exists) {
-			// Update existing entry (increment count, update timestamp)
-			return {
-				...old,
-				pages: old.pages.map((p: any) => ({
-					...p,
-					movies: p.movies.map((m: WatchedMovie) =>
-						m.tmdbId === movie.tmdbId
-							? { ...m, watchCount: (m.watchCount || 0) + 1, lastWatchedAt: movie.lastWatchedAt }
-							: m,
-					),
-				})),
-			};
-		}
-		const firstPage = old.pages[0];
 		return {
 			...old,
-			pages: [{ ...firstPage, movies: [movie, ...firstPage.movies] }, ...old.pages.slice(1)],
+			pages: old.pages.map((p: any, i: number) => (i === at ? { ...p, movies: insertRow(p.movies, movie) } : p)),
 		};
 	});
+	return () => {
+		forget();
+		queryClient.setQueryData(key, (old: any) =>
+			old?.pages
+				? {
+						...old,
+						pages: old.pages.map((p: any) => ({
+							...p,
+							movies: p.movies.flatMap((m: WatchedMovie) =>
+								m.tmdbId === movie.tmdbId && watchedMs(m) === watchedMs(movie) ? (before ? [before] : []) : [m],
+							),
+						})),
+					}
+				: old,
+		);
+	};
 }

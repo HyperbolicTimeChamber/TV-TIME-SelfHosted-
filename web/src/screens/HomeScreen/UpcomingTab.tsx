@@ -15,6 +15,7 @@ import { upcomingDirector, upcomingRuntime } from "@app/hooks/useUpcomingEpisode
 import { formatRuntime } from "@app/utils/customLists";
 import EpisodeDetailModal from "../../components/EpisodeDetailModal";
 import ShowDrawer from "../../components/ShowDrawer";
+import TrackedEpisodeInfo from "../CalendarScreen/TrackedEpisodeInfo";
 import LoadingScreen from "../../components/LoadingScreen";
 import HomeEmpty, { UPCOMING_EMPTY_ART } from "./HomeEmpty";
 import { showPath } from "../../routes/paths";
@@ -180,7 +181,15 @@ export default function UpcomingTab() {
 			</div>
 			{nothingUpcoming ? emptyState : <div className="min-h-[60dvh]" />}
 
-			{u.epModalData && (
+			{u.trackedInfo && (
+				<TrackedEpisodeInfo
+					episode={u.trackedInfo}
+					onUnavailable={u.handleTrackedUnavailable}
+					onShowPress={u.handleEpModalShowPress}
+					onClose={u.closeEpModal}
+				/>
+			)}
+			{u.epModalData && !u.trackedInfo && (
 				<EpisodeDetailModal
 					visible={u.epModalVisible}
 					tmdbId={u.epModalData.tmdbId}
@@ -197,10 +206,7 @@ export default function UpcomingTab() {
 					onUnmarkWatched={async () => {}}
 					onLoadEpisodeDetails={u.handleLoadEpisodeDetails}
 					onShowPress={u.handleEpModalShowPress}
-					onClose={() => {
-						u.setEpModalVisible(false);
-						u.setEpModalData(null);
-					}}
+					onClose={u.closeEpModal}
 				/>
 			)}
 			<ShowDrawer

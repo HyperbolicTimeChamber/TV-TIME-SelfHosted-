@@ -16,7 +16,7 @@ import {
 	Timestamp,
 } from "@react-native-firebase/firestore";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
-import { WatchStatus, MediaType, CloudFunction, CatalogShow } from "../types";
+import { WatchStatus, MediaType, CloudFunction, CatalogShow, WatchedEpisode } from "../types";
 import { UPDATE_REQUIRED_MESSAGE, WatchProgress } from "../enums";
 import { showDocId, emitHistoryChange, localizeCatalog } from "../utils";
 import { trackApi } from "./analytics";
@@ -305,6 +305,8 @@ export interface TrackingWriteOpts {
 	 *  from an alert may be hours old, or arrive twice, and must neither count again nor move the
 	 *  pointer back. Otherwise nothing is written and the call returns false */
 	onlyIfNext?: { season: number; episode: number };
+	/** firstWatchOnly found the episode already watched: the record it has (its own watch times) */
+	onAlreadyWatched?: (record: WatchedEpisode) => void;
 	/** markSeasonWatchedCF only: how long before now this batch's last episode counts as
 	 *  finished, when one catch-up spans several calls (see batchEndOffsets) */
 	endOffsetMs?: number;
@@ -337,6 +339,7 @@ export async function markEpisodeWatched(
 	const epRef = doc(watchedEpisodesRef(userId), docId);
 	/** False when firstWatchOnly found the episode already watched (nothing counted) */
 	let counted = true;
+	let already: WatchedEpisode | null = null;
 
 	// Every write here is an increment or a merge; the one read keeps the episode's watch times
 	// (its first watch, and the watch this one replaces as its last — see watchTimesOnMark)
@@ -345,6 +348,7 @@ export async function markEpisodeWatched(
 		counted = !(
 			opts.firstWatchOnly && ((before.data()?.watchCount as number | undefined) ?? 0) >= 1
 		);
+		already = counted ? null : ({ id: docId, ...before.data() } as WatchedEpisode);
 		if (opts.onlyIfNext) {
 			const pointer = (
 				await tx.get(doc(trackingRef(userId), showDocId(tmdbShowId, MediaType.TV)))
@@ -421,6 +425,7 @@ export async function markEpisodeWatched(
 			);
 		}
 	});
+	if (already) opts.onAlreadyWatched?.(already);
 	if (!counted) return false;
 	trackEpisodeMarked(tmdbShowId, showDocId(tmdbShowId, MediaType.TV), docId, episode);
 	emitHistoryChange({

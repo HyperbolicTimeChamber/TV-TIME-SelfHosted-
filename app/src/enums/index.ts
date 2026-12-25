@@ -785,6 +785,13 @@ export const ALERT_ID = {
 	EVENT: "evt-",
 } as const;
 
+/** Previously Watched: a local mark is replayed on page loads for this long */
+export const HISTORY_CHANGE_KEEP_MS = 10 * 60_000;
+/** A load begun this soon after a mark may still have read before its write (the row shows before it's saved) */
+export const HISTORY_WRITE_LEAD_MS = 30_000;
+/** A server-stamped watch may read this much older than the device's own time for it */
+export const HISTORY_CLOCK_SKEW_MS = 60_000;
+
 /** Buttons on an alert (notification action identifiers) */
 export enum AlertAction {
 	MARK_WATCHED = "mark_watched",

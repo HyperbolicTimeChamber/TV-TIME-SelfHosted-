@@ -595,7 +595,7 @@ export default function CalendarScreen() {
 		<View style={[styles.container, { paddingTop: top }]}>
 			<View style={styles.header}>
 				<TouchableOpacity onPress={openYearModal}>
-					<Text style={styles.monthTitle}>{title}</Text>
+					<Text allowFontScaling={false} style={styles.monthTitle}>{title}</Text>
 				</TouchableOpacity>
 				{/* Today: the date over a TODAY label (fixed type size: the box is sized for it) */}
 				<TouchableOpacity
@@ -613,7 +613,7 @@ export default function CalendarScreen() {
 			</View>
 			<View style={styles.weekdays}>
 				{WEEKDAY_LABELS.map((d, i) => (
-					<Text key={i} style={[styles.weekday, i === 6 && styles.sunday]}>
+					<Text key={i} allowFontScaling={false} style={[styles.weekday, i === 6 && styles.sunday]}>
 						{d}
 					</Text>
 				))}

@@ -9,7 +9,7 @@
 		"emulators": "bash scripts/emulators.sh",
 		"emulators:seed": "bash scripts/seed-emulator.sh",
 		"emulators:dummy": "node scripts/seed-dummy-data.cjs",
-		"test:alert-mark": "firebase emulators:exec --only auth,firestore --project test-project \"cd web && npx vitest run tests/emulator\"",
+		"test:alert-mark": "firebase emulators:exec --only auth,firestore --project test-project \"cd web && npx vitest run --no-file-parallelism tests/emulator\"",
 		"telegram": "node scripts/claude-telegram.cjs"
 	}
 }
