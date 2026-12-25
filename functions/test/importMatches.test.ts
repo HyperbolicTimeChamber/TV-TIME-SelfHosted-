@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Timestamp } from "firebase-admin/firestore";
 import { buildImportOps } from "../src/hooks/importMatches/buildImportOps";
 import { ensureCatalog } from "../src/hooks/importMatches/ensureCatalog";
+import { createdTotals } from "../src/hooks/importMatches/createdTotals";
 import type { CatalogShow, ImportMatch } from "../src/shared/types";
 import { MediaType, WatchStatus } from "../src/shared/enums";
 import { fakeDb } from "./helpers";
@@ -124,5 +125,44 @@ test("a re-import doesn't count a movie again under its older doc id", () => {
   assert.deepEqual(
     history.map((w) => w.ref.path),
     ["users/u/watchedMovies/movie_550", "users/u/watchedMovies/13"],
+  );
+});
+
+test("a restored rewatch counts every watch in the totals", () => {
+  const { writes } = buildImportOps(
+    fakeDb(),
+    "u",
+    [
+      {
+        tmdbId: 1399,
+        mediaType: MediaType.TV,
+        status: WatchStatus.WATCHING,
+        watchedEpisodes: [
+          { season: 1, episode: 1, watchedAt: "2025-01-02", watchCount: 3 },
+          { season: 1, episode: 2, watchedAt: "2025-01-03" },
+        ],
+      },
+      { ...movieMatch(550), movieRuntime: 100, movieWatchCount: 2 },
+    ],
+    new Map([["tv_1399", catalog(MediaType.TV, 60, "Drama")]]),
+    new Set(),
+  );
+  assert.deepEqual(
+    writes.map((w) => [w.data.plays, w.data.minutesWatched]),
+    [
+      [4, 240],
+      [2, 200],
+    ],
+  );
+});
+
+test("watch totals of history docs count rewatches", () => {
+  const doc = (collection: string, watchCount: number, runtime: number) => ({
+    ref: { parent: { id: collection } },
+    data: { watchCount, runtime },
+  });
+  assert.deepEqual(
+    createdTotals([doc("watchedEpisodes", 3, 60), doc("watchedEpisodes", 1, 45), doc("watchedMovies", 2, 100)] as never),
+    { episodes: 2, movies: 1, episodesImported: 4, moviesImported: 2, minutesImported: 425 },
   );
 });

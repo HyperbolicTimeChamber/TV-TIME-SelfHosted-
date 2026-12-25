@@ -13,6 +13,7 @@ import {
   finishImportJob,
   rollbackImport,
   olderMovieDocs,
+  createdTotals,
 } from "../hooks/importMatches";
 import { accountJobId, clearJobCancel, jobCancelled } from "../hooks/jobCancel";
 import { commitInBatches, createMissing } from "../hooks/batchWrites";
@@ -156,11 +157,16 @@ async function runImport(
     })),
   );
   await facetsBatch.commit();
-  for (const w of created) {
-    if (w.ref.parent.id === "watchedMovies") stats.moviesImported++;
-    else stats.episodesImported++;
-    stats.minutesImported += w.data.runtime ?? 0;
-  }
+  const totals = createdTotals(created);
+  stats.episodesImported = totals.episodes;
+  stats.moviesImported = totals.movies;
+  stats.minutesImported = totals.minutesImported;
+  // Every watch, rewatches included: what the user's stats grow by (and a cancel takes back)
+  const watches = {
+    episodesImported: totals.episodesImported,
+    moviesImported: totals.moviesImported,
+    minutesImported: totals.minutesImported,
+  };
 
   // Phase 5: Update user stats
   const userRef = db.doc(`users/${uid}`);
@@ -170,16 +176,16 @@ async function runImport(
       // Client whose call errored (timeout / dropped connection) watches this to finish
       lastImportAt: FieldValue.serverTimestamp(),
       stats: {
-        episodesWatched: FieldValue.increment(stats.episodesImported),
-        moviesWatched: FieldValue.increment(stats.moviesImported),
-        totalMinutes: FieldValue.increment(stats.minutesImported),
+        episodesWatched: FieldValue.increment(watches.episodesImported),
+        moviesWatched: FieldValue.increment(watches.moviesImported),
+        totalMinutes: FieldValue.increment(watches.minutesImported),
       },
     },
     { merge: true },
   );
 
   if (jobId) {
-    await finishImportJob(db, uid, jobId, stats);
+    await finishImportJob(db, uid, jobId, { ...stats, ...watches });
     await checkpoint();
   }
 

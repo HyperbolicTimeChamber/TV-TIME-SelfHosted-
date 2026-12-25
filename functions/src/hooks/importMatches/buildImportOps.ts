@@ -170,16 +170,18 @@ export function buildImportOps(
         if (newer > 0) last = i;
       }
       const latestEp = tvEps[last];
+      const counts = tvEps.map((ep) => watchCountOf(ep.watchCount));
+      const movieCount = watchCountOf(match.movieWatchCount);
       const plays =
         match.mediaType === MediaType.MOVIE
           ? status === WatchStatus.COMPLETED
-            ? 1
+            ? movieCount
             : 0
-          : tvEps.length;
+          : counts.reduce((sum, n) => sum + n, 0);
       const minutesWatched =
         match.mediaType === MediaType.MOVIE
-          ? match.movieRuntime || catalog?.runtime || 0
-          : infos.reduce((sum, info) => sum + info.runtime, 0);
+          ? (match.movieRuntime || catalog?.runtime || 0) * movieCount
+          : infos.reduce((sum, info, i) => sum + info.runtime * counts[i], 0);
 
       writes.push({
         ref: trackingRef,
