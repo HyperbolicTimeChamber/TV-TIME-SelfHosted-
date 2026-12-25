@@ -33,11 +33,11 @@ const notAiredYet = (e: EpisodeRef, today: string) => !e.airDate || e.airDate > 
 
 function lastMarkedIndex(order: EpisodeRef[], marked: EpisodeRef[]): number {
 	const keys = new Set(marked.map((m) => epKey(m.season, m.episode)));
-	let idx = -1;
-	for (let i = 0; i < order.length; i++) {
-		if (keys.has(epKey(order[i].season, order[i].episode))) idx = i;
+	// From the end: the first hit is the answer
+	for (let i = order.length - 1; i >= 0; i--) {
+		if (keys.has(epKey(order[i].season, order[i].episode))) return i;
 	}
-	return idx;
+	return -1;
 }
 
 /** Counts as they were before `marked` was applied (each marked episode one lower) */
