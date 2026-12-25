@@ -13,7 +13,7 @@ Moved from CLAUDE.md; loaded on demand.
 - An updated app can't relaunch itself (Android 10+); the installer's Open button / the notification do it.
 - Test flow: `docs/testing/in-app-update.md`, `scripts/release-test.cjs` (dev channel only), Settings → Updates (test) on staging/dev builds. A simulation ends when another build is installed (`utils/updateSimulation.ts`).
 
-- **Staging build caches (`distribute.yml`):** the Gradle cache (dependencies + build cache) is saved only when the lockfile, patches, config plugins or the workflow change. Main's `deploy.yml` has no build cache. To rule caching out of a bad staging build, delete the caches in Actions → Caches and re-run.
+- **Staging build caches (`distribute.yml`):** the Gradle cache (dependencies + build cache) is saved only when the lockfile, patches, config plugins or the workflow change. C++ objects go through ccache ("C++ cache statistics" step shows the hit rate). Main's `deploy.yml` has neither. To rule caching out of a bad staging build, delete the caches in Actions → Caches and re-run.
 
 ## Version rules (from Hard rules)
 - **Version bump:** never reset buildNumber/versionCode to 1 — they climb separately per branch. Staging's `bump-build.yml` adds +1 per staging build (version string untouched); production's `deploy.yml` sets prev main build + 1. Version strings are handled by `scripts/release-version.cjs` (below).
