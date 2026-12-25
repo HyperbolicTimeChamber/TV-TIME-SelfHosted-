@@ -19,7 +19,7 @@ import { ImportMatch, ImportRequest, ImportStats } from "../shared/types";
 import { trackedOnCall } from "../hooks/trackedTriggers";
 import { FunctionName, Callable, UserCollection, IMPORT_JOB_FIELD } from "../shared/enums";
 import { requireCaller } from "../hooks/requireCaller";
-import { showDocId } from "../shared/docId";
+import { isTitleRef, showDocId } from "../shared/docId";
 
 export const importMatches = trackedOnCall(
   FunctionName.IMPORT_MATCHES,
@@ -38,9 +38,13 @@ export const importMatches = trackedOnCall(
         minutesImported: 0,
       };
 
-    const { matches, keepExisting } = request.data as ImportRequest;
+    const { matches: sent, keepExisting } = request.data as ImportRequest;
     const jobId = accountJobId((request.data as ImportRequest).jobId);
-    if (!matches?.length) {
+    // A file's malformed title is left out, not the whole import
+    const matches = (Array.isArray(sent) ? sent : []).filter((m) =>
+      isTitleRef(m?.tmdbId, m?.mediaType),
+    );
+    if (!matches.length) {
       throw new HttpsError("invalid-argument", "matches array required");
     }
 
