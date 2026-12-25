@@ -166,3 +166,36 @@ test("watch totals of history docs count rewatches", () => {
     { episodes: 2, movies: 1, episodesImported: 4, moviesImported: 2, minutesImported: 425 },
   );
 });
+
+test("a malformed episode entry is left out, not written to a path or failing the import", () => {
+  const show = (tmdbId: number, watchedEpisodes: unknown) =>
+    ({ tmdbId, mediaType: MediaType.TV, status: WatchStatus.WATCHING, watchedEpisodes }) as ImportMatch;
+  const at = "2025-01-02";
+  const { writes, history } = buildImportOps(
+    fakeDb(),
+    "u",
+    [
+      show(1, [
+        null,
+        { season: "1/a/b", episode: 1, watchedAt: at },
+        { episode: 2, watchedAt: at },
+        { season: 1, episode: -1, watchedAt: at },
+        { season: 1, episode: 1, watchedAt: at },
+      ]),
+      show(2, { season: 1, episode: 1 }),
+    ],
+    new Map(),
+    new Set(),
+  );
+  assert.deepEqual(
+    history.map((w) => w.ref.path),
+    ["users/u/watchedEpisodes/1_S01E01"],
+  );
+  assert.deepEqual(
+    writes.map((w) => [w.data.plays, w.data.nextEpisode]),
+    [
+      [1, { season: 1, episode: 2 }],
+      [undefined, null],
+    ],
+  );
+});

@@ -80,7 +80,11 @@ export function buildImportOps(
     const showId = showDocId(match.tmdbId, match.mediaType);
     const now = Timestamp.now();
     const catalog = catalogMap.get(showId);
-    const tvEps = match.mediaType === MediaType.TV ? (match.watchedEpisodes ?? []) : [];
+    // Season and episode become a doc id: an entry that isn't two whole numbers is left out
+    const tvEps =
+      match.mediaType === MediaType.TV && Array.isArray(match.watchedEpisodes)
+        ? match.watchedEpisodes.filter(validEpisodeRef)
+        : [];
     // Each file date is parsed, and each episode looked up, once
     const times = tvEps.map((ep) => watchMs(ep.watchedAt));
     const infos = tvEps.map((ep) => lookupEpisode(catalogMap, showId, ep.season, ep.episode));
