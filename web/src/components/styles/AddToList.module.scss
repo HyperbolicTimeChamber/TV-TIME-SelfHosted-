@@ -28,26 +28,38 @@ $badge: 30px;
 	font-weight: 600;
 }
 
-.newList {
+/* Under the logo: what lists are for on the left, New List on the right */
+.introRow {
 	display: flex;
 	align-items: center;
-	gap: 4px;
-	min-height: 44px;
-	margin: 16px auto 8px;
-	padding: 0 24px;
+	justify-content: space-between;
+	gap: 12px;
+	padding-bottom: 12px;
+}
+
+.intro {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 13px;
+	color: var(--text-secondary);
+}
+
+.newList {
+	flex-shrink: 0;
+	/* A 44px target around small text, without the row growing */
+	margin: -12px -8px -12px 0;
+	padding: 12px 8px;
+	background: none;
 	border: none;
-	border-radius: 22px;
-	background: $warning-amber;
-	color: #000;
-	font-size: 15px;
+	color: $warning-amber;
+	font-size: 14px;
 	font-weight: 600;
 	cursor: pointer;
-	transition:
-		transform 160ms ease-out,
-		opacity 160ms ease;
+	transition: opacity 160ms ease;
 
 	&:active {
-		transform: scale(0.98);
 		opacity: 0.6;
 	}
 }

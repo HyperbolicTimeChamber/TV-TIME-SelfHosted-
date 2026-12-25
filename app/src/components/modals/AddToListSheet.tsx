@@ -95,7 +95,7 @@ const NAME_ERRORS = {
 /**
  * "Add to List": tap the lists a title belongs to (each tap saves at once), or make a new one with
  * it inside. A list is a bookmark — this never starts tracking the title. Laid out like a "save to
- * playlist" sheet: the title's logo on top, a New List button, "In Lists" (the lists holding it when the
+ * playlist" sheet: the title's logo on top, a New List link under it, "In Lists" (the lists holding it when the
  * sheet opened), a Find list search + Sort, the other lists, a New list row and a Done button. Rows
  * stay where they are when ticked; the bookmark badge (not a plus) is the toggle.
  */
@@ -287,11 +287,23 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 									<SheetHeader
 										title={entry.title}
 										heading={ADD_TO_LIST_HEADING}
-										subtitle={ADD_TO_LIST_SUBTITLE}
 										tmdbId={entry.tmdbId}
 										mediaType={entry.mediaType}
 										centered
 									/>
+									<View style={styles.introRow}>
+										<Text style={styles.intro} numberOfLines={1}>
+											{ADD_TO_LIST_SUBTITLE}
+										</Text>
+										<Pressable
+											onPress={() => startNaming()}
+											hitSlop={12}
+											accessibilityRole="button"
+											style={({ pressed }) => pressed && styles.newListPressed}
+										>
+											<Text style={styles.newList}>New List</Text>
+										</Pressable>
+									</View>
 								</View>
 								<View style={styles.divider} />
 							</View>
@@ -310,15 +322,6 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 									<ActivityIndicator style={styles.loader} color={colors.primary} />
 								) : (
 									<>
-										<Pressable
-											onPress={() => startNaming()}
-											accessibilityRole="button"
-											style={({ pressed }) => [styles.newList, pressed && styles.rowPressed]}
-										>
-											<Ionicons name="add" size={20} color={colors.background} />
-											<Text style={styles.newListText}>New List</Text>
-										</Pressable>
-
 										{/* Only when it holds the title already: nothing to show for a title in no list */}
 										{saved.length > 0 && (
 											<>
@@ -551,19 +554,16 @@ const styles = themedStyles(() => StyleSheet.create({
 		paddingBottom: spacing.sm,
 	},
 	headingText: { ...typography.subtitle, fontSize: 18 },
-	newList: {
+	// Under the logo: what lists are for on the left, New List on the right
+	introRow: {
 		flexDirection: "row",
 		alignItems: "center",
-		alignSelf: "center",
-		gap: spacing.xs,
-		minHeight: 44,
-		marginTop: spacing.lg,
-		marginBottom: spacing.sm,
-		paddingHorizontal: spacing.xl,
-		borderRadius: 22,
-		backgroundColor: colors.warningAmber,
+		justifyContent: "space-between",
+		gap: spacing.md,
+		paddingBottom: spacing.md,
 	},
-	newListText: { ...typography.subtitle, fontSize: 15, color: colors.background },
+	intro: { ...typography.caption, flex: 1, fontSize: 13, color: colors.textSecondary },
+	newList: { color: colors.warningAmber, fontSize: 14, fontWeight: "600" },
 	newListPressed: { opacity: 0.6 },
 	row: {
 		flexDirection: "row",
