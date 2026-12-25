@@ -15,6 +15,7 @@ import { requireOnline } from "@app/utils/requireOnline";
 import { epKey } from "./helpers";
 import styles from "./styles/EpisodeDetailModal.module.scss";
 import { cssVars } from "../../utils/cssVars";
+import { useSwipeDownClose } from "../../hooks/useSwipeDownClose";
 
 // readOnly (no watch buttons): logged-out visitors and the Calendar
 type Props = EpisodeDetailModalProps;
@@ -59,6 +60,8 @@ export default function EpisodeDetailModal({
 		null,
 	);
 	const [confirmLoading, setConfirmLoading] = useState(false);
+
+	useSwipeDownClose(scrollerRef, visible, onClose);
 
 	useEffect(() => setLocalWatched(watchedKeys), [watchedKeys]);
 
