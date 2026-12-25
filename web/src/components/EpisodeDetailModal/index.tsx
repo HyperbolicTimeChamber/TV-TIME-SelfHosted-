@@ -206,7 +206,7 @@ export default function EpisodeDetailModal({
 		if (!confirmTarget || !requireOnline()) return;
 		setConfirmLoading(true);
 		setMarkingKey(epKey(confirmTarget.season, confirmTarget.episode));
-		let marked = false;
+		let marked: boolean;
 		try {
 			const markedRefs = await onMarkWatchedThrough(
 				tmdbId,

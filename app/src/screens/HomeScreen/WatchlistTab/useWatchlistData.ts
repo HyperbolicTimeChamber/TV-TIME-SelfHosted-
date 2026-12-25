@@ -486,14 +486,6 @@ export function useWatchlistData(userId: string | undefined) {
 		[showMap],
 	);
 
-	const watchedCountByShow = useMemo(() => {
-		const map = new Map<number, number>();
-		for (const ep of watchedEps) {
-			map.set(ep.tmdbShowId, (map.get(ep.tmdbShowId) || 0) + 1);
-		}
-		return map;
-	}, [watchedEps]);
-
 	// Re-check visibility when the next not-yet-aired episode reaches its air time (within a day)
 	const [airClock, setAirClock] = useState(0);
 	// Cards that reached their air time together, waiting to come in one at a time (the entry
@@ -1699,7 +1691,6 @@ export function useWatchlistData(userId: string | undefined) {
 		loadingMorePrevWatched,
 		hasMorePrevWatched,
 		prevWatchedOffset,
-		watchedCountByShow,
 		updatingShows,
 		handleMarkWatched,
 		handleStopWatching,

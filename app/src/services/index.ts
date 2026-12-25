@@ -41,18 +41,5 @@ export {
 	pooled,
 } from "./tmdb";
 
-// tvtimeImport
-export type {
-	ParsedShow,
-	ParsedEpisode,
-	ParsedMovie,
-	ParsedGdprData,
-	TMDBMatch,
-	AmbiguousMatch,
-	MatchResult,
-	ImportStats,
-} from "./tvtimeImport";
-export { parseGdprZip, searchTMDBPage, matchShowsAndMovies } from "./tvtimeImport";
-
 // analytics
 export { trackApi, logApiCall } from "./analytics";
