@@ -78,6 +78,8 @@ import { fetchEpisodeRuntime } from "../../../services/tmdb";
 import { useAuthStore } from "../../../stores";
 import { requireOnline } from "../../../utils/requireOnline";
 import { batchEndOffsets, staggerFinishTimes } from "../../../utils/stagger";
+import { rowKey } from "../../../utils/watchlistList";
+import { uniqueRows } from "../../../utils/uniqueRows";
 
 /** Only schedule the air-time re-check for episodes airing within a day */
 const AIR_RECHECK_MAX_MS = 86_400_000;
@@ -988,7 +990,7 @@ export function useWatchlistData(userId: string | undefined) {
 
 	// --- Convert to WatchlistListItem for renderItem ---
 	const listData: WatchlistListItem[] = useMemo(() => {
-		return shownList.map((item) => {
+		const rows = shownList.map((item): WatchlistListItem => {
 			if (item.type === "sectionHeader") return item;
 			if (item.type === "watchedMovie") {
 				const show =
@@ -1030,6 +1032,8 @@ export function useWatchlistData(userId: string | undefined) {
 				item: item.card as unknown as EnrichedTrackingItem,
 			};
 		});
+		// Whatever feeds the list, a repeated row must not reach it (it draws as a hole)
+		return uniqueRows(rows, rowKey, (row) => row.type === "show");
 	}, [shownList, showMap]);
 
 	// --- Auto-load more if fewer visible items than cached ---

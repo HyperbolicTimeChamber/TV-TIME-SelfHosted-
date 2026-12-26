@@ -3,6 +3,16 @@ export interface TimedItem {
 	time: number;
 }
 
+/**
+ * The loaded pages as one list, each title once (its first, newest page's row). A mark is listed with this phone's
+ * clock and stored with the server's: when that row is the last of a page, the next page can start a moment too
+ * late and bring the same episode again
+ */
+export function historyRows<T extends { id: string }>(pages: T[][]): T[] {
+	const seen = new Set<string>();
+	return pages.flat().filter((row) => !seen.has(row.id) && !!seen.add(row.id));
+}
+
 const oldest = (list: TimedItem[]) => Math.min(...list.map((i) => i.time));
 const ascending = <T extends TimedItem>(list: T[]) => [...list].sort((a, b) => a.time - b.time);
 

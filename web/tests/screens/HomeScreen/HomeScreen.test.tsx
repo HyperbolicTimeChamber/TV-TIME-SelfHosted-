@@ -28,7 +28,8 @@ yesterday.setDate(yesterday.getDate() - 1);
 const ymd = (d: Date) =>
 	`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 let upcomingList: unknown[] = [];
-vi.mock("@app/screens/HomeScreen/UpcomingTab/useUpcomingScreen", () => ({
+vi.mock("@app/screens/HomeScreen/UpcomingTab/useUpcomingScreen", async (original) => ({
+	...(await original<object>()),
 	useUpcomingScreen: () => ({ isLoading: false, error: null, listData: upcomingList, epModalData: null, drawerShow: null }),
 }));
 
@@ -107,5 +108,33 @@ describe("HomeScreen", () => {
 		];
 		renderWithProviders(<Home />, { user: testUser, path: "/home/upcoming" });
 		expect(screen.getByText("08:05 PM")).toBeInTheDocument();
+	});
+
+	it("upcoming: a button back to today shows only when scrolled far above it", () => {
+		const ep = (n: number) => ({
+			tmdbShowId: n,
+			season: 1,
+			episode: n,
+			showTitle: `Show ${n}`,
+			episodeTitle: "",
+			posterPath: null,
+			mediaType: "tv",
+			airDate: todayStr(),
+		});
+		upcomingList = [
+			{ type: "header", date: ymd(yesterday) },
+			{ type: "episode", episode: ep(1) },
+			{ type: "header", date: todayStr() },
+			{ type: "episode", episode: ep(2) },
+		];
+		const scrollIntoView = vi.fn();
+		Element.prototype.scrollIntoView = scrollIntoView;
+		renderWithProviders(<Home />, { user: testUser, path: "/home/upcoming" });
+		expect(screen.queryByLabelText("Back to Today")).toBeNull();
+		const header = screen.getByText("Today").parentElement!;
+		header.getBoundingClientRect = () => ({ top: window.innerHeight + 50 }) as DOMRect;
+		fireEvent.scroll(window);
+		fireEvent.click(screen.getByLabelText("Back to Today"));
+		expect(scrollIntoView).toHaveBeenCalled();
 	});
 });
