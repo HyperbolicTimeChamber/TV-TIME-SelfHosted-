@@ -5,7 +5,7 @@ import ConfirmModal from "../../components/modals/ConfirmModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, spacing, typography, themedStyles } from "../../theme";
+import { SETTINGS_RADIUS, colors, spacing, typography, themedStyles } from "../../theme";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
 import { MediaType } from "../../enums";
 import { localDate, titleSilenced } from "../../utils/notifyConfig";
@@ -153,7 +153,7 @@ const styles = themedStyles(() =>
 			marginVertical: spacing.md,
 			marginHorizontal: spacing.lg,
 			backgroundColor: colors.surface,
-			borderRadius: 8,
+			borderRadius: SETTINGS_RADIUS,
 			overflow: "hidden",
 		},
 		row: {

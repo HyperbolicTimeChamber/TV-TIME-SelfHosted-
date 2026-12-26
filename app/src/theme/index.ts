@@ -48,6 +48,9 @@ export const spacing = {
 	xxl: 32,
 } as const;
 
+/** Corners of the cards on the settings pages (web: $settings-radius) */
+export const SETTINGS_RADIUS = 22;
+
 /** Colors are getters: spreading one into a style reads the live palette at that moment */
 export const typography = {
 	title: {

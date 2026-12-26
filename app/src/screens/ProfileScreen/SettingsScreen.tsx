@@ -14,7 +14,7 @@ import { getCrashlytics, recordError } from "@react-native-firebase/crashlytics"
 import { getAuth, sendPasswordResetEmail } from "@react-native-firebase/auth";
 import { useAuthStore } from "../../stores";
 import { foregroundCall } from "../../services/callQueue";
-import { colors, spacing, typography, themedStyles, themeSummary } from "../../theme";
+import { SETTINGS_RADIUS, colors, spacing, typography, themedStyles, themeSummary } from "../../theme";
 import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { CircleBackButton, CIRCLE_BUTTON_SIZE } from "../../components/CircleButton";
 import { ConfirmModal } from "../../components";
@@ -658,7 +658,7 @@ const styles = themedStyles(() => StyleSheet.create({
 		fontSize: 18,
 	},
 	exits: { marginTop: spacing.xl, marginHorizontal: spacing.lg, gap: spacing.md },
-	exitButton: { height: 50, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+	exitButton: { height: 50, borderRadius: SETTINGS_RADIUS, alignItems: "center", justifyContent: "center" },
 	logoutButton: { backgroundColor: colors.destructiveRed },
 	logoutText: { ...typography.subtitle, fontSize: 15, color: colors.onPrimary },
 	deleteButton: {

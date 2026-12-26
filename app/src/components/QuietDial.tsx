@@ -25,6 +25,7 @@ import {
 	shortWay,
 	wrapHour,
 } from "../utils/quietDial";
+import { SLIDER_KNOB_GROW } from "../utils/sliderMath";
 import { tickHaptic } from "../utils/tickHaptic";
 
 const AnimatedPath = Reanimated.createAnimatedComponent(Path);
@@ -34,7 +35,11 @@ const RING_W = 30;
 /** A finger this far from the ring's middle still holds it */
 const REACH = 28;
 const CLAIM_PX = 2;
-const HANDLE = 20;
+/** The disc an end is held by, inside the ring; it grows under a finger as the sliders' knob does */
+const HANDLE = 24;
+const DISC = "#FFFFFF";
+const DISC_ICON = "#000000";
+const GROW_SPRING = { mass: 1, stiffness: 500, damping: 28 } as const;
 /** The dots keep clear of the icons at both ends */
 const DOTS_INSET_H = 1;
 const TICKS_PER_HOUR = 5;
@@ -54,14 +59,18 @@ function facePaths(centre: number, radius: number) {
 	return paths;
 }
 
-/** An end of the quiet time, on the ring */
+/** An end of the quiet time: a white disc on the ring */
 function Handle({
 	from,
 	span,
+	grab,
+	end,
 	icon,
 	radius,
 	centre,
 }: {
+	grab: SharedValue<DialGrab>;
+	end: DialGrab;
 	from: SharedValue<number>;
 	/** The far end: this many hours on */
 	span?: SharedValue<number>;
@@ -71,11 +80,17 @@ function Handle({
 }) {
 	const place = useAnimatedStyle(() => {
 		const at = hourPoint(from.value + (span ? span.value : 0), radius, centre);
-		return { transform: [{ translateX: at.x - HANDLE / 2 }, { translateY: at.y - HANDLE / 2 }] };
+		return {
+			transform: [
+				{ translateX: at.x - HANDLE / 2 },
+				{ translateY: at.y - HANDLE / 2 },
+				{ scale: withSpring(grab.value === end ? SLIDER_KNOB_GROW : 1, GROW_SPRING) },
+			],
+		};
 	});
 	return (
 		<Reanimated.View style={[styles.handle, place]}>
-			<Ionicons name={icon} size={18} color={colors.onPrimary} />
+			<Ionicons name={icon} size={15} color={DISC_ICON} />
 		</Reanimated.View>
 	);
 }
@@ -267,8 +282,16 @@ export default function QuietDial({
 								</Text>
 							);
 						})}
-						<Handle icon="moon" from={from} radius={radius} centre={centre} />
-						<Handle icon="notifications" from={from} span={span} radius={radius} centre={centre} />
+						<Handle icon="moon" grab={grab} end={DialGrab.START} from={from} radius={radius} centre={centre} />
+						<Handle
+							icon="notifications"
+							grab={grab}
+							end={DialGrab.END}
+							from={from}
+							span={span}
+							radius={radius}
+							centre={centre}
+						/>
 					</View>
 					<View style={styles.times} pointerEvents="none">
 						<Time
@@ -304,6 +327,9 @@ const styles = themedStyles(() =>
 			left: 0,
 			width: HANDLE,
 			height: HANDLE,
+			borderRadius: HANDLE / 2,
+			backgroundColor: DISC,
+			boxShadow: "0 1px 4px rgba(0, 0, 0, 0.35)",
 			alignItems: "center",
 			justifyContent: "center",
 		},

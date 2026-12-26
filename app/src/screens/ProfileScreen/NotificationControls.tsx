@@ -6,7 +6,7 @@ import HourWheel from "../../components/HourWheel";
 import SlidingTabs from "../../components/SlidingTabs";
 import SquashSwitch from "../../components/SquashSwitch";
 import TickSlider from "../../components/TickSlider";
-import { colors, spacing, typography, themedStyles } from "../../theme";
+import { SETTINGS_RADIUS, colors, spacing, typography, themedStyles } from "../../theme";
 import { RowTouchContext } from "../../hooks/useStopDrift";
 import { DAY_NAMES, weekdaysLabel, type NumberLimit } from "../../utils/notifyConfig";
 import { unitLabel } from "../../utils/sliderMath";
@@ -381,7 +381,7 @@ const styles = themedStyles(() =>
 		group: { marginTop: spacing.xl, marginHorizontal: spacing.lg },
 		section: {
 			backgroundColor: colors.surface,
-			borderRadius: 8,
+			borderRadius: SETTINGS_RADIUS,
 			overflow: "hidden",
 		},
 		sectionBare: { backgroundColor: "transparent" },
