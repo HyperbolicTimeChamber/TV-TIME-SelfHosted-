@@ -301,7 +301,6 @@ export default function WatchHistoryScreen() {
 				</div>
 				<div className={styles.tabsRow}>
 					<SlidingTabs
-						id="history-tabs"
 						tabs={TABS}
 						activeKey={tab}
 						onTabPress={(key) => goTo(TABS.findIndex((t) => t.key === key))}

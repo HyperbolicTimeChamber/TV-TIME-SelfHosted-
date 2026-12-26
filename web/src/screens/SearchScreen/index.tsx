@@ -216,7 +216,6 @@ export default function SearchScreen() {
 							</button>
 						</div>
 						<SlidingTabs
-							id="search-filter"
 							tabs={FILTER_TABS}
 							activeKey={mediaFilter}
 							onTabPress={setMediaFilter}

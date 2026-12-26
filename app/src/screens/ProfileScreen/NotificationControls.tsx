@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, Switch, TouchableOpacity, StyleSheet, PanResponder, TextInput, type LayoutChangeEvent } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, PanResponder, TextInput, type LayoutChangeEvent } from "react-native";
+import SquashSwitch from "../../components/SquashSwitch";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { DAY_NAMES, type NumberLimit } from "../../utils/notifyConfig";
 import { fractionToValue, parseTyped, touchToFraction, unitLabel, valueToFraction } from "../../utils/sliderMath";
@@ -62,14 +63,7 @@ export function SwitchRow({
 				<Text style={styles.rowText}>{label}</Text>
 				{hint ? <Text style={styles.hint}>{hint}</Text> : null}
 			</View>
-			<Switch
-				value={value}
-				onValueChange={onChange}
-				// The brand red (primary) when on; Android's default teal is off-palette
-				trackColor={{ true: colors.primary, false: colors.border }}
-				thumbColor={colors.onPrimary}
-				accessibilityLabel={label}
-			/>
+			<SquashSwitch value={value} onValueChange={onChange} accessibilityLabel={label} />
 		</Row>
 	);
 }

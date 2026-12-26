@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, ScrollView, StyleSheet, Switch, TouchableOpacity } from "react-native";
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, themedStyles } from "../../theme";
@@ -9,6 +9,7 @@ import { useAuthStore } from "../../stores";
 import { requireOnline } from "../../utils/requireOnline";
 import type { ProfilePrefs } from "../../utils/profilePrefs";
 import NameSection from "./NameSection";
+import SquashSwitch from "../../components/SquashSwitch";
 
 /** Settings -> Profile: the name shown, how many lists the profile shows, and the completed rows */
 export default function ProfilePrefsScreen() {
@@ -79,12 +80,10 @@ export default function ProfilePrefsScreen() {
 							<Text style={styles.rowText}>Show Completed Rows</Text>
 							<Text style={styles.rowHint}>Movies Watched and TV Shows Completed.</Text>
 						</View>
-						<Switch
+						<SquashSwitch
 							value={prefs.showCompleted}
 							onValueChange={(value) => change({ showCompleted: value })}
-							// Accent track, as the app's other controls (Android's default teal is off-palette)
-							trackColor={{ true: colors.accent, false: colors.border }}
-							thumbColor={colors.onPrimary}
+							onColor={colors.accent}
 							accessibilityLabel="Show completed rows"
 						/>
 					</View>

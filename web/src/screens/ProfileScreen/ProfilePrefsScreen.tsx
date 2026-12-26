@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Switch } from "antd";
+import SquashSwitch from "../../components/SquashSwitch";
 import { IoAdd, IoRemove } from "react-icons/io5";
 import { useNavigate } from "react-router-dom";
 import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN } from "@app/enums";
@@ -88,7 +88,7 @@ export default function ProfilePrefsScreen() {
 						Show Completed Rows
 						<span className={styles.rowHint}>Movies Watched and TV Shows Completed.</span>
 					</span>
-					<Switch
+					<SquashSwitch
 						checked={prefs.showCompleted}
 						onChange={(checked) => change({ showCompleted: checked })}
 						aria-label="Show completed rows"
