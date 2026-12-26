@@ -16,14 +16,14 @@
 		"ios": {
 			"supportsTablet": true,
 			"bundleIdentifier": "com.tvtimerevived.app",
-			"buildNumber": "111",
+			"buildNumber": "112",
 			"googleServicesFile": "./GoogleService-Info.plist",
 			"infoPlist": {
 				"UIBackgroundModes": ["remote-notification"]
 			}
 		},
 		"android": {
-			"versionCode": 111,
+			"versionCode": 112,
 			"googleServicesFile": "./google-services.json",
 			"adaptiveIcon": {
 				"backgroundColor": "#0D0D0D",
