@@ -1,13 +1,14 @@
 import React, { useEffect, useRef } from "react";
 import { View, TouchableOpacity, StyleSheet, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import Reanimated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { colors, themedStyles } from "../theme";
 import { Route } from "../types";
 import { useAppPrefsStore } from "../stores/appPrefsStore";
 import { mainTabs, type MainTab } from "./tabs";
-
+import { usePillGlide } from "../hooks/usePillGlide";
 
 const ICONS: Record<
 	MainTab,
@@ -60,10 +61,11 @@ export default function CustomTabBar({ activeTab }: Props) {
 	const tabs = mainTabs(calendarEnabled).map((route) => ({ route, ...ICONS[route] }));
 	const activeIndex = tabs.findIndex((t) => t.route === activeTab);
 	const tabWidth = useWindowDimensions().width / tabs.length;
+	const bar = usePillGlide(activeIndex, activeIndex * tabWidth, tabWidth);
 
 	return (
 		<View style={[styles.container, { paddingBottom: bottom }]}>
-			<View style={[styles.bar, { left: activeIndex * tabWidth, width: tabWidth }]} />
+			<Reanimated.View style={[styles.bar, bar]} />
 			{tabs.map((tab) => {
 				const isActive = tab.route === activeTab;
 				return (

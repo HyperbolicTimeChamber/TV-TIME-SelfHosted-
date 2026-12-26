@@ -1,0 +1,25 @@
+/* Sizes: app utils/squashSwitch (SWITCH_W, SWITCH_H, SWITCH_PAD) */
+.track {
+	position: relative;
+	flex-shrink: 0;
+	width: 50px;
+	height: 30px;
+	padding: 0;
+	border: none;
+	border-radius: 15px;
+	background: var(--border);
+	cursor: pointer;
+	transition: background-color 180ms ease-out;
+}
+
+.on {
+	background: var(--primary);
+}
+
+.thumb {
+	position: absolute;
+	top: 3px;
+	height: 24px;
+	border-radius: 12px;
+	background: var(--on-primary);
+}

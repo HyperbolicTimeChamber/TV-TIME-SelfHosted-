@@ -1,4 +1,5 @@
-import { Slider, Switch } from "antd";
+import { Slider } from "antd";
+import SquashSwitch from "../../components/SquashSwitch";
 import { CALENDAR_LOAD_MAX, CALENDAR_LOAD_STEP } from "@app/enums";
 import { useAppPrefsStore } from "@app/stores/appPrefsStore";
 import { loadDaysLabel } from "@app/utils/appPrefs";
@@ -21,7 +22,7 @@ export default function CalendarPrefsScreen() {
 							Off removes the page and its tab-bar icon, and nothing is loaded for it.
 						</span>
 					</span>
-					<Switch
+					<SquashSwitch
 						checked={enabled}
 						onChange={(calendarEnabled) => update({ calendarEnabled })}
 						aria-label="Show Calendar"

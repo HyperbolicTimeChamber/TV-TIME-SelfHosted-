@@ -1,27 +1,29 @@
+import { useRef } from "react";
 import { motion } from "motion/react";
+import { usePillGlide } from "../hooks/usePillGlide";
 import styles from "./styles/SlidingTabs.module.scss";
 
 interface Props<K extends string> {
 	tabs: Array<{ key: K; label: string }>;
 	activeKey: K;
 	onTabPress: (key: K) => void;
-	/** Distinguishes multiple tab groups on one page (Motion layoutId) */
-	id?: string;
 	/** Container overrides (e.g. transparent background on a black top bar) */
 	className?: string;
 }
 
-/** Segmented pill tabs with a sliding highlight (app SlidingTabs) */
+/** Segmented pill tabs; the highlight glides between them, front edge first (app SlidingTabs) */
 export default function SlidingTabs<K extends string>({
 	tabs,
 	activeKey,
 	onTabPress,
-	id = "tabs",
 	className = "",
 }: Props<K>) {
+	const track = useRef<HTMLDivElement>(null);
+	const pill = usePillGlide(track, activeKey);
 	return (
 		<div className={`${styles.container} ${className}`} role="tablist">
-			<div className={styles.track}>
+			<div className={styles.track} ref={track}>
+				<motion.span className={styles.pill} style={pill} />
 			{tabs.map((tab) => {
 				const active = tab.key === activeKey;
 				return (
@@ -32,13 +34,6 @@ export default function SlidingTabs<K extends string>({
 						className={styles.tab}
 						onClick={() => onTabPress(tab.key)}
 					>
-						{active && (
-							<motion.span
-								layoutId={`${id}-pill`}
-								className={styles.pill}
-								transition={{ type: "spring", stiffness: 400, damping: 32 }}
-							/>
-						)}
 						<span className={active ? styles.labelActive : styles.label}>{tab.label}</span>
 					</button>
 				);
