@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACCORDION_SPRING, accordionBox } from "../src/utils/accordionSpring";
+import { ACCORDION_SPRING, accordionBox, cornerAbove } from "../src/utils/accordionSpring";
 import { nextDriftPoint, wasTap, type DriftPoint } from "../src/utils/scrollDrift";
 
 /** The furthest the spring runs past its end */
@@ -57,4 +57,13 @@ test("a touch the scroll took counts as a tap only when it was short and still",
 	assert.ok(!wasTap({ ...tap, upAt: 500 }));
 	assert.ok(!wasTap({ ...tap, movedY: 12 }));
 	assert.ok(!wasTap({ ...tap, velocityY: -0.8 }));
+});
+
+test("the card above a dropdown is round again before the bounce, and stays round through it", () => {
+	assert.equal(cornerAbove(1, 16), 0);
+	assert.equal(cornerAbove(0.1, 16), 0);
+	assert.equal(cornerAbove(0, 16), 16);
+	// Past shut, then the rebound: the overshoot's overshoot
+	assert.equal(cornerAbove(-overshoot(), 16), 16);
+	assert.equal(cornerAbove(overshoot() ** 2, 16), 16);
 });

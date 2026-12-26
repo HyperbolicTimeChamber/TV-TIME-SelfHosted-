@@ -8,6 +8,20 @@ const OVERSHOOT_PX = 110;
 /** Shorter content than this gives less */
 const FULL_GIVE_H = 60;
 
+/** The corners above a dropdown turn between these points of the spring; the closing rebound stays under the first */
+const CORNER_ROUND_AT = 0.02;
+const CORNER_SQUARE_AT = 0.06;
+
+/**
+ * Bottom corners of a card whose dropdown hangs under it: square while it does, round again once it is all but in.
+ * Not at the spring's end, which comes only after the bounce
+ */
+export function cornerAbove(progress: number, radius: number) {
+	"worklet";
+	const out = (progress - CORNER_ROUND_AT) / (CORNER_SQUARE_AT - CORNER_ROUND_AT);
+	return radius * (1 - Math.min(1, Math.max(0, out)));
+}
+
 /** The box around the content (`height` tall in full) at a point of the spring: 0 = shut, 1 = open */
 export function accordionBox(progress: number, height: number) {
 	"worklet";

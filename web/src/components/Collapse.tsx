@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react";
 import { ACCORDION_SPRING, accordionBox } from "@app/utils/accordionSpring";
 
 /**
@@ -8,11 +8,12 @@ import { ACCORDION_SPRING, accordionBox } from "@app/utils/accordionSpring";
  */
 export default function Collapse({
 	open,
-	onClosed,
+	onProgress,
 	children,
 }: {
 	open: boolean;
-	onClosed?: () => void;
+	/** Every step of the spring, 0 = shut, 1 = open (for the corners of a card above it) */
+	onProgress?: (progress: number) => void;
 	children: ReactNode | (() => ReactNode);
 }) {
 	const still = useReducedMotion();
@@ -31,6 +32,8 @@ export default function Collapse({
 	const overflow = useTransform(() => (progress.get() === 1 ? "visible" : "hidden"));
 	const scaleY = useTransform(() => accordionBox(progress.get(), full.get()).stretch);
 
+	useMotionValueEvent(progress, "change", (at) => onProgress?.(at));
+
 	useLayoutEffect(() => {
 		const el = content.current;
 		if (!mounted || !el) return;
@@ -42,10 +45,6 @@ export default function Collapse({
 		return () => resized.disconnect();
 	}, [mounted, full]);
 
-	const closed = useRef(onClosed);
-	useEffect(() => {
-		closed.current = onClosed;
-	});
 	const drawn = useRef(open);
 	useEffect(() => {
 		if (drawn.current === open) return;
@@ -53,7 +52,6 @@ export default function Collapse({
 		const done = () => {
 			if (drawn.current) return;
 			setMounted(false);
-			closed.current?.();
 		};
 		const run = animate(progress, open ? 1 : 0, still ? { duration: 0 } : { type: "spring", ...ACCORDION_SPRING });
 		void run.then(done);
