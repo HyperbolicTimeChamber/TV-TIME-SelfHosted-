@@ -27,8 +27,7 @@ export default function QuietHoursScreen() {
 			<Section>
 				<SwitchRow
 					first
-					label="Quiet hours"
-					hint="Keeps your phone quiet overnight"
+					label="Keeps your phone quiet overnight"
 					value={prefs.quiet.on}
 					onChange={(v) => edit((p) => void (p.quiet.on = v))}
 				/>
