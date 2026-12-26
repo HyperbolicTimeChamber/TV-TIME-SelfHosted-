@@ -245,6 +245,32 @@ export default function ShowDetailScreen() {
 		<WhereToWatch tmdbId={tmdbId} mediaType={mediaType} title={title ?? ""} bleed={spacing.lg} />
 	);
 
+	// Above the trailer on a phone; first on the right-hand page of an open foldable
+	const seasons = mediaType === MediaType.TV && show.seasons && (
+		<View style={styles.seasonsSection}>
+			<Text style={styles.sectionTitle}>Seasons</Text>
+			{show.seasons
+				.filter((s) => s.season_number > 0)
+				?.map((season, i, list) => (
+					<SeasonDropdown
+						key={season.season_number}
+						isFirst={i === 0}
+						isLast={i === list.length - 1}
+						tmdbId={tmdbId}
+						season={season}
+						showTitle={title}
+						showPosterPath={show.poster_path}
+						showBackdropPath={show.backdrop_path || null}
+						isTracked={!!watchlistItem}
+						trackingItem={watchlistItem}
+						seasonLayout={seasonLayout}
+						episodesBySeason={episodesBySeason}
+						preloadedEpisodes={episodesBySeason.get(season.season_number)}
+					/>
+				))}
+		</View>
+	);
+
 	// Under the trailer on a phone; the right-hand page of an open foldable
 	const details = (
 		<>
@@ -261,30 +287,7 @@ export default function ShowDetailScreen() {
 				/>
 			)}
 
-			{mediaType === MediaType.TV && show.seasons && (
-				<View style={styles.seasonsSection}>
-					<Text style={styles.sectionTitle}>Seasons</Text>
-					{show.seasons
-						.filter((s) => s.season_number > 0)
-						?.map((season, i, list) => (
-							<SeasonDropdown
-								key={season.season_number}
-								isFirst={i === 0}
-								isLast={i === list.length - 1}
-								tmdbId={tmdbId}
-								season={season}
-								showTitle={title}
-								showPosterPath={show.poster_path}
-								showBackdropPath={show.backdrop_path || null}
-								isTracked={!!watchlistItem}
-								trackingItem={watchlistItem}
-								seasonLayout={seasonLayout}
-								episodesBySeason={episodesBySeason}
-								preloadedEpisodes={episodesBySeason.get(season.season_number)}
-							/>
-						))}
-				</View>
-			)}
+			{wide && seasons}
 
 			<CastRow
 				grid={wide}
@@ -410,6 +413,7 @@ export default function ShowDetailScreen() {
 							{whereToWatch}
 							{/* One note for every extras section (they share one query), under the first: Where to Watch */}
 							{extrasSlow && <SlowLoadNote />}
+							{!wide && seasons}
 							<TrailerCard
 								tmdbId={tmdbId}
 								mediaType={mediaType}
