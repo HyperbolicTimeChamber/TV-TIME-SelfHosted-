@@ -13,6 +13,7 @@ import {
 	TouchableOpacity,
 	Animated,
 	ActivityIndicator,
+	StyleSheet,
 } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -22,6 +23,7 @@ import { colors } from "../../../theme";
 import { tmdbStillUri, tmdbBackdropUri, tmdbPosterUri } from "../../../hooks/useTmdbImage";
 import { POSTER_FALLBACK_DELAY_MS, formatDate } from "./constants";
 import { styles } from "./styles";
+import type { CardLayer } from "./Card3DWrapper";
 import type { CarouselEpisode } from "../../../types/episodeCarousel";
 import { WhereToWatchCompact, WhereToWatchPlacement } from "../../WhereToWatch";
 import { MediaType } from "../../../enums";
@@ -29,6 +31,10 @@ import { MediaType } from "../../../enums";
 /** Cards growing / shrinking to a new shared height: an on-screen morph → ease-in-out */
 const HEIGHT_MS = 260;
 const HEIGHT_EASE = Easing.bezier(0.77, 0, 0.175, 1);
+/** A side card's picture where the whole card can't be blurred (iOS, older Android) */
+const PICTURE_BLUR = 12;
+/** A skeleton in the blurred copy holds still here: shimmering, it would be blurred again every frame */
+const COPY_SHIMMER = 0.45;
 
 export const EpisodeCard = memo(function EpisodeCard({
 	ep,
@@ -52,7 +58,9 @@ export const EpisodeCard = memo(function EpisodeCard({
 	onBottomLayout,
 	closePan,
 	onDescriptionScroll,
-}: {
+	copy,
+	pictureVeil,
+}: Partial<CardLayer> & {
 	cardW: number;
 	/** The carousel's shared card height (every card the same: fits the longest description) */
 	cardHeight: number;
@@ -97,7 +105,8 @@ export const EpisodeCard = memo(function EpisodeCard({
 			<Text style={[styles.actionButtonText, styles.skipButtonText]}>Skip</Text>
 		</TouchableOpacity>
 	) : null;
-	const shimmer = useSharedShimmer();
+	const liveShimmer = useSharedShimmer();
+	const shimmer = copy ? COPY_SHIMMER : liveShimmer;
 	const [imageLoaded, setImageLoaded] = useState(false);
 	// Poster fallback only after a wait, the shimmer showing meanwhile (was a flash of poster)
 	const [posterWaited, setPosterWaited] = useState(false);
@@ -105,6 +114,13 @@ export const EpisodeCard = memo(function EpisodeCard({
 		const t = setTimeout(() => setPosterWaited(true), POSTER_FALLBACK_DELAY_MS);
 		return () => clearTimeout(t);
 	}, []);
+	const picture = ep.stillPath
+		? tmdbStillUri(ep.stillPath, cardW)
+		: showBackdropPath
+			? tmdbBackdropUri(showBackdropPath, cardW)
+			: showPosterPath && posterWaited
+				? tmdbPosterUri(showPosterPath, cardW)
+				: null;
 	const label = `S${String(ep.season).padStart(2, "0")} | E${String(ep.episode).padStart(2, "0")}`;
 
 	// The carousel's shared height: when a longer description loads (another season), every card
@@ -142,25 +158,9 @@ export const EpisodeCard = memo(function EpisodeCard({
 			{/* Image section */}
 			<View style={styles.imageContainer}>
 				{!imageLoaded && <Animated.View style={[styles.imageSkeleton, { opacity: shimmer }]} />}
-				{ep.stillPath ? (
+				{picture ? (
 					<Image
-						source={{ uri: tmdbStillUri(ep.stillPath, cardW) }}
-						style={styles.still}
-						contentFit="cover"
-						transition={300}
-						onLoad={() => setImageLoaded(true)}
-					/>
-				) : showBackdropPath ? (
-					<Image
-						source={{ uri: tmdbBackdropUri(showBackdropPath, cardW) }}
-						style={styles.still}
-						contentFit="cover"
-						transition={300}
-						onLoad={() => setImageLoaded(true)}
-					/>
-				) : showPosterPath && posterWaited ? (
-					<Image
-						source={{ uri: tmdbPosterUri(showPosterPath, cardW) }}
+						source={{ uri: picture }}
 						style={styles.still}
 						contentFit="cover"
 						transition={300}
@@ -170,6 +170,16 @@ export const EpisodeCard = memo(function EpisodeCard({
 					<View style={styles.stillPlaceholder}>
 						<Text style={styles.stillPlaceholderText}>E{String(ep.episode).padStart(2, "0")}</Text>
 					</View>
+				)}
+				{pictureVeil && picture && imageLoaded && (
+					<Animated.View style={[StyleSheet.absoluteFill, { opacity: pictureVeil }]}>
+						<Image
+							source={{ uri: picture }}
+							style={styles.still}
+							contentFit="cover"
+							blurRadius={PICTURE_BLUR}
+						/>
+					</Animated.View>
 				)}
 				<LinearGradient colors={["transparent", colors.background]} style={styles.imageGradient} />
 			</View>
