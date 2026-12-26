@@ -1,12 +1,6 @@
 import { useEffect, useRef } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import {
-	SWITCH_LEAD,
-	SWITCH_TRAIL,
-	SWITCH_TRAIL_DELAY_MS,
-	thumbEdges,
-	thumbHeight,
-} from "@app/utils/squashSwitch";
+import { SWITCH_LEAD, SWITCH_TRAIL, thumbEdges, thumbHeight } from "@app/utils/squashSwitch";
 import styles from "./styles/SquashSwitch.module.scss";
 
 interface Props {
@@ -33,10 +27,8 @@ export default function SquashSwitch({ checked, onChange, "aria-label": label }:
 			right.jump(to.right);
 			return;
 		}
-		const front = { type: "spring", ...SWITCH_LEAD } as const;
-		const back = { type: "spring", ...SWITCH_TRAIL, delay: SWITCH_TRAIL_DELAY_MS / 1000 } as const;
-		animate(left, to.left, checked ? back : front);
-		animate(right, to.right, checked ? front : back);
+		animate(left, to.left, { type: "spring", ...(checked ? SWITCH_TRAIL : SWITCH_LEAD) });
+		animate(right, to.right, { type: "spring", ...(checked ? SWITCH_LEAD : SWITCH_TRAIL) });
 	}, [checked, still, left, right]);
 	return (
 		<button
