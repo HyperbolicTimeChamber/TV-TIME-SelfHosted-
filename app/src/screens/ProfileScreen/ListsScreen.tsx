@@ -17,24 +17,19 @@ import {
 	type StyleProp,
 	type ViewStyle,
 } from "react-native";
-import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { Gesture } from "react-native-gesture-handler";
 import Reanimated, {
 	runOnJS,
 	useAnimatedStyle,
 	useReducedMotion,
 	useSharedValue,
 	withTiming,
-	type SharedValue,
 } from "react-native-reanimated";
 import ReorderableList, {
-	useReorderableDrag,
-	useReorderableDragEnd,
-	useReorderableDragStart,
 	type ReorderableListDragEndEvent,
 	type ReorderableListDragStartEvent,
 	type ReorderableListIndexChangeEvent,
@@ -52,6 +47,14 @@ import {
 } from "../../enums";
 import type { CustomList, ProfileStackParamList } from "../../types";
 import { ConfirmModal, ListNameModal } from "../../components";
+import {
+	DragLiftProvider,
+	LIFT_CELL_ANIMATIONS,
+	LiftedCard,
+	PartingRow,
+	useDragLiftList,
+	useLiftedRow,
+} from "../../components/DragLift";
 import BottomSheet, { SheetGroup, SheetOption } from "../../components/modals/BottomSheet";
 import { ModalArt, NEW_LIST_ART, NEW_LIST_RATIO } from "../../components/modals/ModalArt";
 import ListMenuSheet from "./ListMenuSheet";
@@ -88,16 +91,10 @@ import { requireOnline } from "../../utils/requireOnline";
 type Nav = NativeStackNavigationProp<ProfileStackParamList, Route.LISTS>;
 
 const MODAL_HANDOFF_MS = 350;
-/** Press and hold this long to pick a list up */
-const HOLD_TO_DRAG_MS = 250;
 /** The fade under the title bar — and the space above the first card */
 const FADE_HEIGHT = spacing.lg;
 /** Page colour → transparent: the fade under the title bar */
 const topFade = () => [colors.background, tint(colors.background, 0)] as const;
-/** The drag pan wakes this long after the row's long press has fired */
-const PAN_WAKE_AFTER_MS = 50;
-/** After the finger lets go, wait this long for the drag to report its own end */
-const RELEASE_SETTLE_MS = 120;
 /** A drop waits this long for another before the order is written */
 const AUTOSAVE_MS = 800;
 /** Same row metrics as the Add to List drawer */
@@ -109,6 +106,8 @@ const DIM_MS = 150;
  *  (a card's marginBottom is spacing.md) */
 const CUTOFF_LABEL = "Shown on Profile";
 const CUTOFF_HEIGHT = 16;
+/** The calendar card's corners */
+const CARD_RADIUS = 16;
 
 /** What the page draws for the cutoff, from the preview order (see utils/profileCutoff) */
 const CutoffContext = createContext<CutoffPlacement>(NO_CUTOFF);
@@ -134,8 +133,6 @@ interface RowProps {
 	list: CustomList;
 	onOpen: () => void;
 	onMenu: () => void;
-	/** The list's drag pan is active (a finger is moving a card) */
-	dragging: SharedValue<boolean>;
 }
 
 /** Slots in a card's strip, under the name: posters, the last one a "+N" tile when more are left */
@@ -266,48 +263,8 @@ function CutoffCell({ id, children }: Readonly<{ id: string; children: React.Rea
  * starts a drag from a long press — a handle that starts it on first touch takes the touch away
  * from the list's own gesture).
  */
-function ListRow({ list, onOpen, onMenu, dragging, picked }: Readonly<RowProps>) {
-	const drag = useReorderableDrag();
-	// Picked up: the hold has registered and the drag is armed — a tick, and the card lifts
-	// (a touch bigger, a soft light shadow-glow) until the finger lets go, so it's plain when it's ready to move
-	const [lifted, setLifted] = useState(false);
-	// The library's own start / end of this card's drag (UI thread → hop to JS). Stable callbacks:
-	// the start hook re-arms its reaction whenever its callback changes, and the library keeps this
-	// card as the dragged one after a hold that never moved — so any re-render (the release
-	// clearing the lift, a list update) lifted the card again and left its rim on
-	const liftUp = useCallback(() => {
-		Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-		setLifted(true);
-	}, []);
-	const onDragStart = useCallback(() => {
-		"worklet";
-		runOnJS(liftUp)();
-	}, [liftUp]);
-	const onDragEnd = useCallback(() => {
-		"worklet";
-		runOnJS(setLifted)(false);
-	}, []);
-	useReorderableDragStart(onDragStart);
-	useReorderableDragEnd(onDragEnd);
-	// The drag-end hook can be missed (a hold released before the drag settles); leaving the screen
-	// must never leave the card lifted with its glow
-	useFocusEffect(useCallback(() => () => setLifted(false), []));
-	// Held, then let go without moving: the list's pan never started, so no drag-end comes — drop
-	// the lift here. (Letting go of a real drag ends it through the hook above; the press also ends
-	// the moment the pan takes the touch, hence the check that no drag is under way.)
-	const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	useEffect(
-		() => () => {
-			if (releaseTimer.current) clearTimeout(releaseTimer.current);
-		},
-		[],
-	);
-	const onPressOut = () => {
-		if (releaseTimer.current) clearTimeout(releaseTimer.current);
-		releaseTimer.current = setTimeout(() => {
-			if (!dragging.value) setLifted(false);
-		}, RELEASE_SETTLE_MS);
-	};
+function ListRow({ list, onOpen, onMenu, picked }: Readonly<RowProps>) {
+	const { lifted, putDown, press, motion } = useLiftedRow();
 	const cover = listCoverItem(list);
 	const { data: info, isPending } = useTitleInfo(
 		cover?.tmdbId ?? 0,
@@ -316,73 +273,76 @@ function ListRow({ list, onOpen, onMenu, dragging, picked }: Readonly<RowProps>)
 	);
 	const loading = !!cover && isPending;
 	return (
-		<Pressable
-			style={({ pressed }) => [
-				card.episodeCard,
-				styles.card,
-				pressed && !lifted && styles.rowPressed,
-				lifted && styles.rowLifted,
-			]}
-			onPress={() => {
-				setLifted(false);
-				onOpen();
-			}}
-			onLongPress={drag}
-			onPressOut={onPressOut}
-			delayLongPress={HOLD_TO_DRAG_MS}
-			accessibilityRole="button"
-			accessibilityLabel={`${list.name}, ${titleCount(list.items.length)}`}
-			accessibilityHint="Press and hold to move"
-			accessibilityState={picked === undefined ? undefined : { selected: picked }}
-		>
-			{info?.backdropPath ? (
-				<CardImage uri={tmdbBlurredBackdropUri(info.backdropPath)} recyclingKey={list.id} top />
-			) : info && cover?.posterPath ? (
-				<CardImage
-					uri={tmdbPosterUri(cover.posterPath, 185)}
-					recyclingKey={`${list.id}_poster`}
-					blurRadius={POSTER_BLUR_RADIUS}
-				/>
-			) : loading ? (
-				<SkeletonLine width="100%" height={CARD_FILL} style={styles.skeletonCard} />
-			) : null}
-			{cover && <View style={[StyleSheet.absoluteFill, card.cardOverlay]} />}
-			{picked && <View style={[StyleSheet.absoluteFill, styles.pickedRim]} pointerEvents="none" />}
-			{lifted && <View style={[StyleSheet.absoluteFill, styles.liftedRim]} pointerEvents="none" />}
-			<View style={card.epInfo}>
-				{/* ⋮ rides the name line: it belongs to the list, and lines up card to card */}
-				<View style={styles.nameRow}>
-					<Text style={styles.cardName} numberOfLines={1}>
-						{list.name}
-					</Text>
-					<Pressable
-						onPress={onMenu}
-						hitSlop={10}
-						style={({ pressed }) => [styles.menuButton, pressed && styles.menuPressed]}
-						accessibilityRole="button"
-						accessibilityLabel={`Options for ${list.name}`}
-					>
-						<Ionicons name="ellipsis-vertical" size={20} color={colors.onImage} />
-					</Pressable>
-				</View>
-				{list.items.length > 0 ? (
-					<PosterStrip items={list.items} />
-				) : (
-					<Text style={styles.emptyLine}>Nothing here yet</Text>
+		<LiftedCard motion={motion} inset={spacing.lg} radius={CARD_RADIUS} style={styles.cardGap}>
+			<Pressable
+				style={({ pressed }) => [
+					card.episodeCard,
+					styles.card,
+					pressed && !lifted && styles.rowPressed,
+				]}
+				onPress={() => {
+					putDown();
+					onOpen();
+				}}
+				{...press}
+				accessibilityRole="button"
+				accessibilityLabel={`${list.name}, ${titleCount(list.items.length)}`}
+				accessibilityHint="Press and hold to move"
+				accessibilityState={picked === undefined ? undefined : { selected: picked }}
+			>
+				{info?.backdropPath ? (
+					<CardImage uri={tmdbBlurredBackdropUri(info.backdropPath)} recyclingKey={list.id} top />
+				) : info && cover?.posterPath ? (
+					<CardImage
+						uri={tmdbPosterUri(cover.posterPath, 185)}
+						recyclingKey={`${list.id}_poster`}
+						blurRadius={POSTER_BLUR_RADIUS}
+					/>
+				) : loading ? (
+					<SkeletonLine width="100%" height={CARD_FILL} style={styles.skeletonCard} />
+				) : null}
+				{cover && <View style={[StyleSheet.absoluteFill, card.cardOverlay]} />}
+				{picked && (
+					<View style={[StyleSheet.absoluteFill, styles.pickedRim]} pointerEvents="none" />
 				)}
-			</View>
-			<View style={card.epSquare}>
-				<Text style={card.epSquareTitle}>{list.items.length === 1 ? "TITLE" : "TITLES"}</Text>
-				<View style={card.epSquareRule} />
-				<Text
-					style={[card.epSquareValue, styles.squareValue]}
-					numberOfLines={1}
-					adjustsFontSizeToFit
-				>
-					{list.items.length}
-				</Text>
-			</View>
-		</Pressable>
+				{lifted && (
+					<View style={[StyleSheet.absoluteFill, styles.liftedRim]} pointerEvents="none" />
+				)}
+				<View style={card.epInfo}>
+					{/* ⋮ rides the name line: it belongs to the list, and lines up card to card */}
+					<View style={styles.nameRow}>
+						<Text style={styles.cardName} numberOfLines={1}>
+							{list.name}
+						</Text>
+						<Pressable
+							onPress={onMenu}
+							hitSlop={10}
+							style={({ pressed }) => [styles.menuButton, pressed && styles.menuPressed]}
+							accessibilityRole="button"
+							accessibilityLabel={`Options for ${list.name}`}
+						>
+							<Ionicons name="ellipsis-vertical" size={20} color={colors.onImage} />
+						</Pressable>
+					</View>
+					{list.items.length > 0 ? (
+						<PosterStrip items={list.items} />
+					) : (
+						<Text style={styles.emptyLine}>Nothing here yet</Text>
+					)}
+				</View>
+				<View style={card.epSquare}>
+					<Text style={card.epSquareTitle}>{list.items.length === 1 ? "TITLE" : "TITLES"}</Text>
+					<View style={card.epSquareRule} />
+					<Text
+						style={[card.epSquareValue, styles.squareValue]}
+						numberOfLines={1}
+						adjustsFontSizeToFit
+					>
+						{list.items.length}
+					</Text>
+				</View>
+			</Pressable>
+		</LiftedCard>
 	);
 }
 
@@ -487,27 +447,31 @@ export default function ListsScreen() {
 		},
 		[updateDrag],
 	);
+	const { lift, panGesture, onLift, onMove, onDrop } = useDragLiftList();
 	// The library calls these on the UI thread (worklets): hop to JS with stable callbacks
 	const onDragStartWorklet = useCallback(
 		(e: ReorderableListDragStartEvent) => {
 			"worklet";
+			onLift(e.index);
 			runOnJS(onCutoffDragStart)(e.index);
 		},
-		[onCutoffDragStart],
+		[onCutoffDragStart, onLift],
 	);
 	const onIndexChangeWorklet = useCallback(
 		(e: ReorderableListIndexChangeEvent) => {
 			"worklet";
+			onMove(e.index);
 			runOnJS(onCutoffIndexChange)(e.index);
 		},
-		[onCutoffIndexChange],
+		[onCutoffIndexChange, onMove],
 	);
 	const onDragEndWorklet = useCallback(
 		(e: ReorderableListDragEndEvent) => {
 			"worklet";
+			onDrop();
 			runOnJS(onCutoffDragEnd)(e.from, e.to);
 		},
-		[onCutoffDragEnd],
+		[onCutoffDragEnd, onDrop],
 	);
 
 	const [naming, setNaming] = useState<"new" | CustomList | null>(null);
@@ -530,26 +494,6 @@ export default function ListsScreen() {
 
 	const goBack = () => navigation.goBack();
 	const swipeBack = useSwipeBackPop(navigation);
-	// The list's drag pan wakes only after the hold that picks a row up, so a sideways swipe reaches
-	// the swipe-back. It must wake a beat *after* the row's long press (the library's advice): with
-	// both at the same delay it was a coin-flip which fired first, and drags mostly didn't start
-	// `dragging`: the library sets the pan's other callbacks, not onStart / onTouchesUp
-	const dragging = useSharedValue(false);
-	const dragPan = useMemo(
-		() =>
-			Gesture.Pan()
-				.activateAfterLongPress(HOLD_TO_DRAG_MS + PAN_WAKE_AFTER_MS)
-				.onStart(() => {
-					dragging.value = true;
-				})
-				.onTouchesUp(() => {
-					dragging.value = false;
-				})
-				.onTouchesCancelled(() => {
-					dragging.value = false;
-				}),
-		[dragging],
-	);
 	const afterModalClose = (fn: () => void) => setTimeout(fn, MODAL_HANDOFF_MS);
 
 	// Autosave: drops settle for AUTOSAVE_MS before the order is written, so a few drags in a row
@@ -697,40 +641,44 @@ export default function ListsScreen() {
 						</View>
 					) : (
 						<View style={styles.listArea}>
-							<CutoffContext.Provider value={placement}>
-								<ReorderableList
-									data={shown}
-									panGesture={dragPan}
-									// The library also asks about the slot just past the end while a drag settles: no list there
-									keyExtractor={(l, index) => (l ? l.id : `slot_${index}`)}
-									onReorder={onReorder}
-									onDragStart={onDragStartWorklet}
-									onIndexChange={onIndexChangeWorklet}
-									onDragEnd={onDragEndWorklet}
-									contentContainerStyle={styles.listContent}
-									renderItem={({ item }) =>
-										item ? (
-											<CutoffCell id={item.id}>
-												<ListRow
-													list={item}
-													picked={picked ? picked.id === item.id : undefined}
-													onOpen={() =>
-														wide
-															? setPickedId(item.id)
-															: navigation.navigate(Route.LIST_DETAIL, { listId: item.id })
-													}
-													onMenu={() => {
-														// Its menu is also the shown list's: reorder, grid / list
-														if (wide) setPickedId(item.id);
-														setMenuList(item);
-													}}
-													dragging={dragging}
-												/>
-											</CutoffCell>
-										) : null
-									}
-								/>
-							</CutoffContext.Provider>
+							<DragLiftProvider value={lift}>
+								<CutoffContext.Provider value={placement}>
+									<ReorderableList
+										data={shown}
+										panGesture={panGesture}
+										cellAnimations={LIFT_CELL_ANIMATIONS}
+										// The library also asks about the slot just past the end while a drag settles: no list there
+										keyExtractor={(l, index) => (l ? l.id : `slot_${index}`)}
+										onReorder={onReorder}
+										onDragStart={onDragStartWorklet}
+										onIndexChange={onIndexChangeWorklet}
+										onDragEnd={onDragEndWorklet}
+										contentContainerStyle={styles.listContent}
+										renderItem={({ item, index }) =>
+											item ? (
+												<PartingRow index={index}>
+													<CutoffCell id={item.id}>
+														<ListRow
+															list={item}
+															picked={picked ? picked.id === item.id : undefined}
+															onOpen={() =>
+																wide
+																	? setPickedId(item.id)
+																	: navigation.navigate(Route.LIST_DETAIL, { listId: item.id })
+															}
+															onMenu={() => {
+																// Its menu is also the shown list's: reorder, grid / list
+																if (wide) setPickedId(item.id);
+																setMenuList(item);
+															}}
+														/>
+													</CutoffCell>
+												</PartingRow>
+											) : null
+										}
+									/>
+								</CutoffContext.Provider>
+							</DragLiftProvider>
 							{/* Cards fade out under the title bar instead of being cut at its edge */}
 							<LinearGradient colors={topFade()} style={styles.topFade} pointerEvents="none" />
 						</View>
@@ -878,28 +826,20 @@ const styles = themedStyles(() => StyleSheet.create({
 		backgroundColor: colors.background,
 	},
 	rowPressed: { transform: [{ scale: 0.98 }] },
-	// Armed to drag: lifted, with a soft shadow glow under it
-	rowLifted: {
-		transform: [{ scale: 1.03 }],
-		// A light halo (a dark shadow would vanish on the black page). No `elevation`: Android paints
-		// that shadow under the card's own body, which showed as a black rectangle in the middle
-		shadowColor: colors.text,
-		shadowOpacity: 0.45,
-		shadowRadius: 22,
-		shadowOffset: { width: 0, height: 0 },
-	},
-	// Lifted card's glow on Android (no elevation shadow): a soft light rim just inside the edge
-	pickedRim: { borderRadius: 16, borderWidth: 2, borderColor: colors.accent },
+	pickedRim: { borderRadius: CARD_RADIUS, borderWidth: 2, borderColor: colors.accent },
 	// The lists, and beside them (open foldable) the picked one's titles
 	pages: { flex: 1, flexDirection: "row" },
 	page: { flex: 1 },
+	// Held: a soft light rim just inside the edge (its shadow: LiftedCard)
 	liftedRim: {
-		borderRadius: 16,
+		borderRadius: CARD_RADIUS,
 		borderWidth: 2,
 		borderColor: "rgba(255, 255, 255, 0.35)",
 	},
 	// The calendar card sits in the list's own padding
-	card: { marginHorizontal: 0 },
+	card: { marginHorizontal: 0, marginBottom: 0 },
+	// The gap under a card sits outside it, so its shadow has the card's shape
+	cardGap: { marginBottom: spacing.md },
 	// Profile cutoff line: centred in the gap (a card's marginBottom is spacing.md) on a card's
 	// top edge (the gap above it) or bottom edge (the gap under it)
 	cutoff: {
