@@ -1,15 +1,19 @@
 /**
  * On / off switch (app + web). The thumb stretches and thins as it crosses, squashes up against the far end,
- * fuller for a moment, and settles round. Its front edge stops dead (never out of the track); the back one arrives
- * with a little too much speed, which is what squashes it
+ * fuller for a moment, and settles round. Its front edge goes at once and stops dead (never out of the track); the
+ * back one leaves later, which is the stretch, and arrives with too much speed, which is the squash
  */
-export const SWITCH_LEAD = { mass: 1, stiffness: 520, damping: 46 } as const;
-export const SWITCH_TRAIL = { mass: 1, stiffness: 300, damping: 19 } as const;
+export const SWITCH_LEAD = { mass: 1, stiffness: 900, damping: 60 } as const;
+export const SWITCH_TRAIL = { mass: 1, stiffness: 300, damping: 13 } as const;
+/** Without it the edges cross almost together: the thumb grew 1 px and the whole thing read as a plain slide */
+export const SWITCH_TRAIL_DELAY_MS = 70;
 
 export const SWITCH_W = 50;
 export const SWITCH_H = 30;
 export const SWITCH_PAD = 3;
 export const THUMB = SWITCH_H - 2 * SWITCH_PAD;
+/** A switch has settled by now: for a change that takes its page down with it, which waits this long */
+export const SWITCH_SETTLED_MS = 560;
 /** Track colour change */
 export const SWITCH_FADE_MS = 180;
 

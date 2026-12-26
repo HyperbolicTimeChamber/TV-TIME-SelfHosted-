@@ -1,3 +1,4 @@
+import { SheetCollapse } from "../../components/BottomSheet";
 import TickSlider from "../../components/TickSlider";
 import { CALENDAR_LOAD_STEP } from "@app/enums";
 import { useAppPrefsStore } from "@app/stores/appPrefsStore";
@@ -13,17 +14,14 @@ export default function CalendarPrefsScreen() {
 	const update = useAppPrefsStore((s) => s.update);
 	return (
 		<SettingsPage title="Calendar">
-			<SettingsSection title="Page">
+			<SettingsSection>
 				<SettingsSwitch
 					label="Show Calendar"
 					hint="Off removes the page and its tab-bar icon, and nothing is loaded for it."
 					checked={enabled}
 					onChange={(calendarEnabled) => update({ calendarEnabled })}
 				/>
-			</SettingsSection>
-
-			{enabled && (
-				<SettingsSection title="Data">
+				<SheetCollapse open={enabled}>
 					<div className={styles.slider}>
 						<span className={styles.rowText}>
 							Load ahead <span className={styles.sliderUnit}>(days)</span>
@@ -43,8 +41,8 @@ export default function CalendarPrefsScreen() {
 							words={loadDaysLabel(days)}
 						/>
 					</div>
-				</SettingsSection>
-			)}
+				</SheetCollapse>
+			</SettingsSection>
 		</SettingsPage>
 	);
 }

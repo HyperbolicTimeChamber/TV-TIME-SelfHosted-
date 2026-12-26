@@ -12,6 +12,9 @@
 }
 
 .topTabs {
+	/* The underline (usePillGlide) */
+	--indicator-top: calc(100% - 2px);
+	--indicator-size: 2px;
 	position: sticky;
 	top: 0;
 	z-index: 15;
@@ -50,10 +53,6 @@
 
 .topTabIndicator {
 	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	height: 2px;
 	background: var(--primary);
 }
 

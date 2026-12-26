@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
-import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { colors, themedStyles } from "../theme";
+import { tickHaptic } from "../utils/tickHaptic";
 import type { NumberLimit } from "../utils/notifyConfig";
 import {
 	SLIDER_KNOB,
@@ -24,8 +24,6 @@ const BUBBLE_H = 32;
 const BUBBLE_FADE_MS = 90;
 /** The bubble may stick out past the track's ends by this much */
 const OVERHANG = 8;
-
-const tick = () => Haptics.selectionAsync().catch(() => {});
 
 interface Props {
 	value: number;
@@ -71,7 +69,7 @@ export default function TickSlider({
 			const next = fractionToValue(touchToFraction(x, w, SLIDER_KNOB), l);
 			if (next === last.current) return;
 			last.current = next;
-			tick();
+			tickHaptic();
 			change(next);
 		};
 		const drag = Gesture.Pan()

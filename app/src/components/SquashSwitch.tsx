@@ -4,6 +4,7 @@ import Reanimated, {
 	interpolateColor,
 	useAnimatedStyle,
 	useSharedValue,
+	withDelay,
 	withSpring,
 	withTiming,
 } from "react-native-reanimated";
@@ -14,6 +15,7 @@ import {
 	SWITCH_LEAD,
 	SWITCH_PAD,
 	SWITCH_TRAIL,
+	SWITCH_TRAIL_DELAY_MS,
 	SWITCH_W,
 	THUMB,
 	thumbEdges,
@@ -39,8 +41,10 @@ export default function SquashSwitch({ value, onValueChange, onColor, accessibil
 		if (drawn.current === value) return;
 		drawn.current = value;
 		const to = thumbEdges(value);
-		left.value = withSpring(to.left, value ? SWITCH_TRAIL : SWITCH_LEAD);
-		right.value = withSpring(to.right, value ? SWITCH_LEAD : SWITCH_TRAIL);
+		const [front, back] = value ? [right, left] : [left, right];
+		const [frontTo, backTo] = value ? [to.right, to.left] : [to.left, to.right];
+		front.value = withSpring(frontTo, SWITCH_LEAD);
+		back.value = withDelay(SWITCH_TRAIL_DELAY_MS, withSpring(backTo, SWITCH_TRAIL));
 		on.value = withTiming(value ? 1 : 0, { duration: SWITCH_FADE_MS });
 	}, [value, left, right, on]);
 
