@@ -121,6 +121,7 @@ async function ensureChannel(look?: NotifyPrefs["look"]): Promise<string> {
 		...(look.sound ? {} : { sound: null }),
 		enableVibrate: look.vibrate,
 		...(look.vibrate ? { vibrationPattern: [0, 250, 250, 250] } : {}),
+		// Android resets this on an app's own channel: alertData's `lock` is what counts
 		lockscreenVisibility: VISIBILITY[look.visibility],
 	});
 	// Earlier combinations are dropped so the system settings list one "Airing Alerts" channel
@@ -189,11 +190,18 @@ async function ensureMarkCategory(label: string): Promise<string> {
 
 /**
  * Notification data. The patched Android builder draws the card from `bigPicture*` (picture card), `list*` (list
- * card), `bar` (season bar) and `lines` (plain rows); `uid`, `markSeason` and `markEpisode` are for the button
+ * card), `bar` (season bar) and `lines` (plain rows), and hides it on the lock screen by `lock`
+ * (Android drops an app's wish for that on the channel, it has to be on each alert); `uid`, `markSeason` and `markEpisode` are for the button
  */
-function alertData(a: PlannedAlert, channel = "", uid = ""): Record<string, string | number> {
+function alertData(
+	a: PlannedAlert,
+	channel: string,
+	lock: LockVisibility,
+	uid = "",
+): Record<string, string | number> {
 	return {
 		alert: a.type,
+		lock,
 		// Which channel it was scheduled on: a look change reschedules it onto the new one
 		...(channel ? { channel } : {}),
 		...(a.docId ? { docId: a.docId } : {}),
@@ -227,7 +235,12 @@ function sameData(current: Record<string, unknown> | undefined, wanted: Record<s
 	return true;
 }
 
-async function applyPlan(plan: PlannedAlert[], channel: string, uid: string): Promise<{ scheduled: number; cancelled: number }> {
+async function applyPlan(
+	plan: PlannedAlert[],
+	channel: string,
+	lock: LockVisibility,
+	uid: string,
+): Promise<{ scheduled: number; cancelled: number }> {
 	const existing = (await Notifications.getAllScheduledNotificationsAsync()).filter((r) => isOurs(r.identifier));
 	const byId = new Map(existing.map((r) => [r.identifier, r]));
 	const wanted = new Set(plan.map((a) => a.id));
@@ -240,7 +253,7 @@ async function applyPlan(plan: PlannedAlert[], channel: string, uid: string): Pr
 	}
 	for (const a of plan) {
 		const current = byId.get(a.id);
-		const data = alertData(a, channel, uid);
+		const data = alertData(a, channel, lock, uid);
 		if (
 			current &&
 			current.content.title === a.title &&
@@ -274,7 +287,7 @@ async function postEvent(ev: TitleEvent, prefs: NotifyPrefs, now: number, channe
 	const content = {
 		title: ev.title,
 		body: ev.body,
-		data: { alert: ev.type, docId: ev.docId, tmdbId: ev.tmdbId, mediaType: ev.mediaType, channel },
+		data: { alert: ev.type, lock: prefs.look.visibility, docId: ev.docId, tmdbId: ev.tmdbId, mediaType: ev.mediaType, channel },
 	};
 	await Notifications.scheduleNotificationAsync({
 		identifier: `${ALERT_ID.EVENT}${ev.key}`,
@@ -331,7 +344,7 @@ async function doReplan(source: ReplanSource): Promise<ReplanResult> {
 			: now;
 	const plan = buildAiringPlan({ now, titles, prefs, overrides, lastOpenMs });
 	const channel = await ensureChannel(prefs.look);
-	const applied = await applyPlan(plan, channel, uid);
+	const applied = await applyPlan(plan, channel, prefs.look.visibility, uid);
 	await postTitleEvents(titles, prefs, now, channel).catch(() => {});
 	// Day-ahead corrections: follow the tracked titles' topics (none while every alert is off)
 	if (source !== ReplanSource.BACKGROUND) {
@@ -639,7 +652,7 @@ export async function sendSampleAlert(sample: SampleAlert, prefs: NotifyPrefs): 
 			title: a.title,
 			body: a.body,
 			// Real titles: `sample` keeps the button from writing anything
-			data: { ...alertData(a, channel), sample: "1" },
+			data: { ...alertData(a, channel, prefs.look.visibility), sample: "1" },
 			...(a.mark ? { categoryIdentifier: await ensureMarkCategory(a.mark.label) } : {}),
 		},
 		trigger: { channelId: channel },
