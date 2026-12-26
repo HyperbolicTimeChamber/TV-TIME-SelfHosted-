@@ -14,6 +14,7 @@ import Animated, {
 import { colors, themedStyles } from "../../theme";
 import { HomeStackParamList, Route } from "../../types";
 import { useWide } from "../../hooks/useLayout";
+import { glideEdges } from "../../utils/pillGlide";
 import { useAppPrefsStore } from "../../stores/appPrefsStore";
 import WatchlistTab from "./WatchlistTab";
 import UpcomingTab from "./UpcomingTab";
@@ -359,9 +360,14 @@ export default function HomeScreen() {
 	const upcoming = useMemo(() => (upcomingOpened ? <UpcomingTab /> : null), [upcomingOpened]);
 
 	const pages = useAnimatedStyle(() => ({ transform: [{ translateX: -pos.value }] }));
-	const indicator = useAnimatedStyle(() => ({
-		transform: [{ translateX: pos.value / TABS.length }],
-	}));
+	// The underline's front edge leads the page, the back one follows (glideEdges). Transforms only, as the pages
+	const tabW = windowW / TABS.length;
+	const indicator = useAnimatedStyle(() => {
+		const { start, end } = glideEdges(width > 0 ? pos.value / width : 0);
+		return {
+			transform: [{ translateX: ((start + end - 1) / 2) * tabW }, { scaleX: end - start }],
+		};
+	});
 
 	return (
 		<View style={styles.container}>

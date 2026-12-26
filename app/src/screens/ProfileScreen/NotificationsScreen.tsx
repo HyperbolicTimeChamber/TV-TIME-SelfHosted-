@@ -30,6 +30,7 @@ import {
 import { clockLabel, dayLabel } from "../../utils/notifyEvents";
 import { useNotifyPrefs } from "../../hooks/useNotifyPrefs";
 import { buildSampleAlerts, sendSampleAlert, type SampleAlert } from "../../services/airingScheduler";
+import { Collapse } from "../../components/AccordionArrow";
 import ConfirmModal from "../../components/modals/ConfirmModal";
 import OptionsSheet, { type SheetOption } from "../../components/modals/OptionsSheet";
 import {
@@ -443,7 +444,7 @@ export default function NotificationsScreen() {
 						expanded={advanced}
 						onPress={() => setAdvanced((open) => !open)}
 					/>
-					{advanced ? (
+					<Collapse open={advanced}>
 						<View style={styles.advanced}>
 							<Detail flush label="Alerts with only a date arrive at" hint="Episodes without an exact air time, movie releases and reminders">
 								<HourStepper label="Default alert time" value={prefs.timing.defaultHour} onChange={(v) => edit((p) => void (p.timing.defaultHour = v))} />
@@ -489,7 +490,7 @@ export default function NotificationsScreen() {
 								/>
 							</Detail>
 						</View>
-					) : null}
+					</Collapse>
 				</Section>
 
 				<Section>

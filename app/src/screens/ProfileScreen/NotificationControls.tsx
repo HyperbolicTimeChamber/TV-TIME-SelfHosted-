@@ -1,6 +1,7 @@
 import React, { type ComponentProps } from "react";
 import { Pressable, View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import AccordionArrow from "../../components/AccordionArrow";
 import SquashSwitch from "../../components/SquashSwitch";
 import TickSlider from "../../components/TickSlider";
 import { colors, spacing, typography, themedStyles } from "../../theme";
@@ -86,8 +87,6 @@ export function LinkRow({
 	disabled?: boolean;
 	first?: boolean;
 }) {
-	const chevron =
-		expanded !== undefined ? (expanded ? "chevron-up" : "chevron-down") : opens ? "chevron-forward" : null;
 	return (
 		<Pressable
 			style={({ pressed }) => [
@@ -114,7 +113,15 @@ export function LinkRow({
 					{value}
 				</Text>
 			) : null}
-			{chevron ? <Ionicons name={chevron} size={18} color={colors.textMuted} /> : null}
+			{expanded !== undefined ? (
+				<AccordionArrow
+					open={expanded}
+					size={18}
+					icon={<Ionicons name="chevron-down" size={18} color={colors.textMuted} />}
+				/>
+			) : opens ? (
+				<Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+			) : null}
 		</Pressable>
 	);
 }

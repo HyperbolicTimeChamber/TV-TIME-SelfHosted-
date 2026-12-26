@@ -1,5 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
-import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+	StyleSheet,
+	View,
+	type LayoutChangeEvent,
+	type StyleProp,
+	type ViewStyle,
+} from "react-native";
 import Reanimated, {
 	FadeInUp,
 	FadeOutUp,
@@ -49,13 +55,22 @@ export function CascadeStrip({
 }
 
 /** Dropdown arrow that turns to point up while its card is open */
-export default function AccordionArrow({ open, size }: Readonly<{ open: boolean; size: number }>) {
+export default function AccordionArrow({
+	open,
+	size,
+	icon,
+}: Readonly<{
+	open: boolean;
+	size: number;
+	/** Another arrow, pointing down (default: the card dropdowns') */
+	icon?: ReactNode;
+}>) {
 	const style = useAnimatedStyle(() => ({
 		transform: [{ rotate: withTiming(open ? "180deg" : "0deg", { duration: ACCORDION_MS }) }],
 	}));
 	return (
 		<Reanimated.View style={style}>
-			<IosArrowDown size={size} />
+			{icon ?? <IosArrowDown size={size} />}
 		</Reanimated.View>
 	);
 }
@@ -103,3 +118,57 @@ export function useAccordion(
 			: undefined;
 	return { mounted, style, onContentLayout };
 }
+
+/**
+ * A part of a page that opens and closes on the accordion's beat, pushing what is below it. Its content mounts when
+ * it opens and is measured before anything moves: started at once, a slow first render swallowed half the animation
+ */
+export function Collapse({ open, children }: Readonly<{ open: boolean; children: ReactNode }>) {
+	const [mounted, setMounted] = useState(open);
+	const progress = useSharedValue(open ? 1 : 0);
+	const contentH = useSharedValue(0);
+	const measured = useRef(false);
+	const wantsOpen = useRef(open);
+	const unmount = useCallback(() => {
+		// Opened again just as it finished closing
+		if (wantsOpen.current) return;
+		measured.current = false;
+		setMounted(false);
+	}, []);
+	useEffect(() => {
+		wantsOpen.current = open;
+		if (open) {
+			setMounted(true);
+			if (measured.current) progress.value = withTiming(1, { duration: ACCORDION_MS });
+			return;
+		}
+		progress.value = withTiming(0, { duration: ACCORDION_MS }, (finished) => {
+			if (finished) runOnJS(unmount)();
+		});
+	}, [open, progress, unmount]);
+	const box = useAnimatedStyle(() => ({
+		height: progress.value * contentH.value,
+		opacity: progress.value,
+	}));
+	if (!mounted) return null;
+	return (
+		<Reanimated.View style={[collapse.box, box]}>
+			<View
+				style={collapse.content}
+				onLayout={(e: LayoutChangeEvent) => {
+					contentH.value = e.nativeEvent.layout.height;
+					if (measured.current) return;
+					measured.current = true;
+					if (wantsOpen.current) progress.value = withTiming(1, { duration: ACCORDION_MS });
+				}}
+			>
+				{children}
+			</View>
+		</Reanimated.View>
+	);
+}
+
+const collapse = StyleSheet.create({
+	box: { overflow: "hidden" },
+	content: { position: "absolute", top: 0, left: 0, right: 0 },
+});
