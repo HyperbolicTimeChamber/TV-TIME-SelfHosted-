@@ -1,12 +1,13 @@
 import React from "react";
 import { QuietMode } from "../../enums";
 import { useNotifyPrefs } from "../../hooks/useNotifyPrefs";
+import { Collapse } from "../../components/AccordionArrow";
 import SettingsPage from "./SettingsPage";
-import { Chips, Detail, HourStepper, Section, SwitchRow, WeekdaysChips } from "./NotificationControls";
+import { Choices, Detail, HourStepper, Section, SwitchRow, WeekdaysChoice } from "./NotificationControls";
 
 const QUIET_MODE_OPTIONS = [
-	{ value: QuietMode.DEFER, label: "Hold till morning" },
-	{ value: QuietMode.IMPORTANT, label: "Let big ones through" },
+	{ value: QuietMode.DEFER, label: "Hold them" },
+	{ value: QuietMode.IMPORTANT, label: "Big ones only" },
 	{ value: QuietMode.DROP, label: "Skip them" },
 ];
 const QUIET_MODE_HINTS: Record<QuietMode, string> = {
@@ -20,33 +21,31 @@ export default function QuietHoursScreen() {
 	const { prefs, edit } = useNotifyPrefs();
 	return (
 		<SettingsPage title="Quiet hours">
-			<Section title="Overnight">
+			<Section>
 				<SwitchRow
 					first
 					label="Quiet hours"
-					hint={prefs.quiet.on ? QUIET_MODE_HINTS[prefs.quiet.mode] : "Alerts arrive whenever they happen"}
+					hint="Keeps your phone quiet overnight"
 					value={prefs.quiet.on}
 					onChange={(v) => edit((p) => void (p.quiet.on = v))}
 				/>
-				{prefs.quiet.on ? (
-					<>
-						<Detail label="From">
-							<HourStepper label="Quiet hours start" value={prefs.quiet.startHour} onChange={(v) => edit((p) => void (p.quiet.startHour = v))} />
-						</Detail>
-						<Detail label="Until">
-							<HourStepper label="Quiet hours end" value={prefs.quiet.endHour} onChange={(v) => edit((p) => void (p.quiet.endHour = v))} />
-						</Detail>
-						<Detail label="Held alerts arrive at">
-							<HourStepper label="Morning alert time" value={prefs.quiet.morningHour} onChange={(v) => edit((p) => void (p.quiet.morningHour = v))} />
-						</Detail>
-						<Detail label="On these days">
-							<WeekdaysChips value={prefs.quiet.days} onChange={(v) => edit((p) => void (p.quiet.days = v))} />
-						</Detail>
-						<Detail label="During quiet hours">
-							<Chips options={QUIET_MODE_OPTIONS} value={prefs.quiet.mode} onChange={(v) => edit((p) => void (p.quiet.mode = v))} />
-						</Detail>
-					</>
-				) : null}
+				<Collapse open={prefs.quiet.on}>
+					<Detail inline label="From">
+						<HourStepper label="Quiet hours start" value={prefs.quiet.startHour} onChange={(v) => edit((p) => void (p.quiet.startHour = v))} />
+					</Detail>
+					<Detail inline label="Until">
+						<HourStepper label="Quiet hours end" value={prefs.quiet.endHour} onChange={(v) => edit((p) => void (p.quiet.endHour = v))} />
+					</Detail>
+					<Detail inline label="Held alerts arrive at">
+						<HourStepper label="Morning alert time" value={prefs.quiet.morningHour} onChange={(v) => edit((p) => void (p.quiet.morningHour = v))} />
+					</Detail>
+					<Detail label="On these days">
+						<WeekdaysChoice value={prefs.quiet.days} onChange={(v) => edit((p) => void (p.quiet.days = v))} />
+					</Detail>
+					<Detail label="Alerts in that time" hint={QUIET_MODE_HINTS[prefs.quiet.mode]}>
+						<Choices options={QUIET_MODE_OPTIONS} value={prefs.quiet.mode} onChange={(v) => edit((p) => void (p.quiet.mode = v))} />
+					</Detail>
+				</Collapse>
 			</Section>
 		</SettingsPage>
 	);

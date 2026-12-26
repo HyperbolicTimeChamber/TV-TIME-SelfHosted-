@@ -9,10 +9,10 @@ export function SettingsSection({
 	title,
 	children,
 	...card
-}: { title: string; children: ReactNode } & Omit<ComponentPropsWithoutRef<"div">, "className" | "title">) {
+}: { title?: string; children: ReactNode } & Omit<ComponentPropsWithoutRef<"div">, "className" | "title">) {
 	return (
 		<section className={styles.group}>
-			<h2 className={styles.title}>{title}</h2>
+			{title && <h2 className={styles.title}>{title}</h2>}
 			<div className={styles.card} {...card}>
 				{children}
 			</div>

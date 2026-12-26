@@ -19,7 +19,7 @@ import {
 import { NOTIFICATIONS_FOOTER } from "../../utils/settingsOptions";
 import {
 	applyPreset,
-	LEAD_MINUTES,
+	LEAD_STEP_MIN,
 	LIMITS,
 	PRESET_LABELS,
 	localDate,
@@ -30,10 +30,11 @@ import {
 import { clockLabel, dayLabel } from "../../utils/notifyEvents";
 import { useNotifyPrefs } from "../../hooks/useNotifyPrefs";
 import { buildSampleAlerts, sendSampleAlert, type SampleAlert } from "../../services/airingScheduler";
+import { Collapse } from "../../components/AccordionArrow";
 import ConfirmModal from "../../components/modals/ConfirmModal";
 import OptionsSheet, { type SheetOption } from "../../components/modals/OptionsSheet";
 import {
-	Chips,
+	Choices,
 	Detail,
 	HourStepper,
 	LinkRow,
@@ -67,21 +68,18 @@ const SAMPLE_ICONS: Record<string, SheetOption["icon"]> = {
 	plain: "chatbubble-outline",
 };
 
-/** How the snooze is set: not at all, for a number of days (the slider), or until turned back on */
+/** How long a snooze lasts: a number of days (the slider), or until it's turned off */
 enum Snooze {
-	OFF = "off",
 	DAYS = "days",
 	FOREVER = "forever",
 }
 const SNOOZE_OPTIONS = [
-	{ value: Snooze.OFF, label: "Off" },
 	{ value: Snooze.DAYS, label: "For a while" },
-	{ value: Snooze.FOREVER, label: "Until I turn it on" },
+	{ value: Snooze.FOREVER, label: "Until I turn it off" },
 ];
-const PRESET_OPTIONS = (Object.keys(PRESET_LABELS) as NotifyPreset[]).map((value) => ({
-	value,
-	label: PRESET_LABELS[value].label,
-}));
+const PRESET_OPTIONS = (Object.keys(PRESET_LABELS) as NotifyPreset[])
+	.filter((value) => value !== NotifyPreset.CUSTOM)
+	.map((value) => ({ value, label: PRESET_LABELS[value].label }));
 const SCOPE_OPTIONS = [
 	{ value: EpisodeScope.CAUGHT_UP, label: "Caught up" },
 	{ value: EpisodeScope.WATCHING, label: "Watching" },
@@ -92,10 +90,6 @@ const SCOPE_HINTS: Record<EpisodeScope, string> = {
 	[EpisodeScope.WATCHING]: "Every show you're watching, caught up or not",
 	[EpisodeScope.TRACKED]: "Every show you track that isn't paused",
 };
-const LEAD_OPTIONS = LEAD_MINUTES.map((value) => ({
-	value,
-	label: value === 0 ? "At air time" : value === 60 ? "1 hour before" : `${value} min before`,
-}));
 const PICTURE_OPTIONS = [
 	{ value: PictureStyle.RICH, label: "With picture" },
 	{ value: PictureStyle.PLAIN, label: "Text only" },
@@ -141,12 +135,17 @@ export default function NotificationsScreen() {
 
 	const now = Date.now();
 	const snoozedTo = snoozedUntil(prefs, now);
-	const snoozeMode = prefs.pause.on ? (prefs.pause.until === 0 ? Snooze.FOREVER : snoozedTo ? Snooze.DAYS : Snooze.OFF) : Snooze.OFF;
+	const snoozeForever = prefs.pause.on && prefs.pause.until === 0;
+	const snoozed = snoozeForever || snoozedTo > 0;
 	const snoozeDays = snoozedTo ? Math.max(1, Math.ceil((snoozedTo - now) / DAY_MS)) : 1;
 	const setSnoozeDays = (days: number) => edit((p) => void (p.pause = { on: true, until: Date.now() + days * DAY_MS }));
 	const setSnooze = (value: Snooze) => {
 		if (value === Snooze.DAYS) setSnoozeDays(snoozeDays);
-		else edit((p) => void (p.pause = { on: value === Snooze.FOREVER, until: 0 }));
+		else edit((p) => void (p.pause = { on: true, until: 0 }));
+	};
+	const toggleSnooze = (on: boolean) => {
+		if (on) setSnoozeDays(1);
+		else edit((p) => void (p.pause = { on: false, until: 0 }));
 	};
 	const setAway = (days: number) =>
 		edit((p) => {
@@ -163,6 +162,14 @@ export default function NotificationsScreen() {
 		edit((p) => void (p.movies.remindDays = second === null || second === first ? [first] : [first, second]));
 
 	const preset = presetOf(prefs);
+	// Custom switched off with a mix of one's own: the presets come back with none picked, and nothing changes until
+	// one is
+	const [picking, setPicking] = useState(false);
+	const custom = prefs.customMix || (preset === NotifyPreset.CUSTOM && !picking);
+	const setCustom = (on: boolean) => {
+		setPicking(!on && preset === NotifyPreset.CUSTOM);
+		edit((p) => void (p.customMix = on));
+	};
 	const mutedCount = Object.keys(prefs.muted).length;
 	const titlesHint = prefs.soloOnly
 		? `Only ${prefs.solo.length} chosen title${prefs.solo.length === 1 ? "" : "s"} alert`
@@ -224,22 +231,29 @@ export default function NotificationsScreen() {
 
 				{/* Pause / away */}
 				<Section title="Pause">
-					<Row first>
-						<View style={styles.textWrap}>
-							<Text style={styles.rowText}>Snooze all alerts</Text>
-							<Text style={styles.rowHint}>
-								{snoozedTo ? `Snoozed until ${when(snoozedTo)}` : prefs.pause.on ? "Off until you turn it back on" : "Alerts are on"}
-							</Text>
-						</View>
-					</Row>
-					<Detail label="Snooze">
-						<Chips options={SNOOZE_OPTIONS} value={snoozeMode} onChange={setSnooze} />
-					</Detail>
-					{snoozeMode === Snooze.DAYS ? (
-						<Detail label="For" unit="days">
-							<NumberSlider label="Snooze days" value={snoozeDays} limit={LIMITS.snoozeDays} unit="day" onChange={setSnoozeDays} />
+					<SwitchRow
+						first
+						label="Snooze all alerts"
+						hint={
+							snoozedTo
+								? `Snoozed until ${when(snoozedTo)}`
+								: snoozeForever
+									? "Snoozed until you turn this off"
+									: "Alerts are on"
+						}
+						value={snoozed}
+						onChange={toggleSnooze}
+					/>
+					<Collapse open={snoozed}>
+						<Detail>
+							<Choices options={SNOOZE_OPTIONS} value={snoozeForever ? Snooze.FOREVER : Snooze.DAYS} onChange={setSnooze} />
 						</Detail>
-					) : null}
+						<Collapse open={snoozedTo > 0}>
+							<Detail label="Snooze for" unit="days">
+								<NumberSlider label="Snooze days" value={snoozeDays} limit={LIMITS.snoozeDays} unit="day" onChange={setSnoozeDays} />
+							</Detail>
+						</Collapse>
+					</Collapse>
 					<SwitchRow
 						label="Vacation mode"
 						hint={
@@ -250,24 +264,34 @@ export default function NotificationsScreen() {
 						value={prefs.vacation.on}
 						onChange={(on) => (on ? setAway(7) : edit((p) => void (p.vacation = { on: false, from: "", to: "" })))}
 					/>
-					{prefs.vacation.on ? (
+					<Collapse open={prefs.vacation.on}>
 						<Detail label="Away for" unit="days, starting today">
 							<NumberSlider label="Away days" value={Math.max(1, awayDays)} limit={LIMITS.awayDays} unit="day" onChange={setAway} />
 						</Detail>
-					) : null}
+					</Collapse>
 				</Section>
 
 				{/* Presets */}
 				<Section title="Quick setup">
-					<Detail flush label="Pick a starting point" hint={PRESET_LABELS[preset].hint}>
-						<Chips
-							options={PRESET_OPTIONS}
-							value={preset}
-							onChange={(value) => {
-								if (value !== NotifyPreset.CUSTOM) edit((p) => Object.assign(p, applyPreset(p, value)));
-							}}
-						/>
-					</Detail>
+					<Collapse open={!custom}>
+						<Detail own first hint={preset === NotifyPreset.CUSTOM ? "Pick one to replace your own mix" : PRESET_LABELS[preset].hint}>
+							<Choices
+								options={PRESET_OPTIONS}
+								value={preset === NotifyPreset.CUSTOM ? null : preset}
+								onChange={(value) => {
+									setPicking(false);
+									edit((p) => Object.assign(p, applyPreset(p, value)));
+								}}
+							/>
+						</Detail>
+					</Collapse>
+					<SwitchRow
+						first={custom}
+						label="Custom"
+						hint="Your own mix, set with the switches below"
+						value={custom}
+						onChange={setCustom}
+					/>
 				</Section>
 
 				{/* Episodes and seasons */}
@@ -279,35 +303,41 @@ export default function NotificationsScreen() {
 						value={prefs.episodes.on}
 						onChange={(v) => edit((p) => void (p.episodes.on = v))}
 					/>
-					{prefs.episodes.on ? (
-						<>
-							<Detail label="Which shows" hint={SCOPE_HINTS[prefs.episodes.scope]}>
-								<Chips options={SCOPE_OPTIONS} value={prefs.episodes.scope} onChange={(v) => edit((p) => void (p.episodes.scope = v))} />
-							</Detail>
-							<Detail label="When it arrives" hint="Only for episodes with an exact air time">
-								<Chips options={LEAD_OPTIONS} value={prefs.episodes.leadMin} onChange={(v) => edit((p) => void (p.episodes.leadMin = v))} />
-							</Detail>
-							<SwitchRow
-								label="Skip specials"
-								hint="Leave out season 0 extras"
-								value={prefs.episodes.skipSpecials}
-								onChange={(v) => edit((p) => void (p.episodes.skipSpecials = v))}
+					<Collapse open={prefs.episodes.on}>
+						<Detail label="Which shows" hint={SCOPE_HINTS[prefs.episodes.scope]}>
+							<Choices options={SCOPE_OPTIONS} value={prefs.episodes.scope} onChange={(v) => edit((p) => void (p.episodes.scope = v))} />
+						</Detail>
+						<Detail label="How long before it airs" unit="minutes" hint="Only for episodes with an exact air time">
+							<NumberSlider
+								label="Minutes before it airs"
+								value={prefs.episodes.leadMin}
+								limit={LIMITS.leadSteps}
+								step={LEAD_STEP_MIN}
+								unit="minute"
+								zero="On time"
+								onChange={(v) => edit((p) => void (p.episodes.leadMin = v))}
 							/>
-						</>
-					) : null}
+						</Detail>
+						<SwitchRow
+							label="Skip specials"
+							hint="Leave out season 0 extras"
+							value={prefs.episodes.skipSpecials}
+							onChange={(v) => edit((p) => void (p.episodes.skipSpecials = v))}
+						/>
+					</Collapse>
 					<SwitchRow
 						label="Season premieres"
 						hint="When a new season of a show you track starts"
 						value={prefs.premieres.on}
 						onChange={(v) => edit((p) => void (p.premieres.on = v))}
 					/>
-					{prefs.premieres.on ? (
+					<Collapse open={prefs.premieres.on}>
 						<SwitchRow
 							label="Heads-up the day before"
 							value={prefs.premieres.dayBefore}
 							onChange={(v) => edit((p) => void (p.premieres.dayBefore = v))}
 						/>
-					) : null}
+					</Collapse>
 					<SwitchRow
 						label="Season finales"
 						hint="The last episode of a season, or the series finale when the show ends"
@@ -349,35 +379,33 @@ export default function NotificationsScreen() {
 						value={prefs.movies.remindOn}
 						onChange={(v) => edit((p) => void (p.movies.remindOn = v))}
 					/>
-					{prefs.movies.remindOn ? (
-						<>
-							<Detail label="Remind me" unit="days before release">
+					<Collapse open={prefs.movies.remindOn}>
+						<Detail label="Remind me" unit="days before release">
+							<NumberSlider
+								label="Reminder days before release"
+								value={remindFirst}
+								limit={LIMITS.remindDays}
+								unit="day"
+								onChange={(v) => setReminders(v, remindSecond)}
+							/>
+						</Detail>
+						<SwitchRow
+							label="Second reminder"
+							value={remindSecond !== null}
+							onChange={(on) => setReminders(remindFirst, on ? (remindFirst === 1 ? 7 : 1) : null)}
+						/>
+						<Collapse open={remindSecond !== null}>
+							<Detail label="And again" unit="days before release">
 								<NumberSlider
-									label="Reminder days before release"
-									value={remindFirst}
+									label="Second reminder days before release"
+									value={remindSecond ?? 1}
 									limit={LIMITS.remindDays}
 									unit="day"
-									onChange={(v) => setReminders(v, remindSecond)}
+									onChange={(v) => setReminders(remindFirst, v)}
 								/>
 							</Detail>
-							<SwitchRow
-								label="Second reminder"
-								value={remindSecond !== null}
-								onChange={(on) => setReminders(remindFirst, on ? (remindFirst === 1 ? 7 : 1) : null)}
-							/>
-							{remindSecond !== null ? (
-								<Detail label="And again" unit="days before release">
-									<NumberSlider
-										label="Second reminder days before release"
-										value={remindSecond}
-										limit={LIMITS.remindDays}
-										unit="day"
-										onChange={(v) => setReminders(remindFirst, v)}
-									/>
-								</Detail>
-							) : null}
-						</>
-					) : null}
+						</Collapse>
+					</Collapse>
 				</Section>
 
 				{/* Titles */}
@@ -408,8 +436,8 @@ export default function NotificationsScreen() {
 
 				{/* Look and sound */}
 				<Section title="Look & sound">
-					<Detail flush label="Alert style" hint="Text only also saves a little data">
-						<Chips options={PICTURE_OPTIONS} value={prefs.look.picture} onChange={(v) => edit((p) => void (p.look.picture = v))} />
+					<Detail own first label="Alert style" hint="Text only also saves a little data">
+						<Choices options={PICTURE_OPTIONS} value={prefs.look.picture} onChange={(v) => edit((p) => void (p.look.picture = v))} />
 					</Detail>
 					<SwitchRow
 						label="Spoiler-safe"
@@ -417,11 +445,11 @@ export default function NotificationsScreen() {
 						value={prefs.look.spoilerSafe}
 						onChange={(v) => edit((p) => void (p.look.spoilerSafe = v))}
 					/>
-					<Detail flush label="How it appears">
-						<Chips options={PRIORITY_OPTIONS} value={prefs.look.priority} onChange={(v) => edit((p) => void (p.look.priority = v))} />
+					<Detail own label="How it appears">
+						<Choices options={PRIORITY_OPTIONS} value={prefs.look.priority} onChange={(v) => edit((p) => void (p.look.priority = v))} />
 					</Detail>
-					<Detail flush label="On the lock screen">
-						<Chips options={VISIBILITY_OPTIONS} value={prefs.look.visibility} onChange={(v) => edit((p) => void (p.look.visibility = v))} />
+					<Detail own label="On the lock screen">
+						<Choices options={VISIBILITY_OPTIONS} value={prefs.look.visibility} onChange={(v) => edit((p) => void (p.look.visibility = v))} />
 					</Detail>
 					<SwitchRow label="Sound" value={prefs.look.sound} onChange={(v) => edit((p) => void (p.look.sound = v))} />
 					<SwitchRow label="Vibration" value={prefs.look.vibrate} onChange={(v) => edit((p) => void (p.look.vibrate = v))} />
@@ -434,21 +462,21 @@ export default function NotificationsScreen() {
 				</Section>
 
 				{/* Rarely changed: closed until asked for */}
-				<Section title="More">
+				<Section>
 					<LinkRow
 						first
 						icon="options-outline"
 						label="Advanced"
-						hint="Default time, planning, daily limit and grouping"
+						hint="Planning ahead, alerts per day, default time and grouping"
 						expanded={advanced}
 						onPress={() => setAdvanced((open) => !open)}
 					/>
-					{advanced ? (
+					<Collapse open={advanced}>
 						<View style={styles.advanced}>
-							<Detail flush label="Alerts with only a date arrive at" hint="Episodes without an exact air time, movie releases and reminders">
+							<Detail own first inline label="Alerts with only a date" hint="Episodes without an exact air time, movie releases and reminders">
 								<HourStepper label="Default alert time" value={prefs.timing.defaultHour} onChange={(v) => edit((p) => void (p.timing.defaultHour = v))} />
 							</Detail>
-							<Detail flush label="Plan ahead" unit="days" hint="How far in advance alerts are scheduled">
+							<Detail own label="Plan ahead" unit="days" hint="How far in advance alerts are scheduled">
 								<NumberSlider
 									label="Plan ahead days"
 									value={prefs.timing.horizonDays}
@@ -457,7 +485,7 @@ export default function NotificationsScreen() {
 									onChange={(v) => edit((p) => void (p.timing.horizonDays = v))}
 								/>
 							</Detail>
-							<Detail flush label="Most alerts per day" hint="Extras fold into one alert. 0 = no limit">
+							<Detail own label="Most alerts per day" hint="Extras fold into one alert. 0 = no limit">
 								<NumberSlider
 									label="Most alerts per day"
 									value={prefs.timing.maxPerDay}
@@ -479,7 +507,7 @@ export default function NotificationsScreen() {
 								value={prefs.grouping.combineEpisodes}
 								onChange={(v) => edit((p) => void (p.grouping.combineEpisodes = v))}
 							/>
-							<Detail flush label="Rows in an expanded alert">
+							<Detail own label="Rows in an expanded alert">
 								<NumberSlider
 									label="Rows in an expanded alert"
 									value={prefs.grouping.maxRows}
@@ -489,7 +517,7 @@ export default function NotificationsScreen() {
 								/>
 							</Detail>
 						</View>
-					) : null}
+					</Collapse>
 				</Section>
 
 				<Section>

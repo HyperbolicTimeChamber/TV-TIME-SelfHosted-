@@ -85,7 +85,7 @@ button.row {
 
 .radioOn {
 	border-color: $primary;
-	background: $primary;
+	background: radial-gradient(circle, $primary 5px, transparent 5.5px);
 }
 
 .swatches {
@@ -201,10 +201,22 @@ button.row {
 	font-weight: 600;
 }
 
-/* Settings -> Calendar: the load-ahead slider */
-.slider {
+/* One choice of a few, in one line (app Choices): SlidingTabs without its bar */
+.choices {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
 	padding: 12px;
-	border-top: 1px solid var(--border);
+}
+
+.container .choiceTabs {
+	padding: 0;
+	background: none;
+}
+
+/* Settings -> Calendar: the load-ahead slider, under its switch */
+.slider {
+	padding: 0 12px 12px;
 }
 
 .sliderUnit {

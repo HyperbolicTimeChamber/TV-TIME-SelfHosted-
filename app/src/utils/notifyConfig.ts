@@ -72,11 +72,14 @@ export interface NotifyPrefs {
 	/** Only the titles in `solo` alert */
 	soloOnly: boolean;
 	solo: string[];
+	/** Quick setup's Custom switch: on, no preset is offered, also while the alert switches happen to match one */
+	customMix: boolean;
 }
 
 export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const WEEKDAYS_ALL = [0, 1, 2, 3, 4, 5, 6];
-export const LEAD_MINUTES = [0, 15, 30, 60];
+/** The "how long before it airs" slider stops every so many minutes, up to an hour */
+export const LEAD_STEP_MIN = 5;
 
 /**
  * Number settings: the slider runs `min`–`max`. Older versions let a value up to `custom` be typed: one saved then
@@ -88,6 +91,8 @@ export interface NumberLimit {
 	custom: number;
 }
 export const LIMITS = {
+	/** In steps of LEAD_STEP_MIN */
+	leadSteps: { min: 0, max: 12, custom: 12 },
 	snoozeDays: { min: 1, max: 14, custom: 365 },
 	awayDays: { min: 1, max: 14, custom: 365 },
 	remindDays: { min: 1, max: 14, custom: 365 },
@@ -126,6 +131,7 @@ export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
 	muted: {},
 	soloOnly: false,
 	solo: [],
+	customMix: false,
 };
 
 // ---- presets --------------------------------------------------------------------------------------
@@ -192,7 +198,7 @@ const PRESET_SLICES: Record<Exclude<NotifyPreset, NotifyPreset.CUSTOM>, PresetSl
 
 export const PRESET_LABELS: Record<NotifyPreset, { label: string; hint: string }> = {
 	[NotifyPreset.ESSENTIAL]: { label: "Essential", hint: "Premieres, movie releases and a weekly digest" },
-	[NotifyPreset.BALANCED]: { label: "Balanced", hint: "Plus every new episode and movie reminders (default)" },
+	[NotifyPreset.BALANCED]: { label: "Balanced", hint: "Essential, plus every new episode and movie reminders" },
 	[NotifyPreset.EVERYTHING]: { label: "Everything", hint: "All of it: finales, ended shows, daily digest, backlog" },
 	[NotifyPreset.CUSTOM]: { label: "Custom", hint: "Your own mix" },
 };
@@ -430,6 +436,7 @@ function parseNotifyObject(raw: Obj): NotifyPrefs {
 		},
 		muted,
 		soloOnly: bool(raw.soloOnly, false),
+		customMix: bool(raw.customMix, false),
 		solo: Array.isArray(raw.solo) ? raw.solo.filter((x): x is string => typeof x === "string") : [],
 	};
 }

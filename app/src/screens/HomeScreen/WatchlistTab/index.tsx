@@ -50,7 +50,7 @@ import SectionHeader from "./SectionHeader";
 import HomeEmpty, { CAUGHT_UP_ART, WELCOME_ART } from "../HomeEmpty";
 import { withCaughtUp } from "../../../utils";
 import { changedCardCount, isBulkCardChange } from "../../../utils/watchlistOrder";
-import { UP_NEXT_TITLE, rowKey } from "../../../utils/watchlistList";
+import { holdsPlace, UP_NEXT_TITLE, rowKey } from "../../../utils/watchlistList";
 import { PULL_ROOM } from "../../../utils/pullForOlder";
 import { useListGlide } from "../../../hooks/useListGlide";
 import JumpPill from "../../../components/JumpPill";
@@ -655,7 +655,7 @@ export default function WatchlistTab() {
 	// rows (they drifted, then were pulled back — a shake). The view drifts with them and stays
 	const rowsMoving = opening !== null || leaving.length > 0;
 	const mvcp = useMemo(
-		() => ({ data: !noAnchor && !rowsMoving, size: !rowsMoving }),
+		() => ({ data: !noAnchor && !rowsMoving, size: !rowsMoving, shouldRestorePosition: holdsPlace }),
 		[noAnchor, rowsMoving],
 	);
 	if (seenPromotions !== promotions || seenList !== listKeys) {
@@ -1036,6 +1036,10 @@ export default function WatchlistTab() {
 	});
 
 	const listHandlers = useHoldWhileTouched(pull.handlers);
+	// Older rows in: the list moves its own scroll for them. The pull's glide back would put the old offset over it
+	const oldestRow = listData.find((i) => i.type !== "sectionHeader");
+	const oldestKey = oldestRow && keyOf(oldestRow);
+	useLayoutEffect(cancelGlide, [oldestKey, cancelGlide]);
 
 	// Scrolled more than a screen up into Previously Watched: a button back to "What's Up Next"
 	const upNextY = useSharedValue(0);

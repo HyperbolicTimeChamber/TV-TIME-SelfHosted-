@@ -61,7 +61,9 @@ export default function AppearanceScreen() {
 							{pending === option.mode ? (
 								<ActivityIndicator size="small" color={colors.primary} style={styles.radioSpinner} />
 							) : (
-								<View style={[styles.radio, option.mode === prefs.mode && styles.radioOn]} />
+								<View style={[styles.radio, option.mode === prefs.mode && styles.radioOn]}>
+									{option.mode === prefs.mode ? <View style={styles.radioDot} /> : null}
+								</View>
 							)}
 						</Pressable>
 					))}
@@ -118,8 +120,11 @@ const styles = themedStyles(() =>
 			borderRadius: 10,
 			borderWidth: 2,
 			borderColor: colors.textMuted,
+			alignItems: "center",
+			justifyContent: "center",
 		},
-		radioOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+		radioOn: { borderColor: colors.primary },
+		radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
 		// Same footprint as the radio it replaces: the row doesn't shift
 		radioSpinner: { width: 20, height: 20 },
 		swatches: {

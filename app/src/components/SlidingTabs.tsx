@@ -58,9 +58,12 @@ export default function SlidingTabs({ tabs, activeKey, onTabPress, style }: Prop
 					onPress={() => onTabPress(tab.key)}
 					onLayout={handleLayout(index)}
 					activeOpacity={0.7}
+					accessibilityRole="tab"
+					accessibilityState={{ selected: tab.key === activeKey }}
 				>
 					<Text
 						allowFontScaling={false}
+						numberOfLines={1}
 						style={[styles.tabText, tab.key === activeKey && styles.tabTextActive]}
 					>
 						{tab.label}

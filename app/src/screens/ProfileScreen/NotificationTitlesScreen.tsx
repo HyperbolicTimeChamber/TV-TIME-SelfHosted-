@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, TouchableOpacity } from "react-native";
+import { ACCORDION_MS } from "../../components/AccordionArrow";
 import ConfirmModal from "../../components/modals/ConfirmModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
@@ -95,6 +97,7 @@ export default function NotificationTitlesScreen() {
 								</Text>
 							</View>
 							{prefs.soloOnly ? (
+								<Reanimated.View entering={FadeIn.duration(ACCORDION_MS)} exiting={FadeOut.duration(ACCORDION_MS)}>
 								<TouchableOpacity
 									onPress={() => toggleSolo(item.docId)}
 									hitSlop={8}
@@ -104,6 +107,7 @@ export default function NotificationTitlesScreen() {
 								>
 									<Ionicons name={chosen ? "star" : "star-outline"} size={22} color={chosen ? colors.primary : colors.textMuted} />
 								</TouchableOpacity>
+								</Reanimated.View>
 							) : null}
 							<TouchableOpacity
 								onPress={() => (mutedNow ? unmute(item.docId) : mute(item.docId, item.title))}

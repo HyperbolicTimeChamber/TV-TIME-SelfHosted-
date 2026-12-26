@@ -7,6 +7,8 @@ import { buildAiringPlan, type PlanEpisode, type PlanTitle } from "../src/utils/
 import {
 	applyPreset,
 	DEFAULT_NOTIFY_PREFS,
+	LEAD_STEP_MIN,
+	LIMITS,
 	notifySummary,
 	parseNotifyPrefs,
 	presetOf,
@@ -347,4 +349,19 @@ test("the summaries row names the one that is on, or counts them", () => {
 	assert.equal(summariesSummary(only()), "Off");
 	assert.equal(summariesSummary(only("dailyDigest")), "Daily digest");
 	assert.equal(summariesSummary(only("weeklyDigest", "nudge")), "2 on");
+});
+
+test("Quick setup's Custom switch is saved, off for settings saved before it, and no preset changes it", () => {
+	assert.equal(parseNotifyPrefs(JSON.stringify({ soloOnly: true })).customMix, false);
+	const custom: NotifyPrefs = { ...DEFAULT_NOTIFY_PREFS, customMix: true };
+	assert.equal(parseNotifyPrefs(JSON.stringify(custom)).customMix, true);
+	assert.equal(presetOf(custom), NotifyPreset.BALANCED);
+	assert.equal(applyPreset(custom, NotifyPreset.ESSENTIAL).customMix, true);
+});
+
+test("the lead slider runs from on time to an hour, on every value the old choices could save", () => {
+	const { min, max } = LIMITS.leadSteps;
+	assert.equal(min * LEAD_STEP_MIN, 0);
+	assert.equal(max * LEAD_STEP_MIN, 60);
+	for (const saved of [0, 15, 30, 60]) assert.equal(saved % LEAD_STEP_MIN, 0);
 });
