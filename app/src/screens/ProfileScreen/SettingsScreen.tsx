@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from "react";
+import React, { useState, useCallback, useRef, type ComponentProps } from "react";
 import {
 	View,
 	Text,
@@ -6,7 +6,6 @@ import {
 	ScrollView,
 	StyleSheet,
 	Alert,
-	ActivityIndicator,
 	Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,7 +16,7 @@ import { getCrashlytics, recordError } from "@react-native-firebase/crashlytics"
 import { getAuth, sendPasswordResetEmail } from "@react-native-firebase/auth";
 import { useAuthStore } from "../../stores";
 import { foregroundCall } from "../../services/callQueue";
-import { colors, spacing, typography, themedStyles } from "../../theme";
+import { colors, spacing, typography, themedStyles, themeSummary } from "../../theme";
 import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { CircleBackButton, CIRCLE_BUTTON_SIZE } from "../../components/CircleButton";
 import { ConfirmModal } from "../../components";
@@ -72,6 +71,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { requireOnline } from "../../utils/requireOnline";
 import { useWide } from "../../hooks/useLayout";
 import { SettingsPaneContext } from "./SettingsFrame";
+import { LinkRow, Section } from "./NotificationControls";
+import { useAppPrefsStore } from "../../stores/appPrefsStore";
+import { useLocalProfile } from "../../stores/localProfileStore";
+import { getActiveThemePrefs } from "../../theme/prefs";
+import { calendarSummary, homeSummary } from "../../utils/appPrefs";
+import { displayNameOf } from "../../utils/localProfile";
+import { notifySummary } from "../../utils/notifyConfig";
+import { useNotifyPrefs } from "../../hooks/useNotifyPrefs";
 import AppearanceScreen from "./AppearanceScreen";
 import ProfilePrefsScreen from "./ProfilePrefsScreen";
 import HomePrefsScreen from "./HomePrefsScreen";
@@ -309,6 +316,7 @@ export default function SettingsScreen() {
 		setImportCancelled(true);
 	}, []);
 
+	const [passwordVisible, setPasswordVisible] = useState(false);
 	const [logoutVisible, setLogoutVisible] = useState(false);
 	const [deleteVisible, setDeleteVisible] = useState(false);
 	const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -338,15 +346,28 @@ export default function SettingsScreen() {
 	const wide = useWide();
 	const [page, setPage] = useState<SettingsPageRoute>(Route.APPEARANCE);
 	const Page = SETTINGS_PAGES[page];
-	const pageRow = (route: SettingsPageRoute, label: string) => (
-		<TouchableOpacity
-			style={[styles.row, wide && page === route && styles.rowPicked]}
+	const pageRow = (
+		route: SettingsPageRoute,
+		icon: ComponentProps<typeof LinkRow>["icon"],
+		label: string,
+		value?: string,
+		first = false,
+	) => (
+		<LinkRow
+			first={first}
+			icon={icon}
+			label={label}
+			value={value}
+			opens
+			picked={wide ? page === route : undefined}
 			onPress={() => (wide ? setPage(route) : navigation.navigate(route))}
-			accessibilityState={wide ? { selected: page === route } : undefined}
-		>
-			<Text style={[styles.rowText, wide && page === route && styles.rowTextPicked]}>{label}</Text>
-		</TouchableOpacity>
+		/>
 	);
+	// What each page is set to, beside its name
+	const appPrefs = useAppPrefsStore((s) => s.prefs);
+	const localProfile = useLocalProfile(user?.uid);
+	const alertPrefs = useNotifyPrefs();
+	const alerts = alertPrefs.loaded ? notifySummary(alertPrefs.prefs, Date.now()) : undefined;
 
 	return (
 		// Swipe right from anywhere slides the page off, back to the profile
@@ -365,70 +386,85 @@ export default function SettingsScreen() {
 						</Text>
 						<View style={styles.headerSpacer} />
 					</View>
-					<View style={styles.section}>
-						<Text style={styles.sectionTitle}>Preferences</Text>
-						{pageRow(Route.APPEARANCE, "Appearance")}
-						{pageRow(Route.PROFILE_PREFS, "Profile")}
-						{pageRow(Route.HOME_PREFS, "Home")}
-						{pageRow(Route.CALENDAR_PREFS, "Calendar")}
-						{pageRow(Route.NOTIFICATIONS, "Notifications")}
-					</View>
+					<Section title="Preferences">
+						{pageRow(Route.APPEARANCE, "color-palette-outline", "Appearance", themeSummary(getActiveThemePrefs()), true)}
+						{pageRow(Route.NOTIFICATIONS, "notifications-outline", "Notifications", alerts)}
+					</Section>
 
-					<View style={styles.section}>
-						<Text style={styles.sectionTitle}>Data</Text>
-						<TouchableOpacity
-							style={styles.row}
+					<Section title="Pages">
+						{pageRow(Route.HOME_PREFS, "home-outline", "Home", homeSummary(appPrefs), true)}
+						{pageRow(Route.CALENDAR_PREFS, "calendar-outline", "Calendar", calendarSummary(appPrefs))}
+						{pageRow(Route.PROFILE_PREFS, "person-outline", "Profile", displayNameOf(localProfile, user?.displayName))}
+					</Section>
+
+					<Section title="Your data">
+						<LinkRow
+							first
+							icon="sync-outline"
+							label={hasCompletedImport ? "Re-sync TV Time Data" : "Import TV Time Data"}
+							hint="Bring in what you watched on TV Time"
+							opens
 							onPress={() => navigation.navigate(Route.IMPORT_DATA)}
-						>
-							<Text style={styles.rowText}>
-								{hasCompletedImport ? "Re-sync TV Time Data" : "Import TV Time Data"}
-							</Text>
-						</TouchableOpacity>
-						<TouchableOpacity
-							style={styles.row}
-							onPress={() => requireOnline() && setExportSheetVisible(true)}
+						/>
+						<LinkRow
+							icon="download-outline"
+							label="Export My Data"
+							hint="Save your titles, history and lists to a file"
 							disabled={!!exporting}
-						>
-							<Text style={styles.rowText}>Export My Data</Text>
-						</TouchableOpacity>
-						<TouchableOpacity style={styles.row} onPress={pickImportFile} disabled={importing}>
-							<Text style={styles.rowText}>Import Data</Text>
-						</TouchableOpacity>
-					</View>
+							onPress={() => requireOnline() && setExportSheetVisible(true)}
+						/>
+						<LinkRow
+							icon="document-outline"
+							label="Import Data"
+							hint="Add titles and lists from a Watchloom export"
+							disabled={importing}
+							onPress={pickImportFile}
+						/>
+					</Section>
 
 					{__DEV__ && (
-						<View style={styles.section}>
-							<Text style={styles.sectionTitle}>Debug</Text>
-							<TouchableOpacity style={styles.row} onPress={handleTestFCM} disabled={testingFCM}>
-								{testingFCM ? (
-									<ActivityIndicator size="small" color={colors.accent} />
-								) : (
-									<Text style={styles.rowText}>Send Test Notification</Text>
-								)}
-							</TouchableOpacity>
-						</View>
+						<Section title="Debug">
+							<LinkRow
+								first
+								label="Send Test Notification"
+								disabled={testingFCM}
+								onPress={handleTestFCM}
+							/>
+						</Section>
 					)}
 
 					{/* Staging / dev builds: the in-app update test flow (docs/testing/in-app-update.md) */}
 					{UPDATES_SUPPORTED && UPDATE_CHANNEL === ReleaseChannel.DEV && <UpdateTestSection />}
 
-					<View style={styles.section}>
-						<Text style={styles.sectionTitle}>Account</Text>
-						{isEmailUser && (
-							<TouchableOpacity style={styles.row} onPress={handleChangePassword}>
-								<Text style={styles.rowText}>Change Password</Text>
-							</TouchableOpacity>
-						)}
-						<TouchableOpacity style={styles.row} onPress={() => setLogoutVisible(true)}>
-							<Text style={styles.deleteText}>Log Out</Text>
+					{isEmailUser && (
+						<Section title="Account">
+							<LinkRow
+								first
+								icon="key-outline"
+								label="Change Password"
+								hint={`Emails a reset link to ${user?.email}`}
+								onPress={() => requireOnline() && setPasswordVisible(true)}
+							/>
+						</Section>
+					)}
+
+					{/* Apart from the cards: what ends the session, and the account */}
+					<View style={styles.exits}>
+						<TouchableOpacity
+							style={[styles.exitButton, styles.logoutButton]}
+							onPress={() => setLogoutVisible(true)}
+							accessibilityRole="button"
+						>
+							<Text style={styles.logoutText}>Log Out</Text>
 						</TouchableOpacity>
 						<TouchableOpacity
-							style={styles.row}
+							style={[styles.exitButton, styles.deleteButton]}
 							onPress={() => {
 								if (!requireOnline()) return;
 								setDeleteError(null);
 								setDeleteVisible(true);
 							}}
+							accessibilityRole="button"
 						>
 							<Text style={styles.deleteText}>Delete Account & Data</Text>
 						</TouchableOpacity>
@@ -439,6 +475,19 @@ export default function SettingsScreen() {
 						{/* The very bottom, dim: which build this is (support / bug reports) */}
 						<Text style={styles.version}>{APP_VERSION_LABEL}</Text>
 					</View>
+
+					<ConfirmModal
+						visible={passwordVisible}
+						title="Change Your Password?"
+						hint={`We'll email a reset link to ${user?.email}. Your password stays the same until you use it.`}
+						confirmLabel="Send Email"
+						confirmColor={colors.primary}
+						onConfirm={() => {
+							setPasswordVisible(false);
+							handleChangePassword();
+						}}
+						onClose={() => setPasswordVisible(false)}
+					/>
 
 					<ConfirmModal
 						visible={logoutVisible}
@@ -462,7 +511,7 @@ export default function SettingsScreen() {
 						image={<ModalArt source={FAREWELL_ART} ratio={FAREWELL_RATIO} />}
 						hint="This will permanently delete your account and all data. This cannot be undone. Want a copy first?"
 						error={deleteError}
-						confirmLabel="Delete"
+						holdLabel="Hold to Delete"
 						loading={deletingAccount}
 						onConfirm={handleDeleteAccount}
 						leadLabel="Export My Data First"
@@ -567,13 +616,10 @@ function UpdateTestSection() {
 	const [crash, setCrash] = useState(false);
 	if (crash) throw new Error("Test crash from Settings");
 	const row = (label: string, onPress: () => void, disabled = false) => (
-		<TouchableOpacity style={styles.row} onPress={onPress} disabled={disabled}>
-			<Text style={[styles.rowText, disabled && { opacity: 0.4 }]}>{label}</Text>
-		</TouchableOpacity>
+		<LinkRow label={label} onPress={onPress} disabled={disabled} />
 	);
 	return (
-		<View style={styles.section}>
-			<Text style={styles.sectionTitle}>Updates (test)</Text>
+		<Section title="Updates (test)">
 			<Text style={styles.updateStatus}>
 				{`Installed build ${INSTALLED_BUILD} · channel ${UPDATE_CHANNEL}: ${
 					release ? `v${release.version} (${release.build})` : "no release yet"
@@ -587,7 +633,7 @@ function UpdateTestSection() {
 			{row("Schedule Fake Airing In 2 Min", () => scheduleFakeAiring().catch(() => {}))}
 			{row("Send Sample Alerts", () => sendSampleAlerts().catch(() => {}))}
 			{row("Show Error Screen", () => setCrash(true))}
-		</View>
+		</Section>
 	);
 }
 
@@ -600,11 +646,9 @@ const styles = themedStyles(() => StyleSheet.create({
 	// The list, and beside it (open foldable) the picked page
 	pages: { flex: 1, flexDirection: "row" },
 	page: { flex: 1 },
-	rowPicked: { backgroundColor: colors.surfaceLight },
-	rowTextPicked: { color: colors.text },
 	// Pushed to the bottom of the page by its auto top margin
 	credit: { marginTop: "auto", paddingTop: spacing.xl },
-	updateStatus: { ...typography.caption, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+	updateStatus: { ...typography.caption, padding: spacing.md },
 	version: { ...typography.caption, color: colors.textMuted, textAlign: "center", marginTop: spacing.md },
 	headerRow: {
 		flexDirection: "row",
@@ -619,30 +663,14 @@ const styles = themedStyles(() => StyleSheet.create({
 		textAlign: "center",
 		fontSize: 18,
 	},
-	section: {
-		marginTop: spacing.lg,
-		marginHorizontal: spacing.lg,
-		backgroundColor: colors.surface,
-		borderRadius: 8,
-		overflow: "hidden",
-	},
-	sectionTitle: {
-		...typography.caption,
-		color: colors.textMuted,
-		paddingHorizontal: spacing.md,
-		paddingTop: spacing.md,
-		paddingBottom: spacing.xs,
-	},
-	row: {
-		paddingVertical: spacing.lg,
-		paddingHorizontal: spacing.md,
-		borderTopWidth: 1,
-		borderTopColor: colors.border,
-	},
-	rowText: {
-		...typography.subtitle,
-		fontSize: 15,
-		color: colors.accent,
+	exits: { marginTop: spacing.xl, marginHorizontal: spacing.lg, gap: spacing.md },
+	exitButton: { height: 50, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+	logoutButton: { backgroundColor: colors.destructiveRed },
+	logoutText: { ...typography.subtitle, fontSize: 15, color: colors.onPrimary },
+	deleteButton: {
+		backgroundColor: colors.surfaceLight,
+		borderWidth: 1,
+		borderColor: colors.border,
 	},
 	deleteText: {
 		...typography.subtitle,

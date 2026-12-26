@@ -661,6 +661,8 @@ export enum Route {
 	APPEARANCE = "Appearance",
 	NOTIFICATIONS = "Notifications",
 	NOTIFICATION_TITLES = "NotificationTitles",
+	NOTIFICATION_SUMMARIES = "NotificationSummaries",
+	QUIET_HOURS = "QuietHours",
 	PROFILE_PREFS = "ProfilePrefs",
 	HOME_PREFS = "HomePrefs",
 	CALENDAR_PREFS = "CalendarPrefs",
@@ -890,6 +892,8 @@ export enum HoldSource {
 export const LIST_QUIET_MS = 1000;
 /** A touch / scroll whose end never came stops holding the watchlist after this */
 export const LIST_HOLD_MAX_MS = 15_000;
+/** How long a hold-to-confirm button (deleting the account) is held before it acts */
+export const HOLD_TO_CONFIRM_MS = 2000;
 /** After the app resumes, the swipe pager is compared with the tab state once this has passed */
 export const TAB_DESYNC_SETTLE_MS = 1000;
 /** Pager position (in tabs: 1 = one full page) the tab state may differ by before it counts */

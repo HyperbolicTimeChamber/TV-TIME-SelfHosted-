@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
 	ActivityIndicator,
+	Pressable,
 	View,
 	Text,
 	ScrollView,
@@ -18,6 +19,8 @@ import {
 } from "../../theme";
 import { getActiveThemePrefs, setThemePrefs } from "../../theme/prefs";
 import type { ThemePrefs } from "../../theme";
+import { Section } from "./NotificationControls";
+import ThemePreview from "./ThemePreview";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
 
 /** Theme (dark / light / system) and accent color. Applies at once: the app remounts on the change */
@@ -42,27 +45,29 @@ export default function AppearanceScreen() {
 			<ScrollView style={{ paddingTop: top }}>
 				<SettingsHeader title="Appearance" />
 
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Theme</Text>
-					{THEME_OPTIONS.map((option) => (
-						<TouchableOpacity
+				<Section title="Preview">
+					<ThemePreview />
+				</Section>
+
+				<Section title="Theme">
+					{THEME_OPTIONS.map((option, i) => (
+						<Pressable
 							key={option.mode}
-							style={styles.row}
+							style={({ pressed }) => [styles.row, i > 0 && styles.rowDivider, pressed && styles.rowPressed]}
 							disabled={!!pending}
 							onPress={() => apply(option.mode, { ...prefs, mode: option.mode })}
 						>
 							<Text style={styles.rowText}>{option.label}</Text>
 							{pending === option.mode ? (
-								<ActivityIndicator size="small" color={colors.accent} style={styles.radioSpinner} />
+								<ActivityIndicator size="small" color={colors.primary} style={styles.radioSpinner} />
 							) : (
 								<View style={[styles.radio, option.mode === prefs.mode && styles.radioOn]} />
 							)}
-						</TouchableOpacity>
+						</Pressable>
 					))}
-				</View>
+				</Section>
 
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Accent color</Text>
+				<Section title="Accent color">
 					<View style={styles.swatches}>
 						{ACCENT_OPTIONS.map((option) => (
 							<TouchableOpacity
@@ -86,7 +91,7 @@ export default function AppearanceScreen() {
 							</TouchableOpacity>
 						))}
 					</View>
-				</View>
+				</Section>
 			</ScrollView>
 		</SettingsFrame>
 	);
@@ -97,29 +102,15 @@ const SWATCH = 44;
 const styles = themedStyles(() =>
 	StyleSheet.create({
 		container: { flex: 1, backgroundColor: colors.background },
-		section: {
-			marginTop: spacing.lg,
-			marginHorizontal: spacing.lg,
-			backgroundColor: colors.surface,
-			borderRadius: 8,
-			overflow: "hidden",
-		},
-		sectionTitle: {
-			...typography.caption,
-			color: colors.textMuted,
-			paddingHorizontal: spacing.md,
-			paddingTop: spacing.md,
-			paddingBottom: spacing.xs,
-		},
 		row: {
 			flexDirection: "row",
 			alignItems: "center",
 			justifyContent: "space-between",
 			paddingVertical: spacing.lg,
 			paddingHorizontal: spacing.md,
-			borderTopWidth: 1,
-			borderTopColor: colors.border,
 		},
+		rowPressed: { backgroundColor: colors.surfaceLight },
+		rowDivider: { borderTopWidth: 1, borderTopColor: colors.border },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },
 		radio: {
 			width: 20,
@@ -128,7 +119,7 @@ const styles = themedStyles(() =>
 			borderWidth: 2,
 			borderColor: colors.textMuted,
 		},
-		radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
+		radioOn: { borderColor: colors.primary, backgroundColor: colors.primary },
 		// Same footprint as the radio it replaces: the row doesn't shift
 		radioSpinner: { width: 20, height: 20 },
 		swatches: {
@@ -136,8 +127,6 @@ const styles = themedStyles(() =>
 			flexWrap: "wrap",
 			gap: spacing.lg,
 			padding: spacing.md,
-			borderTopWidth: 1,
-			borderTopColor: colors.border,
 		},
 		swatchWrap: { alignItems: "center", gap: spacing.xs },
 		swatch: {

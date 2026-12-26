@@ -1,0 +1,115 @@
+/* Sizes: app utils/sliderMath (SLIDER_KNOB, SLIDER_TRACK). --f: the value's place, 0 - 1 */
+.area {
+	--knob: 32px;
+	--centre: calc(var(--knob) / 2 + var(--f) * (100% - var(--knob)));
+	position: relative;
+	height: 50px;
+	cursor: pointer;
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	outline: none;
+}
+
+.track {
+	position: absolute;
+	inset: 16px 0;
+	overflow: hidden;
+	border-radius: 9px;
+	background: linear-gradient(var(--slider-track), var(--slider-track-shade));
+}
+
+/* The shadow sits outside the clipped track */
+.area::before {
+	content: "";
+	position: absolute;
+	inset: 16px 0;
+	border-radius: 9px;
+	box-shadow: 0 3px 7px rgba(0, 0, 0, 0.28);
+}
+
+.mark {
+	position: absolute;
+	top: 5px;
+	left: calc(var(--knob) / 2 + var(--at) * (100% - var(--knob)) - 1px);
+	width: 2px;
+	height: 8px;
+	border-radius: 1px;
+	background: var(--slider-tick);
+}
+
+.fill {
+	position: absolute;
+	inset: 2px auto 2px 2px;
+	width: calc(var(--centre) - 2px);
+	border-radius: 7px 0 0 7px;
+	background: var(--primary);
+}
+
+.knob {
+	position: absolute;
+	top: 9px;
+	left: calc(var(--centre) - var(--knob) / 2);
+	display: grid;
+	place-items: center;
+	width: var(--knob);
+	height: var(--knob);
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	border-radius: 50%;
+	background: linear-gradient(var(--slider-knob), var(--slider-knob-shade));
+	box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);
+	color: var(--on-image);
+	font-size: 13px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.area:focus-visible .knob {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+.bubbleLayer {
+	position: absolute;
+	inset: -32px 0 auto;
+	z-index: 1;
+	height: 32px;
+	pointer-events: none;
+	animation: bubbleIn 90ms ease-out;
+}
+
+.bubble {
+	position: absolute;
+	top: 0;
+	left: clamp(-8px, calc(var(--centre) - var(--w) / 2), calc(100% - var(--w) + 8px));
+	display: grid;
+	place-items: center;
+	width: var(--w);
+	height: 32px;
+	border-radius: 10px;
+	background: var(--primary);
+	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+	color: var(--on-primary);
+	font-size: 16px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.arrow {
+	position: absolute;
+	top: 24px;
+	left: calc(var(--centre) - 6px);
+	width: 12px;
+	height: 12px;
+	border-radius: 2px;
+	background: var(--primary);
+	transform: rotate(45deg);
+}
+
+@keyframes bubbleIn {
+	from {
+		opacity: 0;
+	}
+}

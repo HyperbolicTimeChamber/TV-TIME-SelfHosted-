@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Keyboard } from "react-native";
+import { Section } from "./NotificationControls";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { DISPLAY_NAME_MAX } from "../../enums";
 import { useAuthStore } from "../../stores";
@@ -24,8 +25,7 @@ export default function NameSection() {
 	};
 
 	return (
-		<View style={styles.section}>
-			<Text style={styles.sectionTitle}>Name</Text>
+		<Section title="Name">
 			<View style={styles.body}>
 				<View style={styles.inputRow}>
 					<TextInput
@@ -57,27 +57,13 @@ export default function NameSection() {
 					</TouchableOpacity>
 				)}
 			</View>
-		</View>
+		</Section>
 	);
 }
 
 const styles = themedStyles(() =>
 	StyleSheet.create({
-		section: {
-			marginTop: spacing.lg,
-			marginHorizontal: spacing.lg,
-			backgroundColor: colors.surface,
-			borderRadius: 8,
-			overflow: "hidden",
-		},
-		sectionTitle: {
-			...typography.caption,
-			color: colors.textMuted,
-			paddingHorizontal: spacing.md,
-			paddingTop: spacing.md,
-			paddingBottom: spacing.xs,
-		},
-		body: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+		body: { padding: spacing.md },
 		inputRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 		input: {
 			// Gives way to Save on a narrow page
@@ -101,6 +87,6 @@ const styles = themedStyles(() =>
 		saveOff: { opacity: 0.4 },
 		saveText: { ...typography.subtitle, fontSize: 15, color: colors.onPrimary },
 		hint: { ...typography.caption, color: colors.textMuted, marginTop: spacing.xs },
-		reset: { ...typography.caption, color: colors.accent, marginTop: spacing.md },
+		reset: { ...typography.caption, color: colors.primary, marginTop: spacing.md },
 	}),
 );

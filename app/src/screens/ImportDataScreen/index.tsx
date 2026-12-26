@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from "react";
-import { Alert } from "react-native";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { Alert, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
 import { getMessaging, requestPermission } from "@react-native-firebase/messaging";
@@ -14,6 +14,8 @@ import {
 	IMPORT_WARNING_RATIO,
 	ModalArt,
 } from "../../components/modals/ModalArt";
+import { SettingsHeader } from "../ProfileScreen/SettingsFrame";
+import { importStyles as styles } from "./styles";
 import PickPhase from "./PickPhase";
 import { useImportData } from "./useImportData";
 import ProgressPhase from "./ProgressPhase";
@@ -21,6 +23,7 @@ import DisambiguatePhase from "./DisambiguatePhase";
 import ImportingScreen from "../../components/ImportingScreen";
 import ReviewPhase from "./ReviewPhase";
 
+const IMPORT_TITLE = "Import Data";
 /** The heads-up before an import starts: the app is held until it's done */
 const IMPORT_BLOCKS_TITLE = "Before You Import";
 const IMPORT_BLOCKS_HINT =
@@ -129,27 +132,45 @@ export default function ImportDataScreen({ navigation, onboarding = false }: any
 	// --- Render ---
 	const insetTop = insets.top;
 
+	// From Settings: its back button and title. Over the centred phases, so they stay in the middle of the screen;
+	// above the lists, which start under it
+	const centred = (content: ReactNode) => (
+		<View style={styles.screen}>
+			{content}
+			{!onboarding && (
+				<View style={[styles.headerOver, { top: insetTop }]}>
+					<SettingsHeader title={IMPORT_TITLE} />
+				</View>
+			)}
+		</View>
+	);
+	const listed = (content: ReactNode) => (
+		<View style={[styles.screen, { paddingTop: insetTop }]}>
+			{!onboarding && <SettingsHeader title={IMPORT_TITLE} />}
+			{content}
+		</View>
+	);
+
 	if (phase === "pick") {
-		return (
+		return centred(
 			<>
 				<PickPhase
-					insetTop={insetTop}
 					onPick={handlePick}
 					onSkip={
 						onboarding ? () => navigation.goBack?.() || navigation.navigate?.("Main") : undefined
 					}
 				/>
 				{warningModal}
-			</>
+			</>,
 		);
 	}
 
 	if (phase === "matching") {
-		return <ProgressPhase insetTop={insetTop} statusText={statusText} progress={progress} />;
+		return centred(<ProgressPhase statusText={statusText} progress={progress} />);
 	}
 
 	if (phase === "importing") {
-		return (
+		return centred(
 			<ImportingScreen
 				title="Importing from TV Time"
 				loader={<LoadingSpinner />}
@@ -157,14 +178,13 @@ export default function ImportDataScreen({ navigation, onboarding = false }: any
 					"This may take several minutes depending on how many shows you have. You can leave the app now.",
 					"You'll be notified once the import is complete.",
 				]}
-			/>
+			/>,
 		);
 	}
 
 	if (phase === "disambiguate") {
-		return (
+		return listed(
 			<DisambiguatePhase
-				insetTop={insetTop}
 				current={ambiguous[disambigIndex]}
 				disambigIndex={disambigIndex}
 				totalAmbiguous={ambiguous.length}
@@ -175,15 +195,14 @@ export default function ImportDataScreen({ navigation, onboarding = false }: any
 				onSkip={handleSkipDisambig}
 				onBack={handleBackDisambig}
 				onLoadMore={loadMoreCandidates}
-			/>
+			/>,
 		);
 	}
 
 	if (phase === "review" && parsedRef.current) {
-		return (
+		return listed(
 			<>
 				<ReviewPhase
-					insetTop={insetTop}
 					matched={matched}
 					selected={selected}
 					existingIds={existingIdsRef.current}
@@ -201,7 +220,7 @@ export default function ImportDataScreen({ navigation, onboarding = false }: any
 					}}
 				/>
 				{warningModal}
-			</>
+			</>,
 		);
 	}
 

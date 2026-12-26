@@ -28,6 +28,11 @@ const CSS_VARS: Record<string, string[]> = {
 	onImageSecondary: ["--on-image-secondary"],
 	spinnerWhite: ["--color-spinner-white"],
 	skeletonCard: ["--skeleton-card"],
+	sliderTrack: ["--slider-track"],
+	sliderTrackShade: ["--slider-track-shade"],
+	sliderTick: ["--slider-tick"],
+	sliderKnob: ["--slider-knob"],
+	sliderKnobShade: ["--slider-knob-shade"],
 };
 
 const systemQuery = () =>

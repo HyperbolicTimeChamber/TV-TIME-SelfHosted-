@@ -25,36 +25,37 @@
 	margin: 0;
 }
 
-.section {
-	margin: 16px 16px 0;
-	background: var(--surface);
-	border-radius: 8px;
-	overflow: hidden;
+/* Log Out and Delete, apart from the cards */
+.exits {
 	display: flex;
 	flex-direction: column;
+	gap: 12px;
+	margin: 24px 16px 0;
 }
 
-.sectionTitle {
-	font-size: 12px;
-	font-weight: 400;
-	color: var(--text-muted);
-	padding: 12px 12px 4px;
-	margin: 0;
-}
-
-.row {
-	padding: 16px 12px;
+.logoutButton,
+.deleteButton {
+	height: 50px;
 	border: none;
-	border-top: 1px solid var(--border);
-	background: none;
-	text-align: left;
+	border-radius: 8px;
 	font-size: 15px;
 	font-weight: 600;
-	color: $accent;
 	cursor: pointer;
+	transition: filter 0.15s;
+
+	&:active {
+		filter: brightness(0.8);
+	}
 }
 
-.deleteText {
+.logoutButton {
+	background: $destructive-red;
+	color: var(--on-primary);
+}
+
+.deleteButton {
+	border: 1px solid var(--border);
+	background: var(--surface-light);
 	color: $destructive-red;
 }
 
