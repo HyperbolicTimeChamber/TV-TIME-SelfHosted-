@@ -11,7 +11,6 @@ import { colors, spacing } from "../../theme";
 import { importStyles as styles } from "./styles";
 
 interface Props {
-	insetTop: number;
 	current: AmbiguousMatch;
 	disambigIndex: number;
 	totalAmbiguous: number;
@@ -25,7 +24,6 @@ interface Props {
 }
 
 export default function DisambiguatePhase({
-	insetTop,
 	current,
 	disambigIndex,
 	totalAmbiguous,
@@ -56,7 +54,7 @@ export default function DisambiguatePhase({
 	);
 
 	return (
-		<View style={[styles.container, { paddingTop: insetTop + spacing.lg }]}>
+		<View style={styles.container}>
 			<View style={styles.pages}>
 				<View style={styles.page}>
 					{/* Info modal */}
