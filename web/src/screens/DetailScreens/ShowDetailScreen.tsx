@@ -306,6 +306,32 @@ export default function ShowDetailScreen() {
 				{whereToWatch}
 				{/* One note for every extras section (they share one query), under the first: Where to Watch */}
 				{extrasSlow && <SlowLoadNote />}
+				{mediaType === MediaType.TV && show.seasons && (
+					<section className={styles.seasonsSection}>
+						<h2 className={styles.sectionTitle}>Seasons</h2>
+						{show.seasons
+							.filter((s) => s.season_number > 0)
+							.map((season, i, list) => (
+								<SeasonDropdown
+									key={season.season_number}
+									isFirst={i === 0}
+									isLast={i === list.length - 1}
+									tmdbId={tmdbId}
+									season={season}
+									showTitle={d.title}
+									showPosterPath={show.poster_path}
+									showBackdropPath={show.backdrop_path || null}
+									isTracked={!!d.watchlistItem}
+									trackingItem={d.watchlistItem}
+									seasonLayout={d.seasonLayout}
+									episodesBySeason={d.episodesBySeason}
+									preloadedEpisodes={d.episodesBySeason.get(season.season_number)}
+									readOnly={!signedIn}
+								/>
+							))}
+					</section>
+				)}
+
 				<TrailerCard tmdbId={tmdbId} mediaType={mediaType} title={d.title ?? ""} />
 
 				{mediaType === MediaType.MOVIE && (
@@ -364,32 +390,6 @@ export default function ShowDetailScreen() {
 							</div>
 						)}
 					</div>
-				)}
-
-				{mediaType === MediaType.TV && show.seasons && (
-					<section className={styles.seasonsSection}>
-						<h2 className={styles.sectionTitle}>Seasons</h2>
-						{show.seasons
-							.filter((s) => s.season_number > 0)
-							.map((season, i, list) => (
-								<SeasonDropdown
-									key={season.season_number}
-									isFirst={i === 0}
-									isLast={i === list.length - 1}
-									tmdbId={tmdbId}
-									season={season}
-									showTitle={d.title}
-									showPosterPath={show.poster_path}
-									showBackdropPath={show.backdrop_path || null}
-									isTracked={!!d.watchlistItem}
-									trackingItem={d.watchlistItem}
-									seasonLayout={d.seasonLayout}
-									episodesBySeason={d.episodesBySeason}
-									preloadedEpisodes={d.episodesBySeason.get(season.season_number)}
-									readOnly={!signedIn}
-								/>
-							))}
-					</section>
 				)}
 
 				<CastRow tmdbId={tmdbId} mediaType={mediaType} title={d.title ?? ""} />
