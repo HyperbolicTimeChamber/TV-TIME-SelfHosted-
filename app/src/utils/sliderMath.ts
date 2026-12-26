@@ -4,6 +4,24 @@ import type { NumberLimit } from "./notifyConfig";
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
+/** Settings sliders (TickSlider, app + web): the knob holding the value, and the track's height */
+export const SLIDER_KNOB = 32;
+export const SLIDER_TRACK = 18;
+/** A press this far outside the knob still grabs it (it then moves from where it is, not to the finger) */
+export const SLIDER_GRAB_SLOP = 6;
+
+/** 0–1 positions of the tick marks: one for each value the slider stops at */
+export function tickFractions(limit: NumberLimit): number[] {
+	const steps = limit.max - limit.min;
+	return steps <= 0 ? [] : Array.from({ length: steps + 1 }, (_, i) => i / steps);
+}
+
+/** How far a press at `x` is from the knob's centre when it grabs the knob, or null when it lands beside it */
+export function grabOffset(x: number, fraction: number, width: number): number | null {
+	const offset = x - (SLIDER_KNOB / 2 + fraction * Math.max(0, width - SLIDER_KNOB));
+	return Math.abs(offset) <= SLIDER_KNOB / 2 + SLIDER_GRAB_SLOP ? offset : null;
+}
+
 /** 0–1 position of a value on the slider track (values past the slider's end sit at the end) */
 export function valueToFraction(value: number, limit: NumberLimit): number {
 	if (limit.max <= limit.min) return 0;
@@ -19,16 +37,6 @@ export function fractionToValue(fraction: number, limit: NumberLimit): number {
 export function touchToFraction(x: number, width: number, thumb: number): number {
 	const usable = width - thumb;
 	return usable <= 0 ? 0 : clamp((x - thumb / 2) / usable, 0, 1);
-}
-
-/**
- * What was typed beside the slider → a value, or null while it isn't a number yet (empty). Digits only (no minus
- * sign, no decimals), kept inside the limit: below the minimum rises to it, above the custom maximum falls to it
- */
-export function parseTyped(text: string, limit: NumberLimit): number | null {
-	const digits = text.replace(/\D/g, "");
-	if (digits === "") return null;
-	return clamp(parseInt(digits.slice(0, 6), 10), limit.min, limit.custom);
 }
 
 /** "1 day", "5 days"; `zero` replaces the text for 0 (e.g. "No limit") */

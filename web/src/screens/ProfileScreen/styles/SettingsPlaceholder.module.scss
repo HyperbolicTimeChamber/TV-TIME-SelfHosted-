@@ -213,15 +213,8 @@
 	border-top: 1px solid var(--border);
 }
 
-.sliderHead {
-	display: flex;
-	justify-content: space-between;
-	gap: 12px;
-}
-
-.sliderValue {
-	font-size: 12px;
-	color: var(--text);
+.sliderUnit {
+	color: var(--text-muted);
 }
 
 /* Settings -> Profile: the name */

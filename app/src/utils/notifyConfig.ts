@@ -79,8 +79,8 @@ export const WEEKDAYS_ALL = [0, 1, 2, 3, 4, 5, 6];
 export const LEAD_MINUTES = [0, 15, 30, 60];
 
 /**
- * Number settings: the slider runs `min`–`max`; a value typed beside it may go up to `custom` (never below `min`,
- * never negative). The parser clamps saved values to `min`–`custom`
+ * Number settings: the slider runs `min`–`max`. Older versions let a value up to `custom` be typed: one saved then
+ * is kept (the parser clamps to `min`–`custom`) until its slider is moved
  */
 export interface NumberLimit {
 	min: number;

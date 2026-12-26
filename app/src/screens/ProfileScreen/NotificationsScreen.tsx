@@ -278,7 +278,7 @@ export default function NotificationsScreen() {
 						<Chips options={SNOOZE_OPTIONS} value={snoozeMode} onChange={setSnooze} />
 					</Detail>
 					{snoozeMode === Snooze.DAYS ? (
-						<Detail label="For" hint="Slide, or type any number of days">
+						<Detail label="For" unit="days">
 							<NumberSlider label="Snooze days" value={snoozeDays} limit={LIMITS.snoozeDays} unit="day" onChange={setSnoozeDays} />
 						</Detail>
 					) : null}
@@ -293,7 +293,7 @@ export default function NotificationsScreen() {
 						onChange={(on) => (on ? setAway(7) : edit((p) => void (p.vacation = { on: false, from: "", to: "" })))}
 					/>
 					{prefs.vacation.on ? (
-						<Detail label="Away for (starting today)">
+						<Detail label="Away for" unit="days, starting today">
 							<NumberSlider label="Away days" value={Math.max(1, awayDays)} limit={LIMITS.awayDays} unit="day" onChange={setAway} />
 						</Detail>
 					) : null}
@@ -393,7 +393,7 @@ export default function NotificationsScreen() {
 					/>
 					{prefs.movies.remindOn ? (
 						<>
-							<Detail label="Remind me" hint="Days before release. Slide, or type any number">
+							<Detail label="Remind me" unit="days before release">
 								<NumberSlider
 									label="Reminder days before release"
 									value={remindFirst}
@@ -408,7 +408,7 @@ export default function NotificationsScreen() {
 								onChange={(on) => setReminders(remindFirst, on ? (remindFirst === 1 ? 7 : 1) : null)}
 							/>
 							{remindSecond !== null ? (
-								<Detail label="And again">
+								<Detail label="And again" unit="days before release">
 									<NumberSlider
 										label="Second reminder days before release"
 										value={remindSecond}
@@ -439,7 +439,7 @@ export default function NotificationsScreen() {
 							<Detail label="Time">
 								<HourStepper label="Weekly digest time" value={prefs.weeklyDigest.hour} onChange={(v) => edit((p) => void (p.weeklyDigest.hour = v))} />
 							</Detail>
-							<Detail label="Covers the next">
+							<Detail label="Covers the next" unit="days">
 								<NumberSlider
 									label="Weekly digest covers days"
 									value={prefs.weeklyDigest.windowDays}
@@ -484,7 +484,7 @@ export default function NotificationsScreen() {
 						onChange={(v) => edit((p) => void (p.nudge.on = v))}
 					/>
 					{prefs.nudge.on ? (
-						<Detail label="After">
+						<Detail label="After" unit="days">
 							<NumberSlider
 								label="Reopen reminder after days"
 								value={prefs.nudge.days}
@@ -531,7 +531,7 @@ export default function NotificationsScreen() {
 					<Detail label="Alerts with only a date arrive at" hint="Episodes without an exact air time, movie releases and reminders">
 						<HourStepper label="Default alert time" value={prefs.timing.defaultHour} onChange={(v) => edit((p) => void (p.timing.defaultHour = v))} />
 					</Detail>
-					<Detail label="Plan ahead" hint="How far in advance alerts are scheduled">
+					<Detail label="Plan ahead" unit="days" hint="How far in advance alerts are scheduled">
 						<NumberSlider
 							label="Plan ahead days"
 							value={prefs.timing.horizonDays}

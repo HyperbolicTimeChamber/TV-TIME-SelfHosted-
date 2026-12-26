@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, PanResponder, TextInput, type LayoutChangeEvent } from "react-native";
+import React from "react";
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import SquashSwitch from "../../components/SquashSwitch";
+import TickSlider from "../../components/TickSlider";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { DAY_NAMES, type NumberLimit } from "../../utils/notifyConfig";
-import { fractionToValue, parseTyped, touchToFraction, unitLabel, valueToFraction } from "../../utils/sliderMath";
+import { unitLabel } from "../../utils/sliderMath";
 
 /** Building blocks of the settings pages: a card, switch rows, chip pickers, sliders, an hour stepper */
 
@@ -70,22 +71,27 @@ export function SwitchRow({
 
 /**
  * A detail under a switch: label on top, its control below, indented as a child of the row above.
- * `flush`: it stands on its own, in line with the card's title
+ * `flush`: it stands on its own, in line with the card's title. `unit`: what its slider counts, after the label
  */
 export function Detail({
 	label,
+	unit,
 	hint,
 	flush,
 	children,
 }: {
 	label: string;
+	unit?: string;
 	hint?: string;
 	flush?: boolean;
 	children: React.ReactNode;
 }) {
 	return (
 		<View style={[styles.detail, flush && styles.detailFlush]}>
-			<Text style={styles.detailLabel}>{label}</Text>
+			<Text style={styles.detailLabel}>
+				{label}
+				{unit ? <Text style={styles.detailUnit}> ({unit})</Text> : null}
+			</Text>
 			{hint ? <Text style={styles.hint}>{hint}</Text> : null}
 			<View style={styles.detailControl}>{children}</View>
 		</View>
@@ -170,116 +176,12 @@ export function WeekdaysChips({ value, onChange }: { value: number[]; onChange: 
 	return <MultiChips options={DAY_OPTIONS} value={value} onChange={onChange} min={1} />;
 }
 
-const THUMB = 26;
-
-/** The draggable track shared by the sliders; `words` is what a screen reader says for the value */
-function SliderTrack({
-	value,
-	limit,
-	onChange,
-	label,
-	words,
-	max = limit.custom,
-}: {
-	value: number;
-	limit: NumberLimit;
-	onChange: (value: number) => void;
-	label: string;
-	words: string;
-	/** The largest value the accessibility actions step to */
-	max?: number;
-}) {
-	const [width, setWidth] = useState(0);
-	const live = useRef({ limit, onChange, width: 0 });
-	live.current = { limit, onChange, width };
-	const startX = useRef(0);
-
-	const setFromX = (x: number) => {
-		const { limit: l, onChange: change, width: w } = live.current;
-		const next = fractionToValue(touchToFraction(x, w, THUMB), l);
-		change(next);
-	};
-	const pan = useRef(
-		PanResponder.create({
-			onStartShouldSetPanResponder: () => true,
-			onMoveShouldSetPanResponder: () => true,
-			// Inside a ScrollView: keep the drag once it starts
-			onPanResponderTerminationRequest: () => false,
-			onPanResponderGrant: (e) => {
-				startX.current = e.nativeEvent.locationX;
-				setFromX(startX.current);
-			},
-			onPanResponderMove: (_, g) => setFromX(startX.current + g.dx),
-		}),
-	).current;
-
-	const fraction = valueToFraction(value, limit);
-	const thumbLeft = fraction * Math.max(0, width - THUMB);
-	const step = (d: number) => onChange(Math.min(max, Math.max(limit.min, value + d)));
-
-	return (
-		<View
-			style={styles.sliderArea}
-			onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
-			accessible
-			accessibilityRole="adjustable"
-			accessibilityLabel={label}
-			accessibilityValue={{ min: limit.min, max, now: value, text: words }}
-			accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-			onAccessibilityAction={(e) => step(e.nativeEvent.actionName === "increment" ? 1 : -1)}
-			{...pan.panHandlers}
-		>
-			{/* Children ignore touches so locationX is the track's */}
-			<View pointerEvents="none" style={styles.sliderTrackWrap}>
-				<View style={styles.sliderTrack} />
-				<View style={[styles.sliderFill, { width: thumbLeft + THUMB / 2 }]} />
-				<View style={[styles.sliderThumb, { left: thumbLeft }]} />
-			</View>
-		</View>
-	);
-}
-
-/** A slider over a fixed set of positions, 0 – `steps`, with the chosen position's name beside it */
-export function StepSlider({
-	index,
-	steps,
-	onChange,
-	label,
-	text,
-}: {
-	index: number;
-	steps: number;
-	onChange: (index: number) => void;
-	label: string;
-	text: string;
-}) {
-	return (
-		<View style={styles.sliderRow}>
-			<SliderTrack
-				value={index}
-				limit={{ min: 0, max: steps, custom: steps }}
-				onChange={onChange}
-				label={label}
-				words={text}
-			/>
-			<Text style={styles.stepName} numberOfLines={1}>
-				{text}
-			</Text>
-		</View>
-	);
-}
-
-/**
- * A whole-number slider over `limit.min`–`limit.max` with a box beside it for a typed value: the box accepts digits
- * only (no negatives) up to `limit.custom`, so a value past the slider's end is possible. Past the end the thumb
- * sits at the end. `unit` words the value ("day" → "1 day", "5 days"); `zero` words 0 ("No limit")
- */
+/** A whole-number slider. `unit` words the value for a screen reader ("day" → "5 days"), `zero` words 0 ("No limit") */
 export function NumberSlider({
 	value,
 	limit,
 	onChange,
 	unit,
-	plural,
 	zero,
 	label,
 }: {
@@ -287,42 +189,19 @@ export function NumberSlider({
 	limit: NumberLimit;
 	onChange: (value: number) => void;
 	unit: string;
-	plural?: string;
 	zero?: string;
 	label: string;
 }) {
-	// What is being typed while the box has focus (null = show the value)
-	const [draft, setDraft] = useState<string | null>(null);
-
-	// A value changed from outside (reset, preset) replaces what was typed
-	useEffect(() => {
-		setDraft(null);
-	}, [value]);
-
-	const words = `${value === 0 && zero ? "" : `${value} `}${unitLabel(value, unit, plural, zero)}`;
-
+	const none = value === 0 ? zero : undefined;
 	return (
-		<View style={styles.sliderRow}>
-			<SliderTrack value={value} limit={limit} onChange={onChange} label={label} words={words} />
-			<TextInput
-				style={styles.sliderInput}
-				value={draft ?? String(value)}
-				keyboardType="number-pad"
-				maxLength={5}
-				selectTextOnFocus
-				accessibilityLabel={`${label}, type a number`}
-				onChangeText={(text) => {
-					const digits = text.replace(/\D/g, "");
-					setDraft(digits);
-					const parsed = parseTyped(digits, limit);
-					if (parsed !== null) onChange(parsed);
-				}}
-				onBlur={() => setDraft(null)}
-			/>
-			<Text style={styles.sliderUnit} numberOfLines={1}>
-				{value === 0 && zero ? zero : unitLabel(value, unit, plural)}
-			</Text>
-		</View>
+		<TickSlider
+			value={value}
+			limit={limit}
+			onChange={onChange}
+			label={label}
+			words={none ?? `${value} ${unitLabel(value, unit)}`}
+			bubble={none}
+		/>
 	);
 }
 
@@ -390,6 +269,7 @@ const styles = themedStyles(() =>
 		},
 		detailFlush: { paddingLeft: spacing.md, paddingTop: spacing.xs },
 		detailLabel: { ...typography.caption, color: colors.text },
+		detailUnit: { color: colors.textMuted },
 		detailControl: { marginTop: spacing.xs },
 		chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, paddingRight: spacing.md },
 		chip: {
@@ -401,34 +281,6 @@ const styles = themedStyles(() =>
 		chipOn: { backgroundColor: colors.primary },
 		chipText: { ...typography.caption, color: colors.text },
 		chipTextOn: { color: colors.onPrimary, fontWeight: "700" },
-		sliderRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-		sliderArea: { flex: 1, height: 44, justifyContent: "center" },
-		sliderTrackWrap: { height: THUMB, justifyContent: "center" },
-		sliderTrack: { height: 4, borderRadius: 2, backgroundColor: colors.border },
-		sliderFill: { position: "absolute", left: 0, height: 4, borderRadius: 2, backgroundColor: colors.primary },
-		sliderThumb: {
-			position: "absolute",
-			top: 0,
-			width: THUMB,
-			height: THUMB,
-			borderRadius: THUMB / 2,
-			backgroundColor: colors.primary,
-			borderWidth: 3,
-			borderColor: colors.surface,
-		},
-		sliderInput: {
-			...typography.subtitle,
-			fontSize: 15,
-			color: colors.text,
-			backgroundColor: colors.border,
-			borderRadius: 8,
-			minWidth: 54,
-			paddingVertical: 6,
-			paddingHorizontal: spacing.sm,
-			textAlign: "center",
-		},
-		sliderUnit: { ...typography.caption, color: colors.textMuted, minWidth: 52 },
-		stepName: { ...typography.caption, color: colors.text, minWidth: 90, textAlign: "right" },
 		stepper: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 		stepButton: {
 			width: 34,

@@ -39,6 +39,10 @@ export function parseAppPrefs(raw: string | null | undefined): AppPrefs {
 	};
 }
 
+/** The load-ahead slider's steps, each CALENDAR_LOAD_STEP days */
+const LOAD_STEPS = CALENDAR_LOAD_MAX / CALENDAR_LOAD_STEP;
+export const CALENDAR_LOAD_LIMIT = { min: 0, max: LOAD_STEPS, custom: LOAD_STEPS };
+
 export function loadDaysLabel(days: number): string {
 	return days === 0 ? "This month" : `Next ${days} days`;
 }

@@ -1,9 +1,10 @@
 import React from "react";
-import { CALENDAR_LOAD_MAX, CALENDAR_LOAD_STEP } from "../../enums";
+import { CALENDAR_LOAD_STEP } from "../../enums";
 import { useAppPrefsStore } from "../../stores/appPrefsStore";
-import { loadDaysLabel } from "../../utils/appPrefs";
+import { CALENDAR_LOAD_LIMIT, loadDaysLabel } from "../../utils/appPrefs";
 import SettingsPage from "./SettingsPage";
-import { Detail, Section, StepSlider, SwitchRow } from "./NotificationControls";
+import TickSlider from "../../components/TickSlider";
+import { Detail, Section, SwitchRow } from "./NotificationControls";
 
 /** Settings -> Calendar: whether the Calendar page exists, and how much it loads (this device) */
 export default function CalendarPrefsScreen() {
@@ -26,18 +27,21 @@ export default function CalendarPrefsScreen() {
 					<Detail
 						flush
 						label="Load ahead"
+						unit="days"
 						hint={
 							days === 0
 								? "Loads the current month. Other months load when you ask for them."
 								: `Loads today and the next ${days} days. Other dates load when you ask for them.`
 						}
 					>
-						<StepSlider
+						<TickSlider
 							label="Days of the Calendar to load"
-							index={days / CALENDAR_LOAD_STEP}
-							steps={CALENDAR_LOAD_MAX / CALENDAR_LOAD_STEP}
-							onChange={(index) => update({ calendarLoadDays: index * CALENDAR_LOAD_STEP })}
-							text={loadDaysLabel(days)}
+							value={days / CALENDAR_LOAD_STEP}
+							limit={CALENDAR_LOAD_LIMIT}
+							onChange={(steps) => update({ calendarLoadDays: steps * CALENDAR_LOAD_STEP })}
+							shown={days}
+							bubble={days === 0 ? loadDaysLabel(0) : undefined}
+							words={loadDaysLabel(days)}
 						/>
 					</Detail>
 				</Section>
