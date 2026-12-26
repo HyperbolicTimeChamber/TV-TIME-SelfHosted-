@@ -54,6 +54,7 @@ import { UP_NEXT_TITLE, rowKey } from "../../../utils/watchlistList";
 import { PULL_ROOM } from "../../../utils/pullForOlder";
 import { useListGlide } from "../../../hooks/useListGlide";
 import JumpPill from "../../../components/JumpPill";
+import { useHoldWhileTouched } from "./useHoldWhileTouched";
 import { usePullForOlder } from "./usePullForOlder";
 import PullIndicator from "./PullIndicator";
 import { rememberedRowSize, rowSizesReady, saveRowSizes } from "./rowSizes";
@@ -1034,6 +1035,8 @@ export default function WatchlistTab() {
 		cancelGlide,
 	});
 
+	const listHandlers = useHoldWhileTouched(pull.handlers);
+
 	// Scrolled more than a screen up into Previously Watched: a button back to "What's Up Next"
 	const upNextY = useSharedValue(0);
 	const [farUp, setFarUp] = useState(false);
@@ -1097,7 +1100,7 @@ export default function WatchlistTab() {
 				// Heals (missing poster / episode name…) run only for cards kept on screen
 				onViewableItemsChanged={onViewableItemsChanged}
 				viewabilityConfig={CARD_VIEWABILITY}
-				{...pull.handlers}
+				{...listHandlers}
 				// Caught up: nothing more to page in (scrolling the empty state kept refetching)
 				onEndReached={caughtUp ? undefined : () => loadMoreTracking()}
 				onEndReachedThreshold={1.5}
