@@ -45,14 +45,12 @@ export function pointHour(x: number, y: number, centre: number): number {
 	return wrapHour((Math.atan2(x - centre, centre - y) / (2 * Math.PI)) * DAY_HOURS);
 }
 
-/** An SVG arc over `length` hours from `start`, left short by `inset` hours at both ends */
-export function arcPath(start: number, length: number, radius: number, centre: number, inset = 0): string {
+/** An SVG arc over `length` hours from `start` */
+export function arcPath(start: number, length: number, radius: number, centre: number): string {
 	"worklet";
-	const span = length - inset * 2;
-	if (span <= 0) return "M0 0";
-	const a = hourPoint(start + inset, radius, centre);
-	const b = hourPoint(start + inset + span, radius, centre);
-	const large = span > DAY_HOURS / 2 ? 1 : 0;
+	const a = hourPoint(start, radius, centre);
+	const b = hourPoint(start + length, radius, centre);
+	const large = length > DAY_HOURS / 2 ? 1 : 0;
 	return `M${a.x} ${a.y}A${radius} ${radius} 0 ${large} 1 ${b.x} ${b.y}`;
 }
 

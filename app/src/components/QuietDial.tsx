@@ -40,8 +40,6 @@ const HANDLE = 24;
 const DISC = "#FFFFFF";
 const DISC_ICON = "#000000";
 const GROW_SPRING = { mass: 1, stiffness: 500, damping: 28 } as const;
-/** The dots keep clear of the icons at both ends */
-const DOTS_INSET_H = 1;
 const TICKS_PER_HOUR = 5;
 const NUMBERS = [0, 6, 12, 18];
 const SETTLE = { mass: 1, stiffness: 400, damping: 32 } as const;
@@ -152,6 +150,7 @@ export default function QuietDial({
 	const base = useSharedValue({ start, length });
 	const moved = useSharedValue(0);
 	const finger = useSharedValue(0);
+	const mark = useSharedValue(0);
 	const down = useSharedValue({ x: 0, y: 0 });
 	const drawn = useRef({ start, length });
 
@@ -167,7 +166,6 @@ export default function QuietDial({
 	report.current = (nextStart, nextLength) => {
 		if (drawn.current.start === nextStart && drawn.current.length === nextLength) return;
 		drawn.current = { start: nextStart, length: nextLength };
-		tickHaptic();
 		onChange(nextStart, wrapHour(nextStart + nextLength));
 	};
 	const gesture = useMemo(() => {
@@ -196,6 +194,8 @@ export default function QuietDial({
 					}
 					base.value = { start: from.value, length: span.value };
 					moved.value = 0;
+					const held = grab.value === DialGrab.END ? from.value + span.value : from.value;
+					mark.value = Math.round(held * TICKS_PER_HOUR);
 					finger.value = pointHour(touch.x, touch.y, centre);
 					down.value = { x: touch.x, y: touch.y };
 				})
@@ -214,6 +214,13 @@ export default function QuietDial({
 					const next = dragDial(grab.value, base.value.start, base.value.length, moved.value);
 					from.value = next.start;
 					span.value = next.length;
+					// A tick for each mark of the face that goes by
+					const held = grab.value === DialGrab.END ? next.start + next.length : next.start;
+					const passed = Math.round(held * TICKS_PER_HOUR);
+					if (passed !== mark.value) {
+						mark.value = passed;
+						runOnJS(tickHaptic)();
+					}
 					const { first, hours } = whole();
 					runOnJS(send)(wrapHour(first), hours);
 				})
@@ -225,11 +232,12 @@ export default function QuietDial({
 					grab.value = DialGrab.NONE;
 				})
 		);
-	}, [radius, centre, from, span, grab, base, moved, finger, down]);
+	}, [radius, centre, from, span, grab, base, moved, finger, mark, down]);
 
 	const band = useAnimatedProps(() => ({ d: arcPath(from.value, span.value, radius, centre) }));
 	const dots = useAnimatedProps(() => ({
-		d: arcPath(from.value, span.value, radius, centre, DOTS_INSET_H),
+		// Runs in under the discs, so the dots meet them at any size
+		d: arcPath(from.value, span.value, radius, centre),
 	}));
 	const inner = centre - RING_W;
 	const face = useMemo(() => facePaths(centre, inner - 8), [centre, inner]);
