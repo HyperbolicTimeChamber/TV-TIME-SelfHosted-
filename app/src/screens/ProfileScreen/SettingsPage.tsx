@@ -1,8 +1,8 @@
 import React from "react";
-import { ScrollView, StyleSheet } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, spacing, themedStyles } from "../../theme";
+import { StyleSheet } from "react-native";
+import { colors, themedStyles } from "../../theme";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
+import SettingsScroll from "./SettingsScroll";
 
 /** A settings sub-page: back button, centred title, swipe right to leave */
 export default function SettingsPage({
@@ -12,17 +12,12 @@ export default function SettingsPage({
 	title: string;
 	children: React.ReactNode;
 }) {
-	const { top, bottom } = useSafeAreaInsets();
 	return (
 		<SettingsFrame style={styles.container}>
-			<ScrollView
-				style={{ paddingTop: top }}
-				contentContainerStyle={{ paddingBottom: top + bottom + spacing.lg }}
-				keyboardShouldPersistTaps="handled"
-			>
+			<SettingsScroll>
 				<SettingsHeader title={title} />
 				{children}
-			</ScrollView>
+			</SettingsScroll>
 		</SettingsFrame>
 	);
 }

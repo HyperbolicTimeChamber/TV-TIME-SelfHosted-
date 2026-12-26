@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
-index 610d303..099b3e3 100644
+index 610d303..2cb9681 100644
 --- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
 +++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
 @@ -24,6 +24,7 @@ import expo.modules.notifications.service.NotificationsService
@@ -22,7 +22,7 @@ index 610d303..099b3e3 100644
  
      color?.let { builder.color = it.toInt() }
      notificationContent.badgeCount?.toInt()?.let { builder.setNumber(it) }
-@@ -147,15 +151,37 @@ open class ExpoNotificationBuilder(
+@@ -147,15 +151,43 @@ open class ExpoNotificationBuilder(
        )
      )
  
@@ -36,6 +36,12 @@ index 610d303..099b3e3 100644
      } else {
        builder.setLargeIcon(largeIcon)
      }
++    // PATCH(watchloom): how much of it the lock screen shows. Android resets this on an app's own channel
++    when (content.body?.optString("lock", "")) {
++      "public" -> builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
++      "private" -> builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
++      "secret" -> builder.setVisibility(NotificationCompat.VISIBILITY_SECRET)
++    }
 +    // PATCH(watchloom): the answer to a tapped "Mark watched"
 +    WatchloomMarkFeedback.applyAnswer(builder, content.body)
      return builder.build()
@@ -396,10 +402,10 @@ index 0000000..83cf4e0
 +}
 diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomMarkFeedback.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomMarkFeedback.kt
 new file mode 100644
-index 0000000..90bf7a1
+index 0000000..341e9a3
 --- /dev/null
 +++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomMarkFeedback.kt
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,101 @@
 +package expo.modules.notifications.notifications.presentation.builders
 +
 +import android.annotation.SuppressLint
@@ -456,6 +462,7 @@ index 0000000..90bf7a1
 +      .setContentText(title)
 +      .setProgress(0, 0, true)
 +      .setColor(old.color)
++      .setVisibility(old.visibility)
 +      .setContentIntent(old.contentIntent)
 +      .setOnlyAlertOnce(true)
 +      .setSilent(true)

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, Alert, Share } from "react-native";
+import { nextDriftPoint, type DriftPoint } from "../../utils/scrollDrift";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,6 +8,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import Reanimated, {
 	runOnJS,
 	useAnimatedReaction,
+	scrollTo,
+	useAnimatedRef,
 	useAnimatedScrollHandler,
 	useAnimatedStyle,
 	useDerivedValue,
@@ -147,8 +150,29 @@ export default function ShowDetailScreen() {
 	useEffect(() => {
 		if (pageLoading) scrollY.value = 0;
 	}, [pageLoading, scrollY]);
-	const handleScroll = useAnimatedScrollHandler((e) => {
-		scrollY.value = e.contentOffset.y;
+	// A tap right after a scroll counts, on a season or a button (utils/scrollDrift)
+	const pageRef = useAnimatedRef<Reanimated.ScrollView>();
+	const flinging = useSharedValue(false);
+	const driftFrom = useSharedValue<DriftPoint | null>(null);
+	const handleScroll = useAnimatedScrollHandler({
+		onScroll: (e) => {
+			scrollY.value = e.contentOffset.y;
+			if (!flinging.value) return;
+			driftFrom.value = nextDriftPoint(driftFrom.value, e.contentOffset.y, performance.now());
+			if (driftFrom.value) return;
+			flinging.value = false;
+			scrollTo(pageRef, 0, e.contentOffset.y, false);
+		},
+		onBeginDrag: () => {
+			flinging.value = false;
+		},
+		onMomentumBegin: () => {
+			flinging.value = true;
+			driftFrom.value = null;
+		},
+		onMomentumEnd: () => {
+			flinging.value = false;
+		},
 	});
 	// Light icons over the poster; on the light theme they switch to dark once the page scrolls
 	// past it (white icons vanished on the light page background)
@@ -286,6 +310,7 @@ export default function ShowDetailScreen() {
 			<StatusBar style={pastPoster && isLightTheme() ? "dark" : "light"} />
 			<View style={styles.pages}>
 				<Reanimated.ScrollView
+					ref={pageRef}
 					style={styles.page}
 					contentContainerStyle={{ paddingBottom: spacing.xxl + Math.max(insets.bottom, 48) }}
 					onScroll={handleScroll}

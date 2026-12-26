@@ -69,9 +69,9 @@ export async function handleAlertAction(raw: unknown): Promise<boolean> {
 		answered.set(id, Date.now());
 		// iOS takes the alert away on the tap, and couldn't make this one leave by itself
 		if (Platform.OS !== "android") return void (await Notifications.dismissNotificationAsync(id).catch(() => {}));
-		const { alert, docId, tmdbId, mediaType } = (content?.data ?? {}) as Record<string, string | number>;
+		const { alert, lock, docId, tmdbId, mediaType } = (content?.data ?? {}) as Record<string, string | number>;
 		const data = Object.fromEntries(
-			Object.entries({ alert, docId, tmdbId, mediaType, markState: AlertMarkState.DONE }).filter(([, v]) => v !== undefined),
+			Object.entries({ alert, lock, docId, tmdbId, mediaType, markState: AlertMarkState.DONE }).filter(([, v]) => v !== undefined),
 		);
 		// Can't be shown: the alert still has to go
 		await show(content?.title ?? "", body, data)?.catch(() => Notifications.dismissNotificationAsync(id).catch(() => {}));

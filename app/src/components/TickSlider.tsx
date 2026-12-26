@@ -2,12 +2,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Reanimated, {
+	FadeIn,
+	FadeOut,
+	useAnimatedStyle,
+	useSharedValue,
+	withSpring,
+} from "react-native-reanimated";
 import { colors, themedStyles } from "../theme";
 import { tickHaptic } from "../utils/tickHaptic";
 import type { NumberLimit } from "../utils/notifyConfig";
 import {
 	SLIDER_KNOB,
+	SLIDER_KNOB_GROW,
 	SLIDER_TRACK,
 	fractionToValue,
 	grabOffset,
@@ -22,6 +29,7 @@ const SCROLL_PX = 12;
 const AREA_H = 50;
 const BUBBLE_H = 32;
 const BUBBLE_FADE_MS = 90;
+const GROW_SPRING = { mass: 1, stiffness: 500, damping: 28 } as const;
 /** The bubble may stick out past the track's ends by this much */
 const OVERHANG = 8;
 
@@ -54,6 +62,11 @@ export default function TickSlider({
 	const [width, setWidth] = useState(0);
 	const [touched, setTouched] = useState(false);
 	const fraction = valueToFraction(value, limit);
+	const grow = useSharedValue(1);
+	useEffect(() => {
+		grow.value = withSpring(touched ? SLIDER_KNOB_GROW : 1, GROW_SPRING);
+	}, [touched, grow]);
+	const grown = useAnimatedStyle(() => ({ transform: [{ scale: grow.value }] }));
 
 	const live = useRef({ limit, onChange, width, fraction });
 	live.current = { limit, onChange, width, fraction };
@@ -134,7 +147,7 @@ export default function TickSlider({
 						<View style={[styles.fill, { width: centre - 2 }]} />
 					</LinearGradient>
 				</View>
-				<View style={[styles.knob, { left: knobLeft }]}>
+				<Reanimated.View style={[styles.knob, { left: knobLeft }, grown]}>
 					<LinearGradient
 						colors={[colors.sliderKnob, colors.sliderKnobShade]}
 						style={styles.knobFace}
@@ -143,7 +156,7 @@ export default function TickSlider({
 							{shown}
 						</Text>
 					</LinearGradient>
-				</View>
+				</Reanimated.View>
 				{touched && (
 					<Reanimated.View
 						pointerEvents="none"

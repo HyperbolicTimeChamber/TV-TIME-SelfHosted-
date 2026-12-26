@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
 	StyleSheet,
-	View,
 	type LayoutChangeEvent,
 	type StyleProp,
 	type ViewStyle,
@@ -14,8 +13,10 @@ import Reanimated, {
 	useAnimatedStyle,
 	useSharedValue,
 	withDelay,
+	withSpring,
 	withTiming,
 } from "react-native-reanimated";
+import { ACCORDION_SPRING, accordionBox } from "../utils/accordionSpring";
 import IosArrowDown from "./IosArrowDown";
 
 /** Card dropdowns (Calendar's show groups, a show's seasons) open and close on one beat */
@@ -99,16 +100,25 @@ export function useAccordion(
 	useEffect(() => {
 		if (open) setMounted(true);
 		closing.value = !open;
-		progress.value = withTiming(open ? 1 : 0, { duration: ACCORDION_MS }, (finished) => {
+		progress.value = withSpring(open ? 1 : 0, ACCORDION_SPRING, (finished) => {
 			if (finished && !open) runOnJS(setMounted)(false);
 		});
 	}, [open, closing, progress]);
 
-	const style = useAnimatedStyle(() => ({
-		height: progress.value * contentH.value,
-		// Opening, the strips fade in on their own; closing, they fade out together
-		opacity: closing.value ? progress.value : 1,
-		overflow: "hidden",
+	const style = useAnimatedStyle(() => {
+		const box = accordionBox(progress.value, contentH.value);
+		return {
+			height: box.height,
+			marginBottom: box.pull,
+			// Opening, the strips fade in on their own; closing, they fade out together
+			opacity: closing.value ? box.opacity : 1,
+			overflow: "hidden",
+		};
+	});
+	/** For the strips' stack: it stretches with the box at the end of the opening */
+	const contentStyle = useAnimatedStyle(() => ({
+		transformOrigin: "top",
+		transform: [{ scaleY: accordionBox(progress.value, contentH.value).stretch }],
 	}));
 	const onContentLayout =
 		knownHeight === undefined
@@ -116,11 +126,11 @@ export function useAccordion(
 					contentH.value = e.nativeEvent.layout.height;
 				}
 			: undefined;
-	return { mounted, style, onContentLayout };
+	return { mounted, style, contentStyle, onContentLayout };
 }
 
 /**
- * A part of a page that opens and closes on the accordion's beat, pushing what is below it. Its content mounts when
+ * A part of a page that opens and closes on the accordion's spring, pushing what is below it. Its content mounts when
  * it opens and is measured before anything moves: started at once, a slow first render swallowed half the animation.
  * Closing, it keeps what it last showed: the change that closes it often empties it too
  */
@@ -145,36 +155,45 @@ export function Collapse({ open, children }: Readonly<{ open: boolean; children:
 		wantsOpen.current = open;
 		if (open) {
 			setMounted(true);
-			if (measured.current) progress.value = withTiming(1, { duration: ACCORDION_MS });
+			if (measured.current) progress.value = withSpring(1, ACCORDION_SPRING);
 			return;
 		}
-		progress.value = withTiming(0, { duration: ACCORDION_MS }, (finished) => {
+		progress.value = withSpring(0, ACCORDION_SPRING, (finished) => {
 			if (finished) runOnJS(unmount)();
 		});
 	}, [open, progress, unmount]);
-	const box = useAnimatedStyle(() => ({
-		height: progress.value === 1 && contentH.value === 0 ? undefined : progress.value * contentH.value,
-		opacity: progress.value,
+	const box = useAnimatedStyle(() => {
+		const { height, pull, opacity } = accordionBox(progress.value, contentH.value);
+		return {
+			height: progress.value === 1 && contentH.value === 0 ? undefined : height,
+			marginBottom: pull,
+			opacity,
+			// Open and at rest it clips nothing: a slider's bubble sticks out over the top
+			overflow: progress.value === 1 ? ("visible" as const) : ("hidden" as const),
+		};
+	});
+	const stretch = useAnimatedStyle(() => ({
+		transformOrigin: "top",
+		transform: [{ scaleY: accordionBox(progress.value, contentH.value).stretch }],
 	}));
 	if (!mounted) return null;
 	return (
-		<Reanimated.View style={[collapse.box, box]}>
-			<View
-				style={!untouched && collapse.content}
+		<Reanimated.View style={box}>
+			<Reanimated.View
+				style={[!untouched && collapse.content, stretch]}
 				onLayout={(e: LayoutChangeEvent) => {
 					contentH.value = e.nativeEvent.layout.height;
 					if (measured.current) return;
 					measured.current = true;
-					if (wantsOpen.current) progress.value = withTiming(1, { duration: ACCORDION_MS });
+					if (wantsOpen.current) progress.value = withSpring(1, ACCORDION_SPRING);
 				}}
 			>
 				{open ? children : shown}
-			</View>
+			</Reanimated.View>
 		</Reanimated.View>
 	);
 }
 
 const collapse = StyleSheet.create({
-	box: { overflow: "hidden" },
 	content: { position: "absolute", top: 0, left: 0, right: 0 },
 });

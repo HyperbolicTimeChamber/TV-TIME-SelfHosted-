@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+// In the drawer: React Native's loses a tap while the drawer is still sliding in (BottomSheet)
+import { Pressable as SheetPressable } from "react-native-gesture-handler";
 import Reanimated, {
 	Easing,
 	FadeIn,
@@ -327,7 +329,7 @@ function ProvidersSheet({
 					</View>
 					<SheetGroup>
 						{providers.map((p) => (
-							<Pressable
+							<SheetPressable
 								key={p.id}
 								onPress={() => {
 									const now = Date.now();
@@ -348,7 +350,7 @@ function ProvidersSheet({
 								<Text style={styles.sheetName} numberOfLines={1}>
 									{shortProviderName(p.name)}
 								</Text>
-							</Pressable>
+							</SheetPressable>
 						))}
 					</SheetGroup>
 				</View>

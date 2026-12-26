@@ -1,9 +1,9 @@
 import React from "react";
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
+import SettingsScroll from "./SettingsScroll";
 import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN } from "../../enums";
 import { useAuthStore } from "../../stores";
 import { requireOnline } from "../../utils/requireOnline";
@@ -13,7 +13,6 @@ import NameSection from "./NameSection";
 
 /** Settings -> Profile: the name shown, how many lists the profile shows, and the completed rows */
 export default function ProfilePrefsScreen() {
-	const { top } = useSafeAreaInsets();
 	const user = useAuthStore((s) => s.user);
 	const prefs = useAuthStore((s) => s.profilePrefs);
 	const setProfilePrefs = useAuthStore((s) => s.setProfilePrefs);
@@ -28,7 +27,7 @@ export default function ProfilePrefsScreen() {
 
 	return (
 		<SettingsFrame style={styles.container}>
-			<ScrollView style={{ paddingTop: top }} keyboardShouldPersistTaps="handled">
+			<SettingsScroll>
 				<SettingsHeader title="Profile" />
 
 				<NameSection />
@@ -77,7 +76,7 @@ export default function ProfilePrefsScreen() {
 						onChange={(showCompleted) => change({ showCompleted })}
 					/>
 				</Section>
-			</ScrollView>
+			</SettingsScroll>
 		</SettingsFrame>
 	);
 }

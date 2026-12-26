@@ -3,7 +3,7 @@ import { LIMITS } from "../../utils/notifyConfig";
 import { useNotifyPrefs } from "../../hooks/useNotifyPrefs";
 import { Collapse } from "../../components/AccordionArrow";
 import SettingsPage from "./SettingsPage";
-import { Detail, HourStepper, NumberSlider, Section, SwitchRow, WeekdayChoice } from "./NotificationControls";
+import { Detail, HourRow, NumberSlider, Section, SwitchRow, WeekdayChoice } from "./NotificationControls";
 
 /** Settings → Notifications → Summaries & reminders: the digests, and the nudges to come back */
 export default function NotificationSummariesScreen() {
@@ -19,12 +19,8 @@ export default function NotificationSummariesScreen() {
 					onChange={(v) => edit((p) => void (p.weeklyDigest.on = v))}
 				/>
 				<Collapse open={prefs.weeklyDigest.on}>
-					<Detail label="Day">
-						<WeekdayChoice value={prefs.weeklyDigest.weekday} onChange={(v) => edit((p) => void (p.weeklyDigest.weekday = v))} />
-					</Detail>
-					<Detail inline label="Time">
-						<HourStepper label="Weekly digest time" value={prefs.weeklyDigest.hour} onChange={(v) => edit((p) => void (p.weeklyDigest.hour = v))} />
-					</Detail>
+					<WeekdayChoice value={prefs.weeklyDigest.weekday} onChange={(v) => edit((p) => void (p.weeklyDigest.weekday = v))} />
+					<HourRow label="Time" value={prefs.weeklyDigest.hour} onChange={(v) => edit((p) => void (p.weeklyDigest.hour = v))} />
 					<Detail label="Covers the next" unit="days">
 						<NumberSlider
 							label="Weekly digest covers days"
@@ -42,9 +38,7 @@ export default function NotificationSummariesScreen() {
 					onChange={(v) => edit((p) => void (p.dailyDigest.on = v))}
 				/>
 				<Collapse open={prefs.dailyDigest.on}>
-					<Detail inline label="Time">
-						<HourStepper label="Daily digest time" value={prefs.dailyDigest.hour} onChange={(v) => edit((p) => void (p.dailyDigest.hour = v))} />
-					</Detail>
+					<HourRow label="Time" value={prefs.dailyDigest.hour} onChange={(v) => edit((p) => void (p.dailyDigest.hour = v))} />
 				</Collapse>
 			</Section>
 
@@ -57,12 +51,8 @@ export default function NotificationSummariesScreen() {
 					onChange={(v) => edit((p) => void (p.backlog.on = v))}
 				/>
 				<Collapse open={prefs.backlog.on}>
-					<Detail label="Day">
-						<WeekdayChoice value={prefs.backlog.weekday} onChange={(v) => edit((p) => void (p.backlog.weekday = v))} />
-					</Detail>
-					<Detail inline label="Time">
-						<HourStepper label="Catch-up time" value={prefs.backlog.hour} onChange={(v) => edit((p) => void (p.backlog.hour = v))} />
-					</Detail>
+					<WeekdayChoice value={prefs.backlog.weekday} onChange={(v) => edit((p) => void (p.backlog.weekday = v))} />
+					<HourRow label="Time" value={prefs.backlog.hour} onChange={(v) => edit((p) => void (p.backlog.hour = v))} />
 				</Collapse>
 				<SwitchRow
 					label="Reopen reminder"

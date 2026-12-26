@@ -37,7 +37,7 @@
 .deleteButton {
 	height: 50px;
 	border: none;
-	border-radius: 8px;
+	border-radius: $settings-radius;
 	font-size: 15px;
 	font-weight: 600;
 	cursor: pointer;

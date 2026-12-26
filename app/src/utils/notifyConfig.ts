@@ -78,6 +78,12 @@ export interface NotifyPrefs {
 
 export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const WEEKDAYS_ALL = [0, 1, 2, 3, 4, 5, 6];
+
+/** "Every Mon, Tue", or "Every day" */
+export const weekdaysLabel = (days: number[]) =>
+	days.length === DAY_NAMES.length
+		? "Every day"
+		: `Every ${[...days].sort((a, b) => a - b).map((day) => DAY_NAMES[day]).join(", ")}`;
 /** The "how long before it airs" slider stops every so many minutes, up to an hour */
 export const LEAD_STEP_MIN = 5;
 

@@ -1,15 +1,19 @@
-import React, { type ComponentProps } from "react";
+import React, { useContext, useState, type ComponentProps } from "react";
 import { Pressable, View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import AccordionArrow from "../../components/AccordionArrow";
+import AccordionArrow, { Collapse } from "../../components/AccordionArrow";
+import HourWheel from "../../components/HourWheel";
 import SlidingTabs from "../../components/SlidingTabs";
 import SquashSwitch from "../../components/SquashSwitch";
 import TickSlider from "../../components/TickSlider";
-import { colors, spacing, typography, themedStyles } from "../../theme";
-import { DAY_NAMES, type NumberLimit } from "../../utils/notifyConfig";
+import { SETTINGS_RADIUS, colors, spacing, typography, themedStyles } from "../../theme";
+import { RowTouchContext } from "../../hooks/useStopDrift";
+import { DAY_NAMES, weekdaysLabel, type NumberLimit } from "../../utils/notifyConfig";
 import { unitLabel } from "../../utils/sliderMath";
 
-/** Building blocks of the settings pages: a card, switch rows, one-line choices, sliders, an hour stepper */
+/** Building blocks of the settings pages: a card, switch rows, one-line choices, sliders, a time scroller */
+
+const DAY_SIZE = 36;
 
 /** "9 am", "12 pm", "midnight" */
 export function hourLabel(hour: number): string {
@@ -18,8 +22,16 @@ export function hourLabel(hour: number): string {
 	return hour < 12 ? `${hour} am` : `${hour - 12} pm`;
 }
 
-/** A group of settings: its title above, its rows in one card */
-export function Section({ title, children }: { title?: string; children: React.ReactNode }) {
+/** A group of settings: its title above, its rows in one card. `bare`: on the page itself, no card behind them */
+export function Section({
+	title,
+	bare,
+	children,
+}: {
+	title?: string;
+	bare?: boolean;
+	children: React.ReactNode;
+}) {
 	return (
 		<View style={styles.group}>
 			{title ? (
@@ -27,7 +39,7 @@ export function Section({ title, children }: { title?: string; children: React.R
 					{title}
 				</Text>
 			) : null}
-			<View style={styles.section}>{children}</View>
+			<View style={[styles.section, bare && styles.sectionBare]}>{children}</View>
 		</View>
 	);
 }
@@ -44,12 +56,14 @@ export function Row({
 	onPress?: () => void;
 	label?: string;
 }) {
+	const touched = useContext(RowTouchContext);
 	const row = [styles.row, !first && styles.rowDivider];
 	if (!onPress) return <View style={row}>{children}</View>;
 	return (
 		<Pressable
 			style={({ pressed }) => [row, pressed && styles.rowPressed]}
 			onPress={onPress}
+			onTouchStart={() => touched?.(onPress)}
 			// A row around a switch: the switch is what a screen reader finds
 			accessible={!!label}
 			accessibilityRole="button"
@@ -88,6 +102,7 @@ export function LinkRow({
 	disabled?: boolean;
 	first?: boolean;
 }) {
+	const touched = useContext(RowTouchContext);
 	return (
 		<Pressable
 			style={({ pressed }) => [
@@ -98,6 +113,7 @@ export function LinkRow({
 				disabled && styles.rowOff,
 			]}
 			onPress={onPress}
+			onTouchStart={() => !disabled && touched?.(onPress)}
 			disabled={disabled}
 			accessibilityRole="button"
 			accessibilityLabel={[label, value].filter(Boolean).join(", ")}
@@ -160,6 +176,7 @@ export function Detail({
 	label,
 	unit,
 	hint,
+	note,
 	own,
 	first,
 	inline,
@@ -168,6 +185,8 @@ export function Detail({
 	label?: string;
 	unit?: string;
 	hint?: string;
+	/** Under the control: what the pick means */
+	note?: string;
 	own?: boolean;
 	first?: boolean;
 	inline?: boolean;
@@ -188,6 +207,7 @@ export function Detail({
 		<View style={[styles.detail, own && styles.detailOwn, own && !first && styles.rowDivider, inline && styles.detailInline]}>
 			{inline ? <View style={styles.textWrap}>{words}</View> : words}
 			<View style={!inline && (label || hint) ? styles.detailControl : null}>{children}</View>
+			{note ? <Text style={[styles.hint, styles.note]}>{note}</Text> : null}
 		</View>
 	);
 }
@@ -216,39 +236,67 @@ export function Choices<T extends string | number>({
 	);
 }
 
-const DAY_OPTIONS = DAY_NAMES.map((label, value) => ({ value, label }));
-
-/** One weekday */
-export function WeekdayChoice({ value, onChange }: { value: number; onChange: (day: number) => void }) {
-	return <Choices options={DAY_OPTIONS} value={value} onChange={onChange} />;
-}
-
-/** Several weekdays (at least one), in the look of `Choices` */
-export function WeekdaysChoice({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
+/** The week in one line, as in Samsung's alarms: a letter each, the picked ones in a circle, Sunday in red */
+function DayCircles({
+	picked,
+	onPress,
+	role,
+}: {
+	picked: number[];
+	onPress: (day: number) => void;
+	role: "radio" | "checkbox";
+}) {
 	return (
 		<View style={styles.days}>
-			{DAY_OPTIONS.map((day) => {
-				const selected = value.includes(day.value);
+			{DAY_NAMES.map((name, day) => {
+				const selected = picked.includes(day);
 				return (
 					<TouchableOpacity
-						key={day.value}
+						key={name}
 						style={[styles.day, selected && styles.dayOn]}
-						onPress={() => {
-							if (selected && value.length === 1) return;
-							onChange(selected ? value.filter((v) => v !== day.value) : [...value, day.value]);
-						}}
+						onPress={() => onPress(day)}
 						activeOpacity={0.7}
-						accessibilityRole="checkbox"
+						hitSlop={4}
+						accessibilityRole={role}
 						accessibilityState={{ checked: selected }}
-						accessibilityLabel={day.label}
+						accessibilityLabel={name}
 					>
-						<Text allowFontScaling={false} style={[styles.dayText, selected && styles.dayTextOn]}>
-							{day.label}
+						<Text
+							allowFontScaling={false}
+							style={[styles.dayText, day === 0 && styles.dayTextSunday, selected && styles.dayTextOn]}
+						>
+							{name[0]}
 						</Text>
 					</TouchableOpacity>
 				);
 			})}
 		</View>
+	);
+}
+
+/** One weekday, named above ("Every Sun") */
+export function WeekdayChoice({ value, onChange }: { value: number; onChange: (day: number) => void }) {
+	return (
+		<Detail label={weekdaysLabel([value])}>
+			<DayCircles role="radio" picked={[value]} onPress={onChange} />
+		</Detail>
+	);
+}
+
+/** Several weekdays (at least one), named above ("Every Mon, Tue") */
+export function WeekdaysChoice({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
+	return (
+		<Detail label={weekdaysLabel(value)}>
+			<DayCircles
+				role="checkbox"
+				picked={value}
+				onPress={(day) => {
+					const selected = value.includes(day);
+					if (selected && value.length === 1) return;
+					onChange(selected ? value.filter((d) => d !== day) : [...value, day]);
+				}}
+			/>
+		</Detail>
 	);
 }
 
@@ -285,32 +333,45 @@ export function NumberSlider({
 	);
 }
 
-/** − 9 am + (wraps around midnight) */
-export function HourStepper({ value, onChange, label }: { value: number; onChange: (hour: number) => void; label: string }) {
-	const step = (d: number) => onChange((value + d + 24) % 24);
+/** A time on the hour: tapped, it opens the phone's time scroller under it. One at a time keeps the page's scroll free */
+export function HourRow({
+	label,
+	hint,
+	value,
+	onChange,
+	own,
+	first,
+}: {
+	label: string;
+	hint?: string;
+	value: number;
+	onChange: (hour: number) => void;
+	own?: boolean;
+	first?: boolean;
+}) {
+	const [open, setOpen] = useState(false);
+	const touched = useContext(RowTouchContext);
+	const toggle = () => setOpen((was) => !was);
 	return (
-		<View style={styles.stepper}>
-			<TouchableOpacity
-				style={styles.stepButton}
-				onPress={() => step(-1)}
-				accessibilityRole="button"
-				accessibilityLabel={`${label}: earlier`}
-				hitSlop={6}
-			>
-				<Text style={styles.stepGlyph}>−</Text>
-			</TouchableOpacity>
-			<Text style={styles.stepValue} accessibilityLabel={`${label}: ${hourLabel(value)}`}>
-				{hourLabel(value)}
-			</Text>
-			<TouchableOpacity
-				style={styles.stepButton}
-				onPress={() => step(1)}
-				accessibilityRole="button"
-				accessibilityLabel={`${label}: later`}
-				hitSlop={6}
-			>
-				<Text style={styles.stepGlyph}>+</Text>
-			</TouchableOpacity>
+		<View>
+			<Detail inline own={own} first={first} label={label} hint={hint}>
+				<Pressable
+					style={({ pressed }) => [styles.time, pressed && styles.timePressed]}
+					onPress={toggle}
+					onTouchStart={() => touched?.(toggle)}
+					hitSlop={8}
+					accessibilityRole="button"
+					accessibilityLabel={`${label}: ${hourLabel(value)}`}
+					accessibilityState={{ expanded: open }}
+				>
+					<Text style={[styles.timeText, open && styles.timeTextOpen]}>{hourLabel(value)}</Text>
+				</Pressable>
+			</Detail>
+			<Collapse open={open}>
+				<View style={styles.wheel}>
+					<HourWheel label={label} words={hourLabel(value)} value={value} onChange={onChange} />
+				</View>
+			</Collapse>
 		</View>
 	);
 }
@@ -320,9 +381,10 @@ const styles = themedStyles(() =>
 		group: { marginTop: spacing.xl, marginHorizontal: spacing.lg },
 		section: {
 			backgroundColor: colors.surface,
-			borderRadius: 8,
+			borderRadius: SETTINGS_RADIUS,
 			overflow: "hidden",
 		},
+		sectionBare: { backgroundColor: "transparent" },
 		sectionTitle: {
 			...typography.caption,
 			color: colors.textSecondary,
@@ -351,30 +413,27 @@ const styles = themedStyles(() =>
 		detailInline: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 		detailLabel: { ...typography.caption, color: colors.text },
 		detailUnit: { color: colors.textMuted },
+		note: { marginTop: spacing.sm },
 		detailControl: { marginTop: spacing.sm },
 		// The tabs' own bar (Search) folds away: only the track, on the card
 		choices: { backgroundColor: "transparent", borderTopWidth: 0, paddingHorizontal: 0, paddingVertical: 0 },
-		days: {
-			flexDirection: "row",
-			gap: 2,
-			padding: 3,
-			borderRadius: 14,
+		days: { flexDirection: "row", justifyContent: "space-between" },
+		day: { width: DAY_SIZE, height: DAY_SIZE, borderRadius: DAY_SIZE / 2, alignItems: "center", justifyContent: "center" },
+		dayOn: { backgroundColor: colors.primary },
+		dayText: { ...typography.body, fontSize: 16, fontWeight: "500", color: colors.text },
+		dayTextSunday: { color: colors.destructiveRed },
+		dayTextOn: { color: colors.onPrimary, fontWeight: "700" },
+		time: {
+			minWidth: 84,
+			alignItems: "center",
+			paddingVertical: spacing.sm,
+			paddingHorizontal: spacing.md,
+			borderRadius: 11,
 			backgroundColor: colors.surfaceLight,
 		},
-		day: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", borderRadius: 11 },
-		dayOn: { backgroundColor: colors.primary },
-		dayText: { ...typography.caption, fontWeight: "600", color: colors.textSecondary },
-		dayTextOn: { color: colors.onPrimary },
-		stepper: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-		stepButton: {
-			width: 34,
-			height: 34,
-			borderRadius: 17,
-			backgroundColor: colors.border,
-			alignItems: "center",
-			justifyContent: "center",
-		},
-		stepGlyph: { ...typography.subtitle, color: colors.text, lineHeight: 22 },
-		stepValue: { ...typography.subtitle, fontSize: 15, color: colors.text, minWidth: 56, textAlign: "center" },
+		timePressed: { opacity: 0.7 },
+		timeText: { ...typography.subtitle, fontSize: 15, color: colors.text, fontVariant: ["tabular-nums"] },
+		timeTextOpen: { color: colors.primary },
+		wheel: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
 	}),
 );
