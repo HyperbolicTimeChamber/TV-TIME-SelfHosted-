@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import type { NumberLimit } from "@app/utils/notifyConfig";
 import {
 	SLIDER_KNOB,
+	SLIDER_KNOB_GROW,
 	fractionToValue,
 	grabOffset,
 	tickFractions,
@@ -134,7 +135,7 @@ export default function TickSlider({
 				))}
 				<div className={styles.fill} />
 			</div>
-			<div className={styles.knob}>{shown}</div>
+			<div className={styles.knob} style={pressed ? { transform: `scale(${SLIDER_KNOB_GROW})` } : undefined}>{shown}</div>
 			{pressed && (
 				<div className={styles.bubbleLayer} aria-hidden>
 					<i className={styles.arrow} />

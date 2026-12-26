@@ -222,7 +222,10 @@ export default memo(function SeasonDropdown({
 			{/* Episodes as Calendar's strips: each its own card, cascading in under the season */}
 			{accordion.mounted && (
 				<Reanimated.View style={accordion.style}>
-					<View style={styles.stripStack} onLayout={accordion.onContentLayout}>
+					<Reanimated.View
+						style={[styles.stripStack, accordion.contentStyle]}
+						onLayout={accordion.onContentLayout}
+					>
 						{isLoading ? (
 							<ActivityIndicator size="small" color={colors.primary} style={styles.loader} />
 						) : (
@@ -301,7 +304,7 @@ export default memo(function SeasonDropdown({
 								);
 							})
 						)}
-					</View>
+					</Reanimated.View>
 				</Reanimated.View>
 			)}
 

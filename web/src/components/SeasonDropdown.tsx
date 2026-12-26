@@ -1,12 +1,12 @@
 import { memo, useState } from "react";
 import { Spin } from "antd";
-import { AnimatePresence, motion } from "motion/react";
 import { IoIosArrowDown } from "react-icons/io";
 import { useSeasonActions, type SeasonDropdownProps } from "@app/components/useSeasonActions";
 import { tmdbPosterUri, tmdbStillUri } from "@app/hooks/useTmdbImage";
 import type { TMDBEpisode } from "@app/types";
 import { colors } from "../theme/index";
 import { useLongPress } from "../hooks/useLongPress";
+import Collapse from "./Collapse";
 import CheckmarkButton from "./CheckmarkButton";
 import ConfirmModal from "./ConfirmModal";
 import { HIT_A_WALL_ART, ModalArt, ModalBackdrop, ModalLogo, SPEEDSTER_ART } from "./ModalArt";
@@ -35,8 +35,6 @@ type Props = SeasonDropdownProps & {
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
-// Calendar's show-card accordion beat
-const ACCORDION_S = 0.22;
 
 function EpisodeRow({
 	ep,
@@ -195,16 +193,9 @@ export default memo(function SeasonDropdown({ readOnly, isFirst, isLast, ...prop
 				/>
 			</div>
 
-			<AnimatePresence initial={false} onExitComplete={() => setClosing(false)}>
-				{s.expanded && (
-					// Same accordion as Calendar's show cards: strips slide open, seasons below follow
-					<motion.div
-						className={styles.episodeList}
-						initial={{ height: 0, opacity: 0 }}
-						animate={{ height: "auto", opacity: 1 }}
-						exit={{ height: 0, opacity: 0 }}
-						transition={{ duration: ACCORDION_S, ease: "easeInOut" }}
-					>
+			<Collapse open={s.expanded} onClosed={() => setClosing(false)}>
+				{() => (
+					<div className={styles.episodeList}>
 						{s.isLoading ? (
 							<div className={styles.loader}>
 								<Spin />
@@ -230,9 +221,9 @@ export default memo(function SeasonDropdown({ readOnly, isFirst, isLast, ...prop
 								);
 							})
 						)}
-					</motion.div>
+					</div>
 				)}
-			</AnimatePresence>
+			</Collapse>
 
 			{!readOnly && (
 				<>

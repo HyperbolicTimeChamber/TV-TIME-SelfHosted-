@@ -10,6 +10,7 @@ import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
 import { MediaType } from "../../enums";
 import { localDate, titleSilenced } from "../../utils/notifyConfig";
 import { dayLabel } from "../../utils/notifyEvents";
+import { useAlwaysStretches } from "../../hooks/useAlwaysStretches";
 import { useNotifyPrefs } from "../../hooks/useNotifyPrefs";
 import { listTrackedTitles } from "../../services/airingScheduler";
 import { SwitchRow } from "./NotificationControls";
@@ -24,7 +25,8 @@ interface TitleRow {
 
 /** Settings → Notifications → Choose titles: mute a show or movie (for a week, a month, for good) or alert only for a few */
 export default function NotificationTitlesScreen() {
-	const { top } = useSafeAreaInsets();
+	const { top, bottom } = useSafeAreaInsets();
+	const { onLayout, minHeight } = useAlwaysStretches();
 	const { prefs, edit } = useNotifyPrefs();
 	const [titles, setTitles] = useState<TitleRow[]>([]);
 	const [loaded, setLoaded] = useState(false);
@@ -67,7 +69,8 @@ export default function NotificationTitlesScreen() {
 			<FlatList
 				data={titles}
 				keyExtractor={(t) => t.docId}
-				contentContainerStyle={styles.list}
+				onLayout={onLayout}
+				contentContainerStyle={{ minHeight, paddingBottom: bottom + spacing.lg }}
 				ListHeaderComponent={
 					<View style={styles.card}>
 						<SwitchRow
@@ -146,7 +149,6 @@ export default function NotificationTitlesScreen() {
 const styles = themedStyles(() =>
 	StyleSheet.create({
 		container: { flex: 1, backgroundColor: colors.background },
-		list: { paddingBottom: spacing.xl },
 		card: {
 			marginVertical: spacing.md,
 			marginHorizontal: spacing.lg,

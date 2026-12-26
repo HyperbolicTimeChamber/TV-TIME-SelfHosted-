@@ -3,12 +3,10 @@ import {
 	View,
 	Text,
 	TouchableOpacity,
-	ScrollView,
 	StyleSheet,
 	Alert,
 	Modal,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
@@ -78,6 +76,7 @@ import { getActiveThemePrefs } from "../../theme/prefs";
 import { calendarSummary, homeSummary } from "../../utils/appPrefs";
 import { displayNameOf } from "../../utils/localProfile";
 import { notifySummary } from "../../utils/notifyConfig";
+import SettingsScroll from "./SettingsScroll";
 import { useNotifyPrefs } from "../../hooks/useNotifyPrefs";
 import AppearanceScreen from "./AppearanceScreen";
 import ProfilePrefsScreen from "./ProfilePrefsScreen";
@@ -129,7 +128,6 @@ const SETTINGS_PAGES = {
 type SettingsPageRoute = keyof typeof SETTINGS_PAGES;
 
 export default function SettingsScreen() {
-	const { top, bottom } = useSafeAreaInsets();
 	const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
 	const swipeBack = useSwipeBackPop(navigation);
 	const hasCompletedImport = useAuthStore((s) => s.hasCompletedImport);
@@ -373,12 +371,8 @@ export default function SettingsScreen() {
 		// Swipe right from anywhere slides the page off, back to the profile
 		<SwipeBackView onBack={() => navigation.goBack()} {...swipeBack} style={styles.container}>
 			<View style={styles.pages}>
-				<ScrollView
-					style={[styles.page, { paddingTop: top }]}
-					// Fills the screen so the TMDB credit sits at the bottom (below the rows when they
-					// run longer); the scroll view's top padding isn't part of its content height
-					contentContainerStyle={[styles.content, { paddingBottom: top + bottom + spacing.lg }]}
-				>
+				{/* Its content fills the page, so the TMDB credit sits at the bottom (below the rows when they run longer) */}
+				<SettingsScroll style={styles.page} contentStyle={styles.content}>
 					<View style={styles.headerRow}>
 						<CircleBackButton onPress={() => navigation.goBack()} />
 						<Text allowFontScaling={false} style={styles.headerTitle}>
@@ -593,7 +587,7 @@ export default function SettingsScreen() {
 						onConfirm={() => setImportCancelled(false)}
 						onClose={() => setImportCancelled(false)}
 					/>
-				</ScrollView>
+				</SettingsScroll>
 				{wide && (
 					<View style={styles.page}>
 						<SettingsPaneContext.Provider value={true}>
