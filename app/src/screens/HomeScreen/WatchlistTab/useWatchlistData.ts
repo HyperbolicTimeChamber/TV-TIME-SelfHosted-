@@ -63,8 +63,10 @@ import {
 	CardEntryMode,
 	HoldSource,
 	PENDING_CARD_LIMIT,
+	PREV_WATCHED_CACHE_SIZE,
 } from "../../../enums";
-import { coldStartHistory, safeHistory } from "../../../utils/watchedHistory";
+import { HISTORY_REVEAL_ROWS } from "../../../utils/historyScroll";
+import { coldStartHistory, historyToLoad, revealFrom, safeHistory } from "../../../utils/watchedHistory";
 import {
 	MediaType,
 	CacheKey,
@@ -556,8 +558,6 @@ export function useWatchlistData(userId: string | undefined) {
 	// --- Build the display list with all fields baked in ---
 	const today = todayStr();
 
-	const PREV_WATCHED_CACHE_SIZE = 10;
-
 	type PrevItem =
 		| { kind: MediaType.TV; ep: WatchedEpisode; time: number }
 		| { kind: MediaType.MOVIE; movie: WatchedMovie; time: number };
@@ -581,48 +581,36 @@ export function useWatchlistData(userId: string | undefined) {
 		[epHistory, movieHistory, hasMoreEps, hasMoreMovies],
 	);
 
-	// Cached tier: newest PREV_WATCHED_CACHE_SIZE (persisted). Volatile tier: older pulled items
-	// (cleared on restart), capped so marks made outside this tab don't grow the list unbounded;
-	// the cap grows by VOLATILE_PAGE per pull-to-refresh. safePrevItems is ascending (tail = newest).
-	const VOLATILE_PAGE = 10;
-	const [volatileCap, setVolatileCap] = useState(VOLATILE_PAGE);
-	const MAX_VOLATILE = volatileCap;
-	const cachedPrevWatched = useMemo(
-		() => safePrevItems.slice(-PREV_WATCHED_CACHE_SIZE),
-		[safePrevItems],
-	);
-	const volatilePrevWatched = useMemo(() => {
-		if (safePrevItems.length <= PREV_WATCHED_CACHE_SIZE) return [];
-		const all = safePrevItems.slice(0, safePrevItems.length - PREV_WATCHED_CACHE_SIZE);
-		// Keep only the most recent MAX_VOLATILE volatile items (tail = newest)
-		return all.length > MAX_VOLATILE ? all.slice(-MAX_VOLATILE) : all;
-	}, [safePrevItems, MAX_VOLATILE]);
-	// Older rows already loaded but past the cap: a pull shows them without a fetch
-	const volatileOverflow = safePrevItems.length - PREV_WATCHED_CACHE_SIZE > volatileCap;
-
 	const allLoading = loading || watchedEpsLoading || watchedMoviesLoading;
 
-	// The oldest row shown stays the oldest: the section is a window of the newest rows, so
-	// an unwatched row used to pull the next-older one in at the top (and a mark pushed the top
-	// one out) — a row appearing / going above the view, which the list answered by scrolling.
-	// Rows newer than the boundary all show (marks just add at the bottom); it moves only when
-	// more are pulled in (pull to refresh → volatileCap)
-	const shownFrom = useRef<{ time: number; cap: number } | null>(null);
-	// A pull is waiting for its page: when the page lands the boundary moves up to take it in
-	// (it was set when the pull bumped the cap, before the page arrived — the older rows stayed
-	// hidden behind it and pull to refresh showed nothing)
-	const pullOpen = useRef(false);
-	// Already ascending — volatile (older) then cached (newer), newest at bottom
-	const prevWatchedItems = useMemo(() => {
-		const windowed = [...volatilePrevWatched, ...cachedPrevWatched];
-		if (allLoading || windowed.length === 0) return windowed;
-		const from = shownFrom.current;
-		if (!from || from.cap !== volatileCap || (pullOpen.current && windowed[0].time < from.time)) {
-			shownFrom.current = { time: windowed[0].time, cap: volatileCap };
-			return windowed;
-		}
-		return safePrevItems.filter((i) => i.time >= from.time);
-	}, [volatilePrevWatched, cachedPrevWatched, safePrevItems, allLoading, volatileCap]);
+	// The rows the list opens with: what a cold start has, as saved with it. More may be loaded (utils/historyScroll)
+	const openingRows = useMemo(
+		() =>
+			coldStartHistory(
+				epHistory,
+				movieHistory,
+				hasMoreEps,
+				hasMoreMovies,
+				WATCHED_EPISODES_PAGE_SIZE,
+				WATCHED_MOVIES_PAGE_SIZE,
+			).slice(-PREV_WATCHED_CACHE_SIZE),
+		[epHistory, movieHistory, hasMoreEps, hasMoreMovies],
+	);
+	// The oldest row shown stays the oldest: in a window of the newest rows an unwatched row pulled the next-older one
+	// in at the top (and a mark pushed the top one out) — a row appearing / going above the view, which the list
+	// answered by scrolling. Rows newer than this all show; it moves only when older ones are let in
+	const [shownFrom, setShownFrom] = useState<number | null>(null);
+	if (shownFrom === null && !allLoading && openingRows.length > 0) setShownFrom(openingRows[0].time);
+	// Already ascending: newest at the bottom
+	const prevWatchedItems = useMemo(
+		() => (shownFrom === null ? openingRows : safePrevItems.filter((i) => i.time >= shownFrom)),
+		[shownFrom, openingRows, safePrevItems],
+	);
+	const hiddenPrevWatched = shownFrom === null ? 0 : safePrevItems.length - prevWatchedItems.length;
+	const revealPrevWatched = useCallback(
+		() => setShownFrom((from) => (from === null ? from : revealFrom(safePrevItems, from, HISTORY_REVEAL_ROWS))),
+		[safePrevItems],
+	);
 
 	// Previously Watched rows of a title that's neither on a loaded watchlist page nor in the
 	// catalog cache drew a blank card (e.g. marked from its page, its tracking page not loaded).
@@ -1711,28 +1699,13 @@ export function useWatchlistData(userId: string | undefined) {
 		[userId, removeItem, removeShowFromUpcoming, noteLeftList],
 	);
 
-	// Pull-to-refresh: load the next page of both lists
-	const hasMorePrevWatched = hasMoreEps || hasMoreMovies || volatileOverflow;
+	const hasMorePrevWatched = hasMoreEps || hasMoreMovies;
 	const loadingMorePrevWatched = loadingMoreEps || loadingMoreMovies;
-	// The pull's page is in (or there was none to fetch): the boundary holds again
-	useEffect(() => {
-		if (!loadingMorePrevWatched) pullOpen.current = false;
-	}, [loadingMorePrevWatched]);
 	const loadMorePrevWatched = useCallback(() => {
-		pullOpen.current = true;
-		if (volatilePrevWatched.length >= volatileCap) {
-			setVolatileCap((c) => c + VOLATILE_PAGE);
-		}
-		if (hasMoreEps) loadMoreEps();
-		if (hasMoreMovies) loadMoreMovies();
-	}, [
-		hasMoreEps,
-		loadMoreEps,
-		hasMoreMovies,
-		loadMoreMovies,
-		volatilePrevWatched.length,
-		volatileCap,
-	]);
+		const next = historyToLoad(epHistory, movieHistory, hasMoreEps, hasMoreMovies);
+		if (next.episodes) loadMoreEps();
+		if (next.movies) loadMoreMovies();
+	}, [epHistory, movieHistory, hasMoreEps, hasMoreMovies, loadMoreEps, loadMoreMovies]);
 
 	return {
 		removeItem,
@@ -1756,6 +1729,10 @@ export function useWatchlistData(userId: string | undefined) {
 		loadMorePrevWatched,
 		loadingMorePrevWatched,
 		hasMorePrevWatched,
+		/** Loaded rows older than the ones shown, letting some in, and how many rows are loaded in all */
+		hiddenPrevWatched,
+		revealPrevWatched,
+		loadedPrevWatched: epHistory.length + movieHistory.length,
 		prevWatchedOffset,
 		updatingShows,
 		handleMarkWatched,

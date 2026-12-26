@@ -51,12 +51,12 @@ import HomeEmpty, { CAUGHT_UP_ART, WELCOME_ART } from "../HomeEmpty";
 import { withCaughtUp } from "../../../utils";
 import { changedCardCount, isBulkCardChange } from "../../../utils/watchlistOrder";
 import { holdsPlace, UP_NEXT_TITLE, rowKey } from "../../../utils/watchlistList";
-import { PULL_ROOM } from "../../../utils/pullForOlder";
+import { HISTORY_ROOM } from "../../../utils/historyScroll";
 import { useListGlide } from "../../../hooks/useListGlide";
 import JumpPill from "../../../components/JumpPill";
 import { useHoldWhileTouched } from "./useHoldWhileTouched";
-import { usePullForOlder } from "./usePullForOlder";
-import PullIndicator from "./PullIndicator";
+import { useEndlessHistory } from "./useEndlessHistory";
+import HistorySpinner from "./HistorySpinner";
 import { rememberedRowSize, rowSizesReady, saveRowSizes } from "./rowSizes";
 
 /** Height of a pinned section header pill row */
@@ -145,8 +145,8 @@ type LeavingRow = {
 	/** Taken off by an unwatch swipe: its blue banner is what shrinks away */
 	swiped: boolean;
 };
-/** The list's top padding (with the room to pull into): LegendList positions start under it */
-const LIST_PAD_TOP = PULL_ROOM + spacing.sm;
+/** The list's top padding (with the spinner's room): LegendList positions start under it */
+const LIST_PAD_TOP = HISTORY_ROOM + spacing.sm;
 
 /** A card counts as seen once half of it is on screen */
 const CARD_VIEWABILITY = { itemVisiblePercentThreshold: 50 };
@@ -251,7 +251,7 @@ function listMotion(
 		// The next row already drawn: several can join together (episodes aired overnight)
 		const below = next.slice(next.indexOf(a) + 1).find((n) => prevKeys.has(keyOf(n)));
 		const belowPos = below ? state.positionByKey(keyOf(below)) : undefined;
-		const belowY = belowPos === undefined ? -1 : belowPos + PULL_ROOM - state.scroll;
+		const belowY = belowPos === undefined ? -1 : belowPos + HISTORY_ROOM - state.scroll;
 		if (!(belowY > 0 && belowY < listH)) continue;
 		// A Previously Watched row zooms in in RowZoom instead
 		if (isWatchedRow(a)) continue;
@@ -304,7 +304,7 @@ const isWatchedRow = (item: WatchlistListItem) =>
 function upNextOnScreen(list: LegendListRef | null): boolean {
 	const state = list?.getState();
 	const top = state?.positionByKey(UP_NEXT_KEY);
-	return !!state && top !== undefined && state.scroll >= top + PULL_ROOM - 1;
+	return !!state && top !== undefined && state.scroll >= top + HISTORY_ROOM - 1;
 }
 
 /** The top of "What's Up Next" (where a marked card goes) is on screen — scrolled no further
@@ -315,7 +315,7 @@ function upNextTopOnScreen(list: LegendListRef | null): boolean {
 	const top = state?.positionByKey(UP_NEXT_KEY);
 	// Up to a header's height past it: the list opens a few px past the header's own spot
 	// (content padding), and the first card is still in view right under the pinned header
-	return !!state && top !== undefined && state.scroll <= top + PULL_ROOM + SECTION_HEADER_H;
+	return !!state && top !== undefined && state.scroll <= top + HISTORY_ROOM + SECTION_HEADER_H;
 }
 
 /**
@@ -505,6 +505,9 @@ export default function WatchlistTab() {
 		loadMorePrevWatched,
 		loadingMorePrevWatched,
 		hasMorePrevWatched,
+		hiddenPrevWatched,
+		revealPrevWatched,
+		loadedPrevWatched,
 		prevWatchedOffset,
 		updatingShows,
 		handleMarkWatched,
@@ -1008,7 +1011,7 @@ export default function WatchlistTab() {
 	const contentStyle = useMemo(
 		() => [
 			styles.listContent,
-			{ minHeight: (caughtUp && listH > 0 ? listH : windowH) + prevWatchedOffset + PULL_ROOM },
+			{ minHeight: (caughtUp && listH > 0 ? listH : windowH) + prevWatchedOffset + HISTORY_ROOM },
 		],
 		[prevWatchedOffset, caughtUp, listH, windowH],
 	);
@@ -1022,21 +1025,8 @@ export default function WatchlistTab() {
 		[listData],
 	);
 
-	// Older rows load by pulling past the top and letting go (utils/pullForOlder)
-	const { glideTo, jumpTo, cancel: cancelGlide } = useListGlide(listRef);
-	const getScroll = useCallback(() => listRef.current?.getState().scroll, []);
-	const pull = usePullForOlder({
-		scroll: stickyScroll,
-		getScroll,
-		hasMore: hasMorePrevWatched,
-		loading: loadingMorePrevWatched,
-		load: loadMorePrevWatched,
-		glideTo,
-		cancelGlide,
-	});
-
-	const listHandlers = useHoldWhileTouched(pull.handlers);
-	// Older rows in: the list moves its own scroll for them. The pull's glide back would put the old offset over it
+	const { jumpTo, cancel: cancelGlide } = useListGlide(listRef);
+	// Older rows in: the list moves its own scroll for them. A jump under way would put the old offset over it
 	const oldestRow = listData.find((i) => i.type !== "sectionHeader");
 	const oldestKey = oldestRow && keyOf(oldestRow);
 	useLayoutEffect(cancelGlide, [oldestKey, cancelGlide]);
@@ -1059,10 +1049,26 @@ export default function WatchlistTab() {
 		},
 		[listH],
 	);
+	// Scrolling up through the history goes on for as long as there is any (utils/historyScroll)
+	const history = useEndlessHistory({
+		scroll: stickyScroll,
+		upNextY,
+		listH,
+		hidden: hiddenPrevWatched,
+		loaded: loadedPrevWatched,
+		hasMore: hasMorePrevWatched,
+		loading: loadingMorePrevWatched,
+		load: loadMorePrevWatched,
+		reveal: revealPrevWatched,
+		cancelGlide,
+	});
+	const listHandlers = useHoldWhileTouched(history.handlers);
+	const { pause: pauseHistory } = history;
 	const backToUpNext = useCallback(() => {
 		noteUpNext();
+		pauseHistory();
 		if (upNextY.value > 0) jumpTo(upNextY.value, scrollToUpNext);
-	}, [noteUpNext, upNextY, jumpTo, scrollToUpNext]);
+	}, [noteUpNext, pauseHistory, upNextY, jumpTo, scrollToUpNext]);
 
 	if (isLoading || !sizesReady) {
 		return (
@@ -1163,15 +1169,10 @@ export default function WatchlistTab() {
 					)}
 				</LeavingGhost>
 			))}
-			{pull.touched && (
-				<PullIndicator
-					scroll={stickyScroll}
-					armed={pull.armed}
-					loading={pull.waiting}
-					hasMore={hasMorePrevWatched}
-				/>
+			{history.touched && history.near && (hasMorePrevWatched || hiddenPrevWatched > 0) && (
+				<HistorySpinner scroll={stickyScroll} />
 			)}
-			<JumpPill visible={farUp && pull.touched} label={UP_NEXT_TITLE} onPress={backToUpNext} />
+			<JumpPill visible={farUp && history.touched} label={UP_NEXT_TITLE} onPress={backToUpNext} />
 			{/* Over the leaving rows: the header glides over a card shrinking under it */}
 			{headerGlide && <HeaderGlide glide={headerGlide} onDone={headerGlideDone} />}
 			<WatchCountSheet
