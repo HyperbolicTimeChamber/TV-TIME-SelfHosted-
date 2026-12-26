@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { Platform } from "react-native";
 import {
 	getFirestore,
 	collection,
@@ -11,7 +12,13 @@ import {
 	QueryDocumentSnapshot,
 } from "@react-native-firebase/firestore";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { CacheKey, HISTORY_CLOCK_SKEW_MS } from "../enums";
+import {
+	CacheKey,
+	HISTORY_CLOCK_SKEW_MS,
+	HISTORY_PAGE,
+	HISTORY_PAGE_WEB,
+	HISTORY_SAVED_ROWS,
+} from "../enums";
 import {
 	noteHistoryChange,
 	useRestoredHistory,
@@ -22,7 +29,8 @@ import {
 import { WatchedMovie, QueryKey } from "../types";
 import { historyRows } from "../utils/watchedHistory";
 
-export const WATCHED_MOVIES_PAGE_SIZE = 5;
+export const WATCHED_MOVIES_PAGE_SIZE =
+	Platform.OS === "web" ? HISTORY_PAGE_WEB.movies : HISTORY_PAGE.movies;
 
 interface WatchedMoviesPage {
 	movies: WatchedMovie[];
@@ -77,8 +85,8 @@ export function useWatchedMovies(userId?: string) {
 			};
 		},
 		initialPageParam: null as QueryDocumentSnapshot | null,
-		getNextPageParam: (lastPage) =>
-			lastPage.movies.length >= WATCHED_MOVIES_PAGE_SIZE ? (lastPage.lastDoc ?? undefined) : undefined,
+		// The cursor alone says it: an unwatch leaves the last page a row short
+		getNextPageParam: (lastPage) => lastPage.lastDoc ?? undefined,
 		enabled: !!userId && restoredReady,
 		// Today's page is kept (marks update it locally); a new day's launch refetches
 		staleTime: Infinity,
@@ -86,7 +94,7 @@ export function useWatchedMovies(userId?: string) {
 
 	const loaded = useMemo(() => data && historyRows(data.pages.map((p) => p.movies)), [data]);
 	const movies = loaded ?? [];
-	useSaveHistory(CacheKey.WATCHED_MOVIES_HISTORY, userId, true, loaded, !!hasNextPage, WATCHED_MOVIES_PAGE_SIZE);
+	useSaveHistory(CacheKey.WATCHED_MOVIES_HISTORY, userId, true, loaded, !!hasNextPage, HISTORY_SAVED_ROWS.movies);
 
 	const loadMore = useCallback(() => {
 		if (hasNextPage && !loadingMore) {

@@ -1495,3 +1495,11 @@ export enum NotifyPreset {
 	EVERYTHING = "everything",
 	CUSTOM = "custom",
 }
+
+/** Previously Watched, rows per fetch: the app scrolls back through them, the web only reads the newest */
+export const HISTORY_PAGE = { episodes: 20, movies: 10 } as const;
+export const HISTORY_PAGE_WEB = { episodes: 5, movies: 5 } as const;
+/** Kept on the phone for the day, newest first: scrolling back over these after a restart reads nothing */
+export const HISTORY_SAVED_ROWS = { episodes: 60, movies: 30 } as const;
+/** Previously Watched rows the Watch List opens with */
+export const PREV_WATCHED_CACHE_SIZE = 30;

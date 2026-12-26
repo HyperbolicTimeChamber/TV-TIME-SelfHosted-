@@ -13,8 +13,8 @@ export function rowKey(item: WatchlistListItem): string {
 
 /**
  * Can the list keep the view still by this row when rows join or leave? It goes by the first row in view that is still
- * there. The history's heading is always the first row, so it never moves: with it in view, as in every pull for older
- * rows, the list saw nothing to make up for and the new rows pushed the ones on screen down
+ * there. The history's heading is always the first row, so it never moves: with it in view the list saw nothing to
+ * make up for, and older rows joining pushed the ones on screen down
  */
 export function holdsPlace(item: WatchlistListItem): boolean {
 	return item.type !== "sectionHeader" || item.title === UP_NEXT_TITLE;

@@ -7,13 +7,13 @@ import { todayStr } from "../utils/todayStr";
 import { reviveTimestamps } from "../utils/trackingSync";
 
 /**
- * Previously Watched history (all titles) is fetched once a day: its first page is saved per
+ * Previously Watched history (all titles) is fetched once a day: its newest rows are saved per
  * user and restored on launch, so a cold start reads no history docs. Marks and unwatches change
  * it through the query cache (insert / remove helpers), and the hook saves every change. The
  * first launch of a new day fetches page one again (picks up other devices' history).
  *
- * Only the newest page-size rows are saved — exactly what a fresh fetch returns — so a restored
- * session matches the saved watchlist (utils/watchedHistory coldStartHistory)
+ * More rows are saved than one fetch returns (HISTORY_SAVED_ROWS), so scrolling back over them reads nothing. The list
+ * still opens on what a fresh fetch would show (utils/watchedHistory coldStartHistory): the rest waits above it
  */
 interface SavedHistory<Row> {
 	userId: string;
@@ -117,14 +117,14 @@ export function useRestoredHistory<Row extends Timed, Page>(
 	return ready;
 }
 
-/** Save the newest page-size rows (what a fresh fetch would return) with today's date */
+/** Save the newest `maxRows` rows with today's date */
 export function useSaveHistory<Row extends Timed>(
 	cacheKey: CacheKey,
 	userId: string | undefined,
 	enabled: boolean,
 	rows: Row[] | undefined,
 	hasNextPage: boolean,
-	pageSize: number,
+	maxRows: number,
 ) {
 	useEffect(() => {
 		if (!enabled || !userId || !rows) return;
@@ -133,9 +133,9 @@ export function useSaveHistory<Row extends Timed>(
 			userId,
 			day: todayStr(),
 			// Timestamps serialise as { seconds, nanoseconds } (+ type) — revived on restore
-			rows: newest.slice(0, pageSize),
-			hasMore: hasNextPage || newest.length > pageSize,
+			rows: newest.slice(0, maxRows),
+			hasMore: hasNextPage || newest.length > maxRows,
 		};
 		AsyncStorage.setItem(`${cacheKey}${userId}`, JSON.stringify(saved)).catch(() => {});
-	}, [cacheKey, userId, enabled, rows, hasNextPage, pageSize]);
+	}, [cacheKey, userId, enabled, rows, hasNextPage, maxRows]);
 }

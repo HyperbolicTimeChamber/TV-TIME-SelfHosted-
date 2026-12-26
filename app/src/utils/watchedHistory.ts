@@ -30,7 +30,7 @@ export function safeHistory<T extends TimedItem>(
 	// One type empty and fully loaded: all of the other
 	if (eps.length === 0 && !hasMoreEps) return ascending(movies);
 	if (movies.length === 0 && !hasMoreMovies) return ascending(eps);
-	// One type empty with pages left: gaps might exist — nothing until a pull loads it
+	// One type empty with pages left: gaps might exist — nothing until it is loaded
 	if (eps.length === 0 || movies.length === 0) return [];
 
 	let cutoff = -Infinity;
@@ -63,4 +63,28 @@ export function coldStartHistory<T extends TimedItem>(
 		hasMoreEps || e.length > epPageSize,
 		hasMoreMovies || m.length > moviePageSize,
 	);
+}
+
+/**
+ * Which type's next page brings older rows: the one whose loaded rows end first, since the other's older rows wait
+ * for it (safeHistory). Loading both read pages nobody would see yet
+ */
+export function historyToLoad(
+	eps: TimedItem[],
+	movies: TimedItem[],
+	hasMoreEps: boolean,
+	hasMoreMovies: boolean,
+): { episodes: boolean; movies: boolean } {
+	if (!hasMoreEps || !hasMoreMovies) return { episodes: hasMoreEps, movies: hasMoreMovies };
+	if (eps.length === 0 || movies.length === 0) return { episodes: eps.length === 0, movies: movies.length === 0 };
+	const e = oldest(eps);
+	const m = oldest(movies);
+	return { episodes: e >= m, movies: m >= e };
+}
+
+/** The oldest time shown once `count` more of `rows` (oldest first) join the ones from `from` on */
+export function revealFrom(rows: TimedItem[], from: number, count: number): number {
+	const first = rows.findIndex((r) => r.time >= from);
+	const at = (first === -1 ? rows.length : first) - count;
+	return rows[Math.max(0, at)]?.time ?? from;
 }
