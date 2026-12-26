@@ -19,7 +19,7 @@ import {
 import { NOTIFICATIONS_FOOTER } from "../../utils/settingsOptions";
 import {
 	applyPreset,
-	LEAD_MINUTES,
+	LEAD_STEP_MIN,
 	LIMITS,
 	PRESET_LABELS,
 	localDate,
@@ -90,10 +90,6 @@ const SCOPE_HINTS: Record<EpisodeScope, string> = {
 	[EpisodeScope.WATCHING]: "Every show you're watching, caught up or not",
 	[EpisodeScope.TRACKED]: "Every show you track that isn't paused",
 };
-const LEAD_OPTIONS = LEAD_MINUTES.map((value) => ({
-	value,
-	label: value === 0 ? "On time" : value === 60 ? "1 hour" : `${value} min`,
-}));
 const PICTURE_OPTIONS = [
 	{ value: PictureStyle.RICH, label: "With picture" },
 	{ value: PictureStyle.PLAIN, label: "Text only" },
@@ -311,8 +307,16 @@ export default function NotificationsScreen() {
 						<Detail label="Which shows" hint={SCOPE_HINTS[prefs.episodes.scope]}>
 							<Choices options={SCOPE_OPTIONS} value={prefs.episodes.scope} onChange={(v) => edit((p) => void (p.episodes.scope = v))} />
 						</Detail>
-						<Detail label="How long before it airs" hint="Only for episodes with an exact air time">
-							<Choices options={LEAD_OPTIONS} value={prefs.episodes.leadMin} onChange={(v) => edit((p) => void (p.episodes.leadMin = v))} />
+						<Detail label="How long before it airs" unit="minutes" hint="Only for episodes with an exact air time">
+							<NumberSlider
+								label="Minutes before it airs"
+								value={prefs.episodes.leadMin}
+								limit={LIMITS.leadSteps}
+								step={LEAD_STEP_MIN}
+								unit="minute"
+								zero="On time"
+								onChange={(v) => edit((p) => void (p.episodes.leadMin = v))}
+							/>
 						</Detail>
 						<SwitchRow
 							label="Skip specials"

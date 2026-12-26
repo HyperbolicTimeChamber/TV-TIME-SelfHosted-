@@ -252,13 +252,15 @@ export function WeekdaysChoice({ value, onChange }: { value: number[]; onChange:
 	);
 }
 
-/** A whole-number slider. `unit` words the value for a screen reader ("day" → "5 days"), `zero` words 0 ("No limit") */
+/** A whole-number slider. `unit` words the value for a screen reader ("day" → "5 days"), `zero` words 0 ("No limit").
+ *  `step`: the value moves by this much per mark, and `limit` counts marks */
 export function NumberSlider({
 	value,
 	limit,
 	onChange,
 	unit,
 	zero,
+	step = 1,
 	label,
 }: {
 	value: number;
@@ -266,14 +268,16 @@ export function NumberSlider({
 	onChange: (value: number) => void;
 	unit: string;
 	zero?: string;
+	step?: number;
 	label: string;
 }) {
 	const none = value === 0 ? zero : undefined;
 	return (
 		<TickSlider
-			value={value}
+			value={value / step}
 			limit={limit}
-			onChange={onChange}
+			onChange={(marks) => onChange(marks * step)}
+			shown={value}
 			label={label}
 			words={none ?? `${value} ${unitLabel(value, unit)}`}
 			bubble={none}
