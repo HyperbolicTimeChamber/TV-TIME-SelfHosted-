@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { Platform } from "react-native";
 import {
 	getFirestore,
 	collection,
@@ -13,7 +14,7 @@ import {
 	type Timestamp,
 } from "@react-native-firebase/firestore";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { CacheKey } from "../enums";
+import { CacheKey, HISTORY_PAGE, HISTORY_PAGE_WEB, HISTORY_SAVED_ROWS } from "../enums";
 import {
 	noteHistoryChange,
 	useRestoredHistory,
@@ -24,7 +25,8 @@ import {
 import { WatchedEpisode, QueryKey } from "../types";
 import { historyRows } from "../utils/watchedHistory";
 
-export const WATCHED_EPISODES_PAGE_SIZE = 5;
+export const WATCHED_EPISODES_PAGE_SIZE =
+	Platform.OS === "web" ? HISTORY_PAGE_WEB.episodes : HISTORY_PAGE.episodes;
 
 interface WatchedEpisodesPage {
 	episodes: WatchedEpisode[];
@@ -86,8 +88,8 @@ export function useWatchedEpisodes(userId: string | undefined, tmdbShowId?: numb
 			};
 		},
 		initialPageParam: null as QueryDocumentSnapshot | null,
-		getNextPageParam: (lastPage) =>
-			lastPage.episodes.length >= WATCHED_EPISODES_PAGE_SIZE ? (lastPage.lastDoc ?? undefined) : undefined,
+		// The cursor alone says it: an unwatch leaves the last page a row short
+		getNextPageParam: (lastPage) => lastPage.lastDoc ?? undefined,
 		enabled: !!userId && restoredReady,
 		// All titles: today's page is kept (marks update it locally); a new day's launch refetches
 		staleTime: allTitles ? Infinity : 5 * 60 * 1000,
@@ -95,7 +97,7 @@ export function useWatchedEpisodes(userId: string | undefined, tmdbShowId?: numb
 
 	const loaded = useMemo(() => data && historyRows(data.pages.map((p) => p.episodes)), [data]);
 	const episodes = loaded ?? [];
-	useSaveHistory(CacheKey.WATCHED_EPISODES_HISTORY, userId, allTitles, loaded, !!hasNextPage, WATCHED_EPISODES_PAGE_SIZE);
+	useSaveHistory(CacheKey.WATCHED_EPISODES_HISTORY, userId, allTitles, loaded, !!hasNextPage, HISTORY_SAVED_ROWS.episodes);
 
 	const loadMore = useCallback(() => {
 		if (hasNextPage && !loadingMore) {
@@ -182,7 +184,7 @@ export function insertWatchedEpisodeCache(
 }
 
 /** Lists an episode's stored record in Previously Watched, if it isn't there and belongs on a loaded page (one older
- *  than them stays for the pull that reaches it: a lone older row would hide the gap before it) */
+ *  than them stays for the scroll that reaches it: a lone older row would hide the gap before it) */
 export function showWatchedEpisodeRow(
 	queryClient: { setQueryData: (key: any, updater: any) => void },
 	userId: string,
