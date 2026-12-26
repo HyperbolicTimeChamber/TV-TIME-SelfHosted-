@@ -20,7 +20,8 @@ import Animated, {
 	withSequence,
 } from "react-native-reanimated";
 import { colors, spacing, typography, themedStyles } from "../theme";
-import { CARD_RADIUS } from "../enums";
+import { CARD_RADIUS, HoldSource } from "../enums";
+import { watchlistHold } from "../utils/listHold";
 import { usePaneWidth } from "../hooks/useLayout";
 import { RxCross2 } from "./RxIcons";
 import { HiCheck } from "./HiIcons";
@@ -39,6 +40,8 @@ const LABEL_EASING = Easing.bezier(0.23, 1, 0.32, 1);
 const FLIP_HALF_MS = 260;
 /** The reveal's side padding: where the label sits while swiping */
 const REVEAL_PAD = spacing.xl;
+const holdList = () => watchlistHold.start(HoldSource.SWIPE);
+const letGoOfList = () => watchlistHold.end(HoldSource.SWIPE);
 
 type SwipeState = "idle" | "swiped_left" | "swiped_right" | "loading" | "done";
 
@@ -65,6 +68,9 @@ interface Props {
 	/** What the row shows of its item (e.g. its watch count): a change while the card is held on
 	 *  its banner (the action moved the row, or changed it in place) lets the banner go */
 	contentKey?: string;
+	/** What a swipe acts on (e.g. the card's episode; default: contentKey). If it changes between the swipe's start and
+	 *  its action, the card slides back and nothing runs */
+	lockKey?: string;
 	/** The action done and the row staying: its banner flips over into the row (edge-on halfway,
 	 *  where the banner goes) instead of the row coming back at once — that blinked */
 	flipBack?: boolean;
@@ -107,6 +113,7 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 		rightColor = colors.stopBlue,
 		resetKey,
 		contentKey,
+		lockKey = contentKey,
 		flipBack = false,
 	},
 	ref,
@@ -131,6 +138,15 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 	useEffect(() => {
 		idle.value = swipeState === "idle";
 	}, [swipeState, idle]);
+	// What the card shows now, and what it showed when the swipe under way began
+	const target = `${resetKey ?? ""}|${lockKey ?? ""}`;
+	const targetRef = useRef(target);
+	targetRef.current = target;
+	const shownTarget = useSharedValue(target);
+	const swipeTarget = useSharedValue(target);
+	useLayoutEffect(() => {
+		shownTarget.value = target;
+	}, [target, shownTarget]);
 	const pageW = usePaneWidth();
 	const swipeThreshold = pageW * SWIPE_SHARE;
 	const [showReveal, setShowReveal] = React.useState(false);
@@ -239,9 +255,14 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 	}, [translateX, centred, flip, toIdleState, flipDone]);
 
 	const handleSwipeComplete = useCallback(
-		async (direction: "left" | "right", seq: number) => {
+		async (direction: "left" | "right", seq: number, swiped: string) => {
 			if (seq <= handledSeq.current || isProcessing.current) return;
 			handledSeq.current = seq;
+			if (swiped !== targetRef.current) {
+				translateX.value = withTiming(0, { duration: 300 });
+				setShowReveal(false);
+				return;
+			}
 			isProcessing.current = true;
 			contentChanged.current = false;
 
@@ -256,10 +277,13 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 				setSwipeState("loading");
 				centred.value = withTiming(1, { duration: LABEL_MS, easing: LABEL_EASING });
 				try {
-					if (direction === "left") {
-						await onSwipeLeftRef.current();
-					} else {
-						await onSwipeRightRef.current?.();
+					const result =
+						direction === "left" ? await onSwipeLeftRef.current() : await onSwipeRightRef.current?.();
+					if (result === false && !flipBackRef.current) {
+						translateX.value = withTiming(0, { duration: 300 });
+						centred.value = 0;
+						toIdleState();
+						return;
 					}
 				} catch (err) {
 					console.error("SwipeableCard action failed:", err);
@@ -321,7 +345,7 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 				isProcessing.current = false;
 			}
 		},
-		[translateX, centred, actionLeft, backToCard],
+		[translateX, centred, actionLeft, backToCard, toIdleState],
 	);
 
 	useImperativeHandle(
@@ -335,8 +359,9 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 				// then looked already handled and the checkmark's mark never ran
 				const seq = swipeSeq.value + 1;
 				swipeSeq.value = seq;
+				const swiped = targetRef.current;
 				translateX.value = withTiming(pageW, { duration: 300 }, (finished) => {
-					if (finished) runOnJS(handleSwipeComplete)("left", seq);
+					if (finished) runOnJS(handleSwipeComplete)("left", seq, swiped);
 				});
 			},
 		}),
@@ -354,35 +379,52 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 			)
 				.onStart(() => {
 					"worklet";
+					swipeTarget.value = shownTarget.value;
+					runOnJS(holdList)();
 					runOnJS(setShowReveal)(true);
 				})
 				.onUpdate((event) => {
 					"worklet";
-					if (!idle.value) return;
+					if (!idle.value || swipeTarget.value !== shownTarget.value) return;
 					translateX.value = rightEnabled ? event.translationX : Math.max(0, event.translationX);
 				})
 				.onEnd((event) => {
 					"worklet";
+					runOnJS(letGoOfList)();
 					if (!idle.value) return;
+					const swiped = swipeTarget.value;
 
-					if (event.translationX > swipeThreshold) {
+					if (swiped !== shownTarget.value) {
+						translateX.value = withTiming(0, { duration: 200 });
+						runOnJS(setShowReveal)(false);
+					} else if (event.translationX > swipeThreshold) {
 						swipeSeq.value += 1;
 						const seq = swipeSeq.value;
 						translateX.value = withTiming(pageW, { duration: 200 }, (finished) => {
-							if (finished) runOnJS(handleSwipeComplete)("left", seq);
+							if (finished) runOnJS(handleSwipeComplete)("left", seq, swiped);
 						});
 					} else if (rightEnabled && event.translationX < -swipeThreshold) {
 						swipeSeq.value += 1;
 						const seq = swipeSeq.value;
 						translateX.value = withTiming(-pageW, { duration: 200 }, (finished) => {
-							if (finished) runOnJS(handleSwipeComplete)("right", seq);
+							if (finished) runOnJS(handleSwipeComplete)("right", seq, swiped);
 						});
 					} else {
 						translateX.value = withTiming(0, { duration: 200 });
 						runOnJS(setShowReveal)(false);
 					}
 				}),
-		[rightEnabled, idle, translateX, handleSwipeComplete, swipeSeq, pageW, swipeThreshold],
+		[
+			rightEnabled,
+			idle,
+			translateX,
+			handleSwipeComplete,
+			swipeSeq,
+			pageW,
+			swipeThreshold,
+			shownTarget,
+			swipeTarget,
+		],
 	);
 
 	const cardStyle = useAnimatedStyle(() => ({

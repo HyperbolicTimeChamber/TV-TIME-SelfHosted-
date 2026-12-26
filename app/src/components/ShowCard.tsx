@@ -65,7 +65,7 @@ interface Props {
 	onLongPress?: (item: any) => void;
 	onPress: (tmdbId: number, mediaType: MediaType) => void;
 	onTitlePress?: (item: any) => void;
-	onCheckmark: (item: any) => Promise<void>;
+	onCheckmark: (item: any) => Promise<boolean | void>;
 	onCheckmarkLongPress?: () => void;
 }
 
@@ -188,6 +188,7 @@ export default memo(function ShowCard({
 				resetKey={`${item.mediaType}_${item.tmdbId}`}
 				onSwipeLeft={handleSwipeLeft}
 				onSwipeRight={handleSwipeRight}
+				lockKey={String(wc)}
 				leftLabel="Rewatch"
 				rightLabel="Unwatch"
 				rightIcon={wc > 1 ? "−1" : undefined}
@@ -319,6 +320,8 @@ export default memo(function ShowCard({
 		<Animated.View style={flipStyle}>
 			<SwipeableCard
 				resetKey={`${item.mediaType}_${item.tmdbId}`}
+				// A swipe marks the episode it began on, or nothing
+				lockKey={`${item.nextEpisode?.season ?? 1}-${item.nextEpisode?.episode ?? 1}`}
 				ref={swipeRef}
 				onSwipeLeft={handleSwipeLeft}
 				onSwipeRight={onSwipeRight ? handleSwipeRight : undefined}
