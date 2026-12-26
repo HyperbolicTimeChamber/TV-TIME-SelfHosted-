@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
 	Modal,
-	Pressable,
 	ScrollView as PageScroll,
 	StyleSheet,
 	Text,
@@ -9,8 +8,9 @@ import {
 	View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-// gesture-handler's: scrolls inside the sheet's drag gesture (BottomSheet pans with gesture-handler)
-import { GestureHandlerRootView, ScrollView } from "react-native-gesture-handler";
+// gesture-handler's: scrolls inside the sheet's drag gesture (BottomSheet pans with gesture-handler), and its Pressable
+// takes a tap while the sheet is still sliding in, which React Native's loses (BottomSheet)
+import { GestureHandlerRootView, Pressable, ScrollView } from "react-native-gesture-handler";
 import Reanimated, {
 	Easing,
 	FadeIn,
