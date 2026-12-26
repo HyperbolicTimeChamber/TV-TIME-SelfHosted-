@@ -126,7 +126,7 @@ export function useAccordion(
 					contentH.value = e.nativeEvent.layout.height;
 				}
 			: undefined;
-	return { mounted, style, contentStyle, onContentLayout };
+	return { mounted, style, contentStyle, onContentLayout, progress };
 }
 
 /**

@@ -1,7 +1,7 @@
 import React, { memo } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
 import { Image } from "expo-image";
-import Reanimated from "react-native-reanimated";
+import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import AccordionArrow, { CascadeStrip, useAccordion } from "./AccordionArrow";
 import WatchActionSheet from "./modals/WatchActionSheet";
 import WatchCountSheet from "./modals/WatchCountSheet";
@@ -27,6 +27,7 @@ import CheckmarkButton from "./CheckmarkButton";
 import SkeletonLine from "./SkeletonLine";
 import EpisodeDetailModal from "./modals/EpisodeDetailModal";
 import { colors, spacing, typography, themedStyles } from "../theme";
+import { cornerAbove } from "../utils/accordionSpring";
 import { withHaptic } from "../utils/haptics";
 import { tmdbPosterUri, tmdbStillUri } from "../hooks/useTmdbImage";
 import { MediaType, TMDBEpisode, WatchStatus } from "../types";
@@ -43,6 +44,9 @@ function formatDate(dateStr: string): string {
 	const [y, m, d] = dateStr.split("-");
 	return `${parseInt(d, 10)} ${MONTHS[parseInt(m, 10) - 1]} ${y}`;
 }
+
+/** Corners of the seasons' list, top and bottom */
+const GROUP_RADIUS = 16;
 
 /** Where this season sits in the show's list: only the list's outer corners are rounded */
 type Props = SeasonDropdownProps & { isFirst?: boolean; isLast?: boolean };
@@ -164,6 +168,13 @@ export default memo(function SeasonDropdown({
 		isLoading ? undefined : episodes.length * (EP_ROW_H + STRIP_GAP),
 	);
 
+	// The last season rounds off the list, unless its episodes hang below it
+	const { progress } = accordion;
+	const bottomCorners = useAnimatedStyle(() => {
+		const radius = isLast ? cornerAbove(progress.value, GROUP_RADIUS) : 0;
+		return { borderBottomLeftRadius: radius, borderBottomRightRadius: radius };
+	});
+
 	// Rewatching (or one paused) → no "Watched Once": it'd wipe the earlier runs' watches
 	const inRewatch =
 		trackingItem?.status === WatchStatus.REWATCHING ||
@@ -171,53 +182,50 @@ export default memo(function SeasonDropdown({
 
 	return (
 		<View style={styles.season}>
-			<TouchableOpacity
-				style={[
-					styles.seasonRow,
-					isFirst && styles.groupTop,
-					// The last season rounds off the list, unless its episodes hang below it
-					isLast && !accordion.mounted && styles.groupBottom,
-				]}
-				activeOpacity={0.85}
-				onPress={() => setExpanded(!expanded)}
-			>
-				<Image
-					source={{
-						uri: tmdbPosterUri(season.poster_path || showPosterPath || "", 45),
-					}}
-					style={styles.seasonPoster}
-					contentFit="cover"
-				/>
-				<View style={styles.seasonInfo}>
-					<Text style={styles.seasonName}>{season.name}</Text>
-					<View style={styles.seasonMetaRow}>
-						{watchedLoading ? (
-							<ActivityIndicator size={10} color={colors.textMuted} style={{ marginRight: 4 }} />
-						) : null}
-						<Text style={styles.seasonMeta}>
-							{watchedLoading ? "" : `${watchedCount}/`}
-							{season.episode_count} episodes
-							{season.air_date ? ` · ${formatDate(season.air_date)}` : ""}
-						</Text>
-					</View>
-				</View>
-				<View style={{ marginRight: spacing.sm }}>
-					<CheckmarkButton
-						size={30}
-						watched={allWatched}
-						loading={markingSeason || markingEps.size > 0}
-						label={
-							allWatched ? `x${minWatchCount}` : partiallyWatched ? `${watchedCount}` : undefined
-						}
-						labelColor={partiallyWatched ? colors.checkCount : undefined}
-						backgroundColor={partiallyWatched ? colors.checkUnwatched : undefined}
-						onPress={handleSeasonPress}
-						onLongPress={allWatched ? handleSeasonLongPress : undefined}
-						disabled={markingEps.size > 0 || watchedLoading}
+			<Reanimated.View style={[styles.seasonCard, isFirst && styles.groupTop, bottomCorners]}>
+				<TouchableOpacity
+					style={styles.seasonRow}
+					activeOpacity={0.85}
+					onPress={() => setExpanded(!expanded)}
+				>
+					<Image
+						source={{
+							uri: tmdbPosterUri(season.poster_path || showPosterPath || "", 45),
+						}}
+						style={styles.seasonPoster}
+						contentFit="cover"
 					/>
-				</View>
-				<AccordionArrow open={expanded} size={24} />
-			</TouchableOpacity>
+					<View style={styles.seasonInfo}>
+						<Text style={styles.seasonName}>{season.name}</Text>
+						<View style={styles.seasonMetaRow}>
+							{watchedLoading ? (
+								<ActivityIndicator size={10} color={colors.textMuted} style={{ marginRight: 4 }} />
+							) : null}
+							<Text style={styles.seasonMeta}>
+								{watchedLoading ? "" : `${watchedCount}/`}
+								{season.episode_count} episodes
+								{season.air_date ? ` · ${formatDate(season.air_date)}` : ""}
+							</Text>
+						</View>
+					</View>
+					<View style={{ marginRight: spacing.sm }}>
+						<CheckmarkButton
+							size={30}
+							watched={allWatched}
+							loading={markingSeason || markingEps.size > 0}
+							label={
+								allWatched ? `x${minWatchCount}` : partiallyWatched ? `${watchedCount}` : undefined
+							}
+							labelColor={partiallyWatched ? colors.checkCount : undefined}
+							backgroundColor={partiallyWatched ? colors.checkUnwatched : undefined}
+							onPress={handleSeasonPress}
+							onLongPress={allWatched ? handleSeasonLongPress : undefined}
+							disabled={markingEps.size > 0 || watchedLoading}
+						/>
+					</View>
+					<AccordionArrow open={expanded} size={24} />
+				</TouchableOpacity>
+			</Reanimated.View>
 
 			{/* Episodes as Calendar's strips: each its own card, cascading in under the season */}
 			{accordion.mounted && (
@@ -617,16 +625,16 @@ const styles = themedStyles(() => StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		paddingRight: spacing.md,
-		overflow: "hidden",
 		backgroundColor: colors.surface,
 	},
+	seasonCard: { overflow: "hidden" },
 	groupTop: {
-		borderTopLeftRadius: 16,
-		borderTopRightRadius: 16,
+		borderTopLeftRadius: GROUP_RADIUS,
+		borderTopRightRadius: GROUP_RADIUS,
 	},
 	groupBottom: {
-		borderBottomLeftRadius: 16,
-		borderBottomRightRadius: 16,
+		borderBottomLeftRadius: GROUP_RADIUS,
+		borderBottomRightRadius: GROUP_RADIUS,
 	},
 	seasonPoster: {
 		width: 45,

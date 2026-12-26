@@ -18,6 +18,7 @@ import CheckmarkButton, { WATCHLIST_CHECK_CIRCLE, WATCHLIST_CHECK_TICK } from ".
 
 import PosterImage from "./PosterImage";
 import CardInfo, { CARD_MAX_FONT_SCALE, cardStyles, CARD_POSTER_WIDTH } from "./CardInfo";
+import TagArrow from "./TagArrow";
 import { todayStr } from "../utils";
 import { requireOnline } from "../utils/requireOnline";
 
@@ -232,7 +233,7 @@ export default memo(function ShowCard({
 										</View>
 										{item.releaseDate && (
 											<>
-												<View style={[styles.slantArrow, styles.watchedFade]} />
+												<TagArrow style={styles.watchedFade} />
 												<View style={[styles.freshTag, styles.watchedFreshTag]}>
 													<Text
 														maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
@@ -365,7 +366,7 @@ export default memo(function ShowCard({
 												MOVIE
 											</Text>
 										</View>
-										<View style={styles.slantArrow} />
+										<TagArrow />
 										<View style={styles.freshTag}>
 											<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={styles.freshTagText}>
 												{isJustAired
@@ -513,16 +514,6 @@ const styles = themedStyles(() => StyleSheet.create({
 	updatingText: {
 		...typography.subtitle,
 		color: colors.text,
-	},
-	slantArrow: {
-		width: 0,
-		height: 0,
-		borderTopWidth: 9,
-		borderTopColor: colors.warningAmber,
-		borderBottomWidth: 9,
-		borderBottomColor: colors.warningAmber,
-		borderLeftWidth: 5,
-		borderLeftColor: colors.moviePurple,
 	},
 	freshTag: {
 		backgroundColor: colors.warningAmber,
