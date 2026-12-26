@@ -61,6 +61,7 @@ import {
 	CARD_ENTRY_MAX_PENDING_MS,
 	CARD_ENTRY_RUN_MS,
 	CardEntryMode,
+	HoldSource,
 	PENDING_CARD_LIMIT,
 } from "../../../enums";
 import { coldStartHistory, safeHistory } from "../../../utils/watchedHistory";
@@ -78,6 +79,10 @@ import { fetchEpisodeRuntime } from "../../../services/tmdb";
 import { useAuthStore } from "../../../stores";
 import { requireOnline } from "../../../utils/requireOnline";
 import { batchEndOffsets, staggerFinishTimes } from "../../../utils/stagger";
+import { rowKey } from "../../../utils/watchlistList";
+import { uniqueRows } from "../../../utils/uniqueRows";
+import { watchlistHold } from "../../../utils/listHold";
+import { steadyList } from "../../../utils/steadyList";
 
 /** Only schedule the air-time re-check for episodes airing within a day */
 const AIR_RECHECK_MAX_MS = 86_400_000;
@@ -89,6 +94,9 @@ const AIR_ARM_LEAD_MS = 120;
 const CARD_RELEASE_QUIET_MS = 500;
 /** Longest it's held if the first load never reports finished */
 const CARD_RELEASE_MAX_HOLD_MS = 8000;
+/** A title the user changed (a mark, an unwatch, a pause): what follows for it this long after shows at once, even while
+ *  the list is held still */
+const OWN_CHANGE_MS = 15_000;
 /** Longest it then waits for the JS thread to go idle */
 const CARD_RELEASE_MAX_WAIT_MS = 2000;
 
@@ -319,11 +327,23 @@ export function useWatchlistData(userId: string | undefined) {
 	// Titles just paused / removed from the list (a long press): the card itself shrinks away,
 	// not a mark's green "Watched" banner
 	const justLeft = useRef(new Set<number>());
-	const noteListChange = useCallback((tmdbId: number) => {
+	/** A card about to join by itself (aired, synced) */
+	const noteCardJoin = useCallback((tmdbId: number) => {
 		justMarked.current.set(tmdbId, Date.now());
 		justLeft.current.delete(tmdbId);
 		setListChangeArm((n) => n + 1);
 	}, []);
+	const ownChanges = useRef(new Map<number, number>());
+	/** The user is changing this title */
+	const noteListChange = useCallback(
+		(tmdbId: number) => {
+			ownChanges.current.set(tmdbId, Date.now());
+			noteCardJoin(tmdbId);
+		},
+		[noteCardJoin],
+	);
+	/** Cards still drawn though they left the list (held still, see steadyList): nothing to mark on them */
+	const goneCards = useRef<ReadonlySet<number>>(new Set());
 	const wasJustMarked = useCallback(
 		(tmdbId: number) => Date.now() - (justMarked.current.get(tmdbId) ?? 0) < JUST_MARKED_MS,
 		[],
@@ -827,7 +847,13 @@ export function useWatchlistData(userId: string | undefined) {
 				: 0;
 		let idle: number | undefined;
 		let armed: ReturnType<typeof setTimeout> | undefined;
-		const start = setTimeout(() => {
+		const begin = () => {
+			// Not under the user's finger: once the list is left alone
+			const busyFor = watchlistHold.quietIn();
+			if (busyFor > 0) {
+				armed = setTimeout(begin, busyFor);
+				return;
+			}
 			launchStarted.current = true;
 			changedDuringRun.current = false;
 			// A catch-up: all at once, no animation (the list sees a bulk change)
@@ -836,7 +862,7 @@ export function useWatchlistData(userId: string | undefined) {
 				return;
 			}
 			const id = ids[0];
-			noteListChange(id);
+			noteCardJoin(id);
 			// Shown once the JS thread is free: on a busy one the card's view came about a second
 			// after the rows had moved, over a blank gap
 			const show = () => {
@@ -845,6 +871,10 @@ export function useWatchlistData(userId: string | undefined) {
 				const since = Date.now() - shapeChangedAt.current;
 				if (since < CARD_ENTRY_RUN_MS) {
 					armed = setTimeout(show, CARD_ENTRY_RUN_MS - since);
+					return;
+				}
+				if (watchlistHold.quietIn() > 0) {
+					begin();
 					return;
 				}
 				entryToken.current += 1;
@@ -856,13 +886,14 @@ export function useWatchlistData(userId: string | undefined) {
 					idle = requestIdleCallback(show, { timeout: CARD_RELEASE_MAX_WAIT_MS });
 				} else show();
 			}, AIR_ARM_LEAD_MS);
-		}, delay);
+		};
+		const start = setTimeout(begin, delay);
 		return () => {
 			clearTimeout(start);
 			if (armed !== undefined) clearTimeout(armed);
 			if (idle !== undefined) cancelIdleCallback(idle);
 		};
-	}, [entryKey, entryRun, firstLoadDone, noteListChange, letIn]);
+	}, [entryKey, entryRun, firstLoadDone, noteCardJoin, letIn]);
 	// Failsafe: nothing waits forever
 	useEffect(() => {
 		if (!entryKey) return;
@@ -892,7 +923,7 @@ export function useWatchlistData(userId: string | undefined) {
 	const effectiveLoading = reordering || (allLoading && !cachedList);
 
 	// Apply optimistic card patches (and hide cards a mark just took off — leftUpNext)
-	const displayList = useMemo(() => {
+	const latestList = useMemo(() => {
 		const shown =
 			leftUpNext.size === 0
 				? rawDisplayList
@@ -905,6 +936,37 @@ export function useWatchlistData(userId: string | undefined) {
 			return { ...item, card: { ...item.card, ...patch } };
 		});
 	}, [rawDisplayList, optimisticCards, leftUpNext]);
+
+	// Kept still while the user is busy with it: a sync's cards moving under the finger got the wrong one marked.
+	// Worked out here, when the data changes, so touching the list renders nothing
+	const saving = updatingShows.size > 0;
+	useEffect(() => {
+		if (saving) watchlistHold.start(HoldSource.SAVING);
+		else watchlistHold.end(HoldSource.SAVING);
+	}, [saving]);
+	useEffect(() => () => watchlistHold.end(HoldSource.SAVING), []);
+	const lastShown = useRef<{ userId?: string; list: typeof latestList }>({ list: [] });
+	const steadied = useRef({ from: latestList, list: latestList });
+	const holdStill =
+		!effectiveLoading && lastShown.current.userId === userId && watchlistHold.quietIn() > 0;
+	if (!holdStill) {
+		steadied.current = { from: latestList, list: latestList };
+		if (goneCards.current.size > 0) goneCards.current = new Set();
+	} else if (steadied.current.from !== latestList) {
+		const own = new Set<number>();
+		for (const [id, at] of ownChanges.current) if (Date.now() - at < OWN_CHANGE_MS) own.add(id);
+		const { list, gone } = steadyList(lastShown.current.list, latestList, own);
+		steadied.current = { from: latestList, list };
+		goneCards.current = gone;
+	}
+	const displayList = steadied.current.list;
+	const heldBack = displayList !== latestList;
+	const [holdCheck, setHoldCheck] = useState(0);
+	useEffect(() => {
+		if (!heldBack) return;
+		const t = setTimeout(() => setHoldCheck((n) => n + 1), Math.max(50, watchlistHold.quietIn()));
+		return () => clearTimeout(t);
+	}, [heldBack, holdCheck]);
 
 	// The list caught up (the card's gone from what it would draw) → stop hiding it, so a later
 	// unwatch brings it back. Checked against the drawn list, not the live one: a card still drawn
@@ -963,6 +1025,7 @@ export function useWatchlistData(userId: string | undefined) {
 		frozenRun.current = { token: entryRun, list: displayList, promotions };
 	}
 	const shownList = frozenRun.current?.list ?? displayList;
+	lastShown.current = { userId, list: shownList };
 	const shownPromotions = frozenRun.current?.promotions ?? promotions;
 	const latestDisplay = useRef({ list: displayList, promotions });
 	latestDisplay.current = { list: displayList, promotions };
@@ -988,7 +1051,7 @@ export function useWatchlistData(userId: string | undefined) {
 
 	// --- Convert to WatchlistListItem for renderItem ---
 	const listData: WatchlistListItem[] = useMemo(() => {
-		return shownList.map((item) => {
+		const rows = shownList.map((item): WatchlistListItem => {
 			if (item.type === "sectionHeader") return item;
 			if (item.type === "watchedMovie") {
 				const show =
@@ -1030,6 +1093,8 @@ export function useWatchlistData(userId: string | undefined) {
 				item: item.card as unknown as EnrichedTrackingItem,
 			};
 		});
+		// Whatever feeds the list, a repeated row must not reach it (it draws as a hole)
+		return uniqueRows(rows, rowKey, (row) => row.type === "show");
 	}, [shownList, showMap]);
 
 	// --- Auto-load more if fewer visible items than cached ---
@@ -1067,6 +1132,7 @@ export function useWatchlistData(userId: string | undefined) {
 		async (item: EnrichedTrackingItem) => {
 			if (!requireOnline()) return;
 			if (!userId) return;
+			if (goneCards.current.has(item.tmdbId)) return false;
 			noteListChange(item.tmdbId);
 			// One frame for the list to arm its glide before this mark moves the cards
 			await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

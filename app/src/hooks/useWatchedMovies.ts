@@ -20,6 +20,7 @@ import {
 	type HistoryPage,
 } from "./watchedHistoryCache";
 import { WatchedMovie, QueryKey } from "../types";
+import { historyRows } from "../utils/watchedHistory";
 
 export const WATCHED_MOVIES_PAGE_SIZE = 5;
 
@@ -83,7 +84,7 @@ export function useWatchedMovies(userId?: string) {
 		staleTime: Infinity,
 	});
 
-	const loaded = useMemo(() => data?.pages.flatMap((p) => p.movies), [data]);
+	const loaded = useMemo(() => data && historyRows(data.pages.map((p) => p.movies)), [data]);
 	const movies = loaded ?? [];
 	useSaveHistory(CacheKey.WATCHED_MOVIES_HISTORY, userId, true, loaded, !!hasNextPage, WATCHED_MOVIES_PAGE_SIZE);
 

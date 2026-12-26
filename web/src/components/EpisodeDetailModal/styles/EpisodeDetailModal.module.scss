@@ -40,6 +40,11 @@
 	will-change: transform;
 }
 
+/* Off the centre: out of focus, more the further it is (none at all on the centre card, so its text stays crisp) */
+.blurred {
+	filter: blur(var(--blur));
+}
+
 /* Side cards are previews: click brings them to the centre; their buttons stay inert
    so you can't act on an episode you're not looking at */
 .sideCard {

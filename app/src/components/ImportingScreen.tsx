@@ -15,6 +15,9 @@ interface Props {
 	onCancel?: () => void;
 }
 
+/** Kept free for the TMDB credit, and the same above: the words stay in the middle of the screen */
+const CREDIT_ROOM = 72;
+
 /**
  * The full screen an import holds the app on: TV Time import / re-sync (spinner) and Settings →
  * Import Data (Pac-Man). The TMDB credit sits at the bottom, as on Settings.
@@ -22,7 +25,7 @@ interface Props {
 export default function ImportingScreen({ title, hint, loader, lines, onCancel }: Readonly<Props>) {
 	const { top, bottom } = useSafeAreaInsets();
 	return (
-		<View style={[styles.screen, { paddingTop: top, paddingBottom: bottom + spacing.lg }]}>
+		<View style={[styles.screen, { paddingVertical: Math.max(top, bottom + CREDIT_ROOM) }]}>
 			<View style={styles.body}>
 				<Text style={styles.title}>{title}</Text>
 				{hint ? <Text style={styles.hint}>{hint}</Text> : null}
@@ -42,7 +45,9 @@ export default function ImportingScreen({ title, hint, loader, lines, onCancel }
 					</Pressable>
 				)}
 			</View>
-			<PoweredByTmdb />
+			<View style={[styles.credit, { bottom: bottom + spacing.lg }]}>
+				<PoweredByTmdb />
+			</View>
 		</View>
 	);
 }
@@ -50,6 +55,7 @@ export default function ImportingScreen({ title, hint, loader, lines, onCancel }
 const styles = themedStyles(() => StyleSheet.create({
 	screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: spacing.xl },
 	body: { flex: 1, justifyContent: "center", alignItems: "center" },
+	credit: { position: "absolute", left: 0, right: 0 },
 	title: { ...typography.title, textAlign: "center", marginBottom: spacing.xs },
 	hint: { ...typography.body, color: colors.textSecondary, textAlign: "center" },
 	loader: { marginVertical: spacing.lg },

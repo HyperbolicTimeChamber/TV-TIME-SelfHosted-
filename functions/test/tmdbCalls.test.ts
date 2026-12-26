@@ -120,7 +120,8 @@ test("a changed show: its cast is updated from the request already made; an unch
   assert.deepEqual(titles, ["Episode 1", "Episode 2", "Episode 3", "Renamed 4", "Renamed 5"]);
 });
 
-test("TMDB down: the show keeps what it has, nothing is written", async () => {
+test("TMDB down: the show keeps what it has, nothing is written, the failure is logged", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
   axios.get = (async () => {
     throw new Error("down");
   }) as typeof axios.get;
@@ -130,6 +131,7 @@ test("TMDB down: the show keeps what it has, nothing is written", async () => {
     assert.deepEqual(out.changedShowIds, []);
     assert.equal(out.freshCatalogMap.size, 1);
   }
+  assert.ok(logged.mock.callCount() > 0);
 });
 
 test("a reused season is a copy: air times written into it don't touch the stored one", async () => {

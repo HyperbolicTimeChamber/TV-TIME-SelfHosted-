@@ -4,13 +4,12 @@ import { LegendList } from "@legendapp/list/react-native";
 import { Image } from "expo-image";
 import { TMDBMatch, ParsedGdprData } from "../../services/tvtimeImport";
 import { useWide } from "../../hooks/useLayout";
-import { colors, spacing } from "../../theme";
+import { colors } from "../../theme";
 import { tmdbPosterUri } from "../../hooks/useTmdbImage";
 import { importStyles as styles } from "./styles";
 import { HiCheck } from "../../components/HiIcons";
 
 interface Props {
-	insetTop: number;
 	matched: TMDBMatch[];
 	selected: Set<string>;
 	existingIds: Set<number>;
@@ -27,7 +26,6 @@ type ListItem =
 	| { type: "unmatched"; name: string; key: string };
 
 export default function ReviewPhase({
-	insetTop,
 	matched,
 	selected,
 	existingIds,
@@ -197,7 +195,7 @@ export default function ReviewPhase({
 			{ label: "Episodes", value: episodeCount },
 		];
 		return (
-			<View style={[styles.container, { paddingTop: insetTop + spacing.lg }]}>
+			<View style={styles.container}>
 				<View style={styles.pages}>
 					<View style={styles.page}>{review}</View>
 					<View style={styles.page}>
@@ -224,7 +222,7 @@ export default function ReviewPhase({
 	}
 
 	return (
-		<View style={[styles.container, { paddingTop: insetTop + spacing.lg }]}>
+		<View style={styles.container}>
 			{review}
 
 			{footer}

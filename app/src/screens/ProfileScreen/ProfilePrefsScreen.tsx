@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, ScrollView, StyleSheet, Switch, TouchableOpacity } from "react-native";
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, themedStyles } from "../../theme";
@@ -8,6 +8,7 @@ import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN } from "../../enums";
 import { useAuthStore } from "../../stores";
 import { requireOnline } from "../../utils/requireOnline";
 import type { ProfilePrefs } from "../../utils/profilePrefs";
+import { Section, SwitchRow } from "./NotificationControls";
 import NameSection from "./NameSection";
 
 /** Settings -> Profile: the name shown, how many lists the profile shows, and the completed rows */
@@ -32,8 +33,7 @@ export default function ProfilePrefsScreen() {
 
 				<NameSection />
 
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Lists</Text>
+				<Section title="On your profile">
 					<View style={styles.row}>
 						<View style={styles.rowTextWrap}>
 							<Text style={styles.rowText}>Lists on Profile</Text>
@@ -70,25 +70,13 @@ export default function ProfilePrefsScreen() {
 							</TouchableOpacity>
 						</View>
 					</View>
-				</View>
-
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Rows</Text>
-					<View style={styles.row}>
-						<View style={styles.rowTextWrap}>
-							<Text style={styles.rowText}>Show Completed Rows</Text>
-							<Text style={styles.rowHint}>Movies Watched and TV Shows Completed.</Text>
-						</View>
-						<Switch
-							value={prefs.showCompleted}
-							onValueChange={(value) => change({ showCompleted: value })}
-							// Accent track, as the app's other controls (Android's default teal is off-palette)
-							trackColor={{ true: colors.accent, false: colors.border }}
-							thumbColor={colors.onPrimary}
-							accessibilityLabel="Show completed rows"
-						/>
-					</View>
-				</View>
+					<SwitchRow
+						label="Show Completed Rows"
+						hint="Movies Watched and TV Shows Completed."
+						value={prefs.showCompleted}
+						onChange={(showCompleted) => change({ showCompleted })}
+					/>
+				</Section>
 			</ScrollView>
 		</SettingsFrame>
 	);
@@ -99,28 +87,12 @@ const STEP_SIZE = 36;
 const styles = themedStyles(() =>
 	StyleSheet.create({
 		container: { flex: 1, backgroundColor: colors.background },
-		section: {
-			marginTop: spacing.lg,
-			marginHorizontal: spacing.lg,
-			backgroundColor: colors.surface,
-			borderRadius: 8,
-			overflow: "hidden",
-		},
-		sectionTitle: {
-			...typography.caption,
-			color: colors.textMuted,
-			paddingHorizontal: spacing.md,
-			paddingTop: spacing.md,
-			paddingBottom: spacing.xs,
-		},
 		row: {
 			flexDirection: "row",
 			alignItems: "center",
 			gap: spacing.md,
 			paddingVertical: spacing.md,
 			paddingHorizontal: spacing.md,
-			borderTopWidth: 1,
-			borderTopColor: colors.border,
 		},
 		rowTextWrap: { flex: 1 },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },

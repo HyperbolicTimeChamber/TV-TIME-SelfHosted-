@@ -342,18 +342,24 @@ async function doReplan(source: ReplanSource): Promise<ReplanResult> {
 
 let chain: Promise<unknown> = Promise.resolve();
 
-/** Re-plans and applies the alerts. Runs one at a time (a push, the daily task and a launch can overlap) */
-export function replanAiring(source: ReplanSource): Promise<ReplanResult> {
-	const run = chain.then(
-		() => doReplan(source),
-		() => doReplan(source),
-	);
+/** Re-plans and clears run one at a time (a push, the daily task, a launch and a sign-out can overlap) */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+	const run = chain.then(work, work);
 	chain = run.catch(() => {});
 	return run;
 }
 
-/** Signed out: nothing stays scheduled or followed */
-export async function clearAiring(): Promise<void> {
+/** Re-plans and applies the alerts */
+export function replanAiring(source: ReplanSource): Promise<ReplanResult> {
+	return inTurn(() => doReplan(source));
+}
+
+/** Signed out: nothing stays scheduled or followed. Waits for a running re-plan, which would schedule again */
+export function clearAiring(): Promise<void> {
+	return inTurn(doClear);
+}
+
+async function doClear(): Promise<void> {
 	if (Platform.OS !== "android") return;
 	const existing = await Notifications.getAllScheduledNotificationsAsync();
 	for (const r of existing) if (isOurs(r.identifier)) await Notifications.cancelScheduledNotificationAsync(r.identifier);

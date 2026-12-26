@@ -1,14 +1,15 @@
-import React, { useRef, useEffect } from "react";
+import React, { useRef } from "react";
 import {
 	View,
 	Text,
 	TouchableOpacity,
-	Animated,
 	StyleSheet,
 	LayoutChangeEvent,
 	StyleProp,
 	ViewStyle,
 } from "react-native";
+import Reanimated from "react-native-reanimated";
+import { usePillGlide } from "../hooks/usePillGlide";
 import { colors, spacing, typography, themedStyles } from "../theme";
 
 interface Tab {
@@ -26,48 +27,30 @@ interface Props {
 
 export default function SlidingTabs({ tabs, activeKey, onTabPress, style }: Props) {
 	const activeIndex = tabs.findIndex((t) => t.key === activeKey);
-	const slideAnim = useRef(new Animated.Value(0)).current;
 	const tabWidths = useRef<number[]>([]);
 	const tabOffsets = useRef<number[]>([]);
 	const [, redraw] = React.useReducer((n: number) => n + 1, 0);
 
-	useEffect(() => {
-		if (tabOffsets.current.length === tabs.length) {
-			Animated.spring(slideAnim, {
-				toValue: tabOffsets.current[activeIndex] || 0,
-				useNativeDriver: true,
-				tension: 180,
-				friction: 20,
-			}).start();
-		}
-	}, [activeIndex, slideAnim, tabs.length]);
-
 	const handleLayout = (index: number) => (e: LayoutChangeEvent) => {
 		const { x, width } = e.nativeEvent.layout;
-		const changed = tabWidths.current[index] !== width;
+		const changed = tabWidths.current[index] !== width || tabOffsets.current[index] !== x;
 		tabWidths.current[index] = width;
 		tabOffsets.current[index] = x;
-		if (tabWidths.current.filter(Boolean).length === tabs.length) {
-			slideAnim.setValue(tabOffsets.current[activeIndex] || 0);
-			// The pill takes the measured width: again when the tabs change size (unfolded, turned)
-			if (changed) redraw();
-		}
+		// The pill takes the measured tabs: again when they change size (unfolded, turned)
+		if (changed && tabWidths.current.filter(Boolean).length === tabs.length) redraw();
 	};
 
-	const pillWidth = tabWidths.current[activeIndex] || 0;
+	const measured = tabWidths.current.filter(Boolean).length === tabs.length && activeIndex >= 0;
+	const pill = usePillGlide(
+		activeIndex,
+		measured ? tabOffsets.current[activeIndex] : 0,
+		measured ? tabWidths.current[activeIndex] : 0,
+	);
 
 	return (
 		<View style={[styles.container, style]}>
 			<View style={styles.track}>
-			<Animated.View
-				style={[
-					styles.pill,
-					{
-						width: pillWidth || `${100 / tabs.length}%`,
-						transform: [{ translateX: slideAnim }],
-					},
-				]}
-			/>
+			<Reanimated.View style={[styles.pill, pill]} />
 			{tabs.map((tab, index) => (
 				<TouchableOpacity
 					key={tab.key}
@@ -112,8 +95,7 @@ const styles = themedStyles(() => StyleSheet.create({
 	},
 	pill: {
 		position: "absolute",
-		// Tab offsets include the track's padding: start the pill at the track edge
-		left: 0,
+		// left / width: usePillGlide (tab offsets include the track's padding)
 		top: 3,
 		bottom: 3,
 		borderRadius: 11,

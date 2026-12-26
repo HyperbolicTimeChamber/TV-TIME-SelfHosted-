@@ -1,5 +1,5 @@
 /**
- * Title search with its index on the Firestore emulator, TMDB faked and counted (see tmdbCallsEmulator.test.ts).
+ * Title search with its index on the Firestore emulator, TMDB faked and counted (see tmdbCalls.test.ts).
  * Skipped without the emulator. Made-up titles and people only
  */
 import { afterEach, beforeEach, test } from "node:test";
@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import axios from "axios";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import { SEARCH_INDEX_COLLECTION, SearchScope } from "../src/shared/enums";
+import { SEARCH_INDEX_COLLECTION, SearchScope } from "../../src/shared/enums";
 
 const skip = !process.env.FIRESTORE_EMULATOR_HOST;
 const real = axios.get;
@@ -53,7 +53,7 @@ afterEach(() => {
 
 const search = async (query: string, scope = SearchScope.ALL) => {
   calls = [];
-  const { fetchSearchBatch } = await import("../src/hooks/searchTitles");
+  const { fetchSearchBatch } = await import("../../src/hooks/searchTitles");
   const res = await fetchSearchBatch(scope, query, 1);
   return res.results.map((r) => r.id);
 };

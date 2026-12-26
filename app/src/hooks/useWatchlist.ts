@@ -66,6 +66,11 @@ const persistedCatalog = new Map<string, SavedCatalog>();
 
 /** Persist catalog cache to AsyncStorage (what's new or replaced, see catalogChanges) */
 function persistCatalogCache(cache: Map<string, CatalogShow | null>) {
+	// The index lists what is in memory: saved before the restore, it would lose every other show
+	if (!catalogLoaded) {
+		loadSavedCatalog().then(() => persistCatalogCache(cache));
+		return;
+	}
 	const { changed, dropped, kept } = catalogChanges(
 		cache,
 		persistedCatalog,
@@ -98,14 +103,15 @@ async function restoreCatalogCache(): Promise<Map<string, CatalogShow | null>> {
 		const rows = await AsyncStorage.getMany(index.map((key) => CacheKey.CATALOG_SHOW + key));
 		for (const key of index) {
 			const raw = rows[CacheKey.CATALOG_SHOW + key];
-			if (!raw) continue;
+			// Already held (another screen restored it): a second parsed copy would stay in memory
+			if (!raw || (sharedCatalogCache.has(key) && persistedCatalog.has(key))) continue;
 			try {
 				// Re-derive local air days (timezone may have changed since it was cached)
 				const show = JSON.parse(raw) as CatalogShow;
 				const savedDays = airDays(show);
 				restored.set(key, localizeCatalog(show));
 				// Days moved with the timezone → the next persist writes it again
-				if (airDays(show) === savedDays) persistedCatalog.set(key, { show, json: raw });
+				if (airDays(show) === savedDays) persistedCatalog.set(key, { show, length: raw.length });
 			} catch {}
 		}
 	} catch {}
@@ -192,12 +198,24 @@ async function enrichItems(
 // One map for the whole app lifetime — mutated in place, never reassigned
 const sharedCatalogCache: Map<string, CatalogShow | null> = new Map();
 
-let markCatalogRestored: () => void;
-const catalogRestored = new Promise<void>((resolve) => (markCatalogRestored = resolve));
+let catalogLoaded = false;
+let catalogLoad: Promise<void> | null = null;
+
+/** Put the saved catalog back in memory: once per app start, by whichever screen needs it first */
+function loadSavedCatalog(): Promise<void> {
+	catalogLoad ??= restoreCatalogCache().then((restored) => {
+		// In-memory entries are newer than the stored copy (e.g. freshly fetched logos)
+		for (const [key, show] of restored) {
+			if (!sharedCatalogCache.has(key)) sharedCatalogCache.set(key, show);
+		}
+		catalogLoaded = true;
+	});
+	return catalogLoad;
+}
 
 /** Resolves once the persisted catalog cache is back in memory (or after timeoutMs) */
 export function whenCatalogRestored(timeoutMs = 3000): Promise<void> {
-	return Promise.race([catalogRestored, new Promise<void>((r) => setTimeout(r, timeoutMs))]);
+	return Promise.race([loadSavedCatalog(), new Promise<void>((r) => setTimeout(r, timeoutMs))]);
 }
 
 /** Put catalog docs fetched elsewhere (e.g. Watch History) into the shared cache + persist */
@@ -544,15 +562,8 @@ export function useWatchlist(userId: string | undefined) {
 
 	// Restore persisted catalog cache on mount
 	useEffect(() => {
-		restoreCatalogCache().then((restored) => {
-			// Merge into the one shared map — never replace it. Other hook instances and
-			// the history / calendar refresh hold the same map, and in-memory entries are
-			// newer than the stored copy (e.g. freshly fetched logos)
-			for (const [key, show] of restored) {
-				if (!sharedCatalogCache.has(key)) sharedCatalogCache.set(key, show);
-			}
+		loadSavedCatalog().then(() => {
 			catalogCacheRestored.current = true;
-			markCatalogRestored();
 			// Process any snapshot that arrived while restoring
 			if (pendingSnapshot.current) {
 				pendingSnapshot.current();

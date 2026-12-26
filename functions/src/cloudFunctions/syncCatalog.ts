@@ -18,6 +18,13 @@ import {
 } from "../hooks/watchProviders";
 import { moveLooseExtras, type TmdbTitleBundle } from "../hooks/titleExtras";
 
+/** Its own call so the raw snapshot, the run's largest object, is freed before the later phases */
+async function fetchTvUpdates(db: FirebaseFirestore.Firestore, apiKey: string) {
+  const showsSnap = await db.collection("shows").where("mediaType", "==", MediaType.TV).get();
+  console.log(`Syncing ${showsSnap.size} TV shows`);
+  return fetchCatalogUpdates(apiKey, showsSnap);
+}
+
 export const syncCatalog = trackedOnSchedule(
   FunctionName.SYNC_CATALOG,
   {
@@ -42,14 +49,7 @@ export const syncCatalog = trackedOnSchedule(
     await moveLegacyProviders(db).catch((err) => console.error("Moving old Where to Watch failed:", err));
     await moveLooseExtras(db).catch((err) => console.error("Moving loose extras failed:", err));
 
-    // Phase 1: Read all TV shows
-    const showsSnap = await db
-      .collection("shows")
-      .where("mediaType", "==", MediaType.TV)
-      .get();
-    console.log(`Syncing ${showsSnap.size} TV shows`);
-
-    // Phase 2: Fetch updates from TMDB
+    // Phases 1 + 2: Read all TV shows, fetch updates from TMDB
     const {
       freshCatalogMap,
       pendingWrites,
@@ -58,7 +58,7 @@ export const syncCatalog = trackedOnSchedule(
       changedShowIds,
       runtimeFills,
       facetChanges,
-    } = await fetchCatalogUpdates(apiKey, showsSnap);
+    } = await fetchTvUpdates(db, apiKey);
     console.log(`${changedShowIds.length} shows changed`);
     console.log(`Skipped ${skippedEnded} ended/canceled shows`);
 

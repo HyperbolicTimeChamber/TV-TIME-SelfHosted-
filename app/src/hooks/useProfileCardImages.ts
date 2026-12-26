@@ -1,5 +1,6 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useAuthStore } from "../stores";
 import { CacheKey, MediaType, WatchStatus } from "../types";
 import { EnrichedTrackingItem } from "./useWatchlist";
 
@@ -27,32 +28,38 @@ function getBackdrop(item: EnrichedTrackingItem | undefined): string | null {
 	return item?.catalogShow?.backdropPath ?? null;
 }
 
-export function useProfileCardImages(watchlist: EnrichedTrackingItem[]) {
-	const [images, setImages] = useState<ProfileCardImages>({
-		episodeBackdrop: null,
-		movieBackdrop: null,
-		trackingPosters: [],
-		watchTimePosters: [],
-	});
-	const restoredCache = useRef(false);
+const NO_IMAGES: ProfileCardImages = {
+	episodeBackdrop: null,
+	movieBackdrop: null,
+	trackingPosters: [],
+	watchTimePosters: [],
+};
 
+export function useProfileCardImages(watchlist: EnrichedTrackingItem[]) {
+	const userId = useAuthStore((s) => s.user?.uid);
+	const [images, setImages] = useState<ProfileCardImages>(NO_IMAGES);
+
+	// The saved collage is shown only to the account it was made from
 	useEffect(() => {
-		if (restoredCache.current) return;
+		setImages(NO_IMAGES);
+		let alive = true;
 		AsyncStorage.getItem(CacheKey.PROFILE_CARD_IMAGES).then((raw) => {
-			if (raw) {
-				try {
-					const parsed = JSON.parse(raw);
-					setImages({
-						episodeBackdrop: parsed.episodeBackdrop ?? null,
-						movieBackdrop: parsed.movieBackdrop ?? null,
-						trackingPosters: parsed.trackingPosters ?? [],
-						watchTimePosters: parsed.watchTimePosters ?? [],
-					});
-				} catch {}
-			}
-			restoredCache.current = true;
+			if (!alive || !raw) return;
+			try {
+				const parsed = JSON.parse(raw);
+				if (parsed.userId !== userId) return;
+				setImages({
+					episodeBackdrop: parsed.episodeBackdrop ?? null,
+					movieBackdrop: parsed.movieBackdrop ?? null,
+					trackingPosters: parsed.trackingPosters ?? [],
+					watchTimePosters: parsed.watchTimePosters ?? [],
+				});
+			} catch {}
 		});
-	}, []);
+		return () => {
+			alive = false;
+		};
+	}, [userId]);
 
 	useEffect(() => {
 		if (watchlist.length === 0) return;
@@ -89,7 +96,11 @@ export function useProfileCardImages(watchlist: EnrichedTrackingItem[]) {
 		};
 
 		setImages(updated);
-		AsyncStorage.setItem(CacheKey.PROFILE_CARD_IMAGES, JSON.stringify(updated)).catch(() => {});
+		const owner = useAuthStore.getState().user?.uid;
+		AsyncStorage.setItem(
+			CacheKey.PROFILE_CARD_IMAGES,
+			JSON.stringify({ userId: owner, ...updated }),
+		).catch(() => {});
 	}, [watchlist]);
 
 	return images;

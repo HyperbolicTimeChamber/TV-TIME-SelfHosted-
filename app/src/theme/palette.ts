@@ -46,6 +46,13 @@ export const THEME_OPTIONS: { mode: ThemeMode; label: string }[] = [
 	{ mode: ThemeMode.SYSTEM, label: "System" },
 ];
 
+/** "Dark · Classic", for the Settings list */
+export const themeSummary = (prefs: ThemePrefs) =>
+	[
+		THEME_OPTIONS.find((o) => o.mode === prefs.mode)?.label,
+		ACCENT_OPTIONS.find((o) => o.id === prefs.accent)?.label,
+	].join(" · ");
+
 const DARK = {
 	background: "#000000",
 	surface: "#1A1A1A",
@@ -83,6 +90,12 @@ const DARK = {
 	skeleton: "#333333",
 	skeletonCard: "#1A1A1A",
 	skeletonShine: "#333333",
+	/** Settings sliders (TickSlider): the raised track and the knob, each lit from above, and the tick marks */
+	sliderTrack: "#3A3A3A",
+	sliderTrackShade: "#2A2A2A",
+	sliderTick: "#8D8D8D",
+	sliderKnob: "#5A5A5A",
+	sliderKnobShade: "#262626",
 } as const;
 
 const LIGHT = {
@@ -118,6 +131,11 @@ const LIGHT = {
 	skeleton: "#E2E2E8",
 	skeletonCard: "#E2E2E8",
 	skeletonShine: "#ECECF1",
+	sliderTrack: "#FFFFFF",
+	sliderTrackShade: "#ECECF1",
+	sliderTick: "#55555F",
+	sliderKnob: "#5A5A60",
+	sliderKnobShade: "#26262B",
 } as const satisfies Record<keyof typeof DARK, string>;
 
 export type ColorKey = keyof typeof DARK | "primary" | "primaryDark" | "accent";

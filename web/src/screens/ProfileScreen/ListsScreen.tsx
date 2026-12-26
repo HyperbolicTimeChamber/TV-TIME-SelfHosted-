@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { App as AntApp } from "antd";
-import { Reorder, useDragControls } from "motion/react";
+import { Reorder, motion, useDragControls } from "motion/react";
 import {
 	IoAddCircleOutline,
 	IoArrowUp,
@@ -15,6 +15,7 @@ import { CircleButtonTone, MediaType, NEW_LIST_HINTS, NEW_LIST_SUBTITLE, NEW_LIS
 import type { CustomList } from "@app/types";
 import { listCoverItem, titleCount } from "@app/utils/customLists";
 import { cutoffPlacement } from "@app/utils/profileCutoff";
+import { SETTLE_MS, partBy } from "@app/utils/dragTilt";
 import { describeImport, parseListsExport, type ImportPlan } from "@app/utils/customListsIO";
 import { useAppSelector } from "../../store";
 import { CircleBackButton } from "../../components/CircleButton";
@@ -26,6 +27,7 @@ import PosterImage from "../../components/PosterImage";
 import SkeletonBlock from "../../components/SkeletonBlock";
 import { useTitleInfo } from "@app/hooks/useTitleInfo";
 import { tmdbBackdropUri, tmdbPosterUri } from "@app/hooks/useTmdbImage";
+import { useDragLift } from "../../hooks/useDragLift";
 import { useHideTabBar } from "../../hooks/useHideTabBar";
 import SwipeBackPage from "../../components/SwipeBackPage";
 import { downloadListsExport, readListsFile } from "../../platform/customListsFiles";
@@ -122,10 +124,12 @@ interface RowProps {
 	list: CustomList;
 	onOpen: () => void;
 	onMenu: () => void;
-	/** Dropped after a drag: the order is ready to save */
+	/** Let go: the order is ready to save */
 	onDropped: () => void;
-	/** A drag of this card began */
-	onDragStart: () => void;
+	/** The hold registered: this card is up */
+	onLift: () => void;
+	/** Places below (+) / above (-) the lifted card; 0 = none is up, or it's this one */
+	fromLifted: number;
 	/** The profile doesn't show this list: faded (150 ms, none with reduce-motion) */
 	dimmed: boolean;
 	/** The profile cutoff line sits on this card's top or bottom edge (in the gap) */
@@ -136,8 +140,9 @@ interface RowProps {
  * One list, laid out like the Add to List drawer's rows (app ListRow): cover (the title added last),
  * name + count, ⋯ for its menu (right-click too). Click opens it; hold to pick it up and drag.
  */
-function ListRow({ list, onOpen, onMenu, onDropped, onDragStart, dimmed, line }: RowProps) {
+function ListRow({ list, onOpen, onMenu, onDropped, onLift, fromLifted, dimmed, line }: RowProps) {
 	const controls = useDragControls();
+	const { pickUp, cardStyle, shadowStyle } = useDragLift({ onLift, onPutDown: onDropped });
 	const cover = listCoverItem(list);
 	const { data: info, isPending } = useTitleInfo(
 		cover?.tmdbId ?? 0,
@@ -159,18 +164,17 @@ function ListRow({ list, onOpen, onMenu, onDropped, onDragStart, dimmed, line }:
 			dragListener={false}
 			dragControls={controls}
 			className={styles.item}
-			whileDrag={{ scale: 1.02, boxShadow: "0 8px 24px rgba(0,0,0,0.6)" }}
-			onDragStart={onDragStart}
-			onDragEnd={onDropped}
 			onPointerDown={(e) => {
 				if (e.button !== 0) return;
 				const native = e.nativeEvent;
+				const row = e.currentTarget;
 				dragged.current = false;
 				origin.current = { x: e.clientX, y: e.clientY };
 				hold.current = window.setTimeout(() => {
 					hold.current = null;
 					dragged.current = true;
 					navigator.vibrate?.(15);
+					pickUp(native, row);
 					controls.start(native);
 				}, HOLD_MS);
 			}}
@@ -187,69 +191,74 @@ function ListRow({ list, onOpen, onMenu, onDropped, onDragStart, dimmed, line }:
 				onMenu();
 			}}
 		>
-			<div className={`${styles.card} ${dimmed ? styles.cardDimmed : ""}`}>
-			{info?.backdropPath ? (
-				<img
-					src={tmdbBackdropUri(info.backdropPath, CARD_MAX_WIDTH)}
-					alt=""
-					className={styles.cardBg}
-					loading="lazy"
-				/>
-			) : info && cover?.posterPath ? (
-				<img
-					src={tmdbPosterUri(cover.posterPath, 185)}
-					alt=""
-					className={`${styles.cardBg} ${styles.cardBgPoster}`}
-					loading="lazy"
-				/>
-			) : loading ? (
-				<SkeletonBlock className={styles.cardBgSkeleton} />
-			) : null}
-			{cover && <span className={styles.cardOverlay} />}
-			{/* ⋮ rides the name line (app nameRow): it belongs to the list, and lines up card to card */}
-			<div className={styles.cardInfo}>
-				<button
-					className={styles.cardMain}
-					onClick={() => {
-						if (dragged.current) dragged.current = false;
-						else onOpen();
-					}}
-					aria-label={`${list.name}, ${titleCount(list.items.length)}`}
-				>
-					<span className={styles.cardName}>{list.name}</span>
-					{list.items.length > 0 ? (
-						<PosterStrip items={list.items} />
-					) : (
-						<span className={styles.emptyLine}>Nothing here yet</span>
-					)}
-				</button>
-				<button
-					className={`${styles.menuButton} ${styles.cardMenu}`}
-					onPointerDown={(e) => e.stopPropagation()}
-					onClick={onMenu}
-					aria-label={`Options for ${list.name}`}
-				>
-					<IoEllipsisVertical size={20} />
-				</button>
-			</div>
-			<span className={styles.square}>
-				<span className={styles.squareTitle}>{list.items.length === 1 ? "TITLE" : "TITLES"}</span>
-				<span className={styles.squareRule} />
-				<span className={styles.squareValue}>{list.items.length}</span>
-			</span>
-			</div>
-			{line && (
-				<div
-					className={`${styles.cutoff} ${line === "top" ? styles.cutoffTop : styles.cutoffBottom}`}
-					role="separator"
-					aria-label="Shown on Profile"
-				>
-					<span className={styles.cutoffRule} />
-					<IoArrowUp size={11} />
-					<span>Shown on Profile</span>
-					<span className={styles.cutoffRule} />
-				</div>
-			)}
+			<motion.div animate={{ y: partBy(fromLifted) }} transition={{ duration: SETTLE_MS / 1000 }}>
+				<motion.div className={styles.lift} style={cardStyle}>
+					<motion.span className={styles.liftShadow} style={shadowStyle} />
+					<div className={`${styles.card} ${dimmed ? styles.cardDimmed : ""}`}>
+					{info?.backdropPath ? (
+						<img
+							src={tmdbBackdropUri(info.backdropPath, CARD_MAX_WIDTH)}
+							alt=""
+							className={styles.cardBg}
+							loading="lazy"
+						/>
+					) : info && cover?.posterPath ? (
+						<img
+							src={tmdbPosterUri(cover.posterPath, 185)}
+							alt=""
+							className={`${styles.cardBg} ${styles.cardBgPoster}`}
+							loading="lazy"
+						/>
+					) : loading ? (
+						<SkeletonBlock className={styles.cardBgSkeleton} />
+					) : null}
+					{cover && <span className={styles.cardOverlay} />}
+					{/* ⋮ rides the name line (app nameRow): it belongs to the list, and lines up card to card */}
+					<div className={styles.cardInfo}>
+						<button
+							className={styles.cardMain}
+							onClick={() => {
+								if (dragged.current) dragged.current = false;
+								else onOpen();
+							}}
+							aria-label={`${list.name}, ${titleCount(list.items.length)}`}
+						>
+							<span className={styles.cardName}>{list.name}</span>
+							{list.items.length > 0 ? (
+								<PosterStrip items={list.items} />
+							) : (
+								<span className={styles.emptyLine}>Nothing here yet</span>
+							)}
+						</button>
+						<button
+							className={`${styles.menuButton} ${styles.cardMenu}`}
+							onPointerDown={(e) => e.stopPropagation()}
+							onClick={onMenu}
+							aria-label={`Options for ${list.name}`}
+						>
+							<IoEllipsisVertical size={20} />
+						</button>
+					</div>
+					<span className={styles.square}>
+						<span className={styles.squareTitle}>{list.items.length === 1 ? "TITLE" : "TITLES"}</span>
+						<span className={styles.squareRule} />
+						<span className={styles.squareValue}>{list.items.length}</span>
+					</span>
+					</div>
+				</motion.div>
+				{line && (
+					<div
+						className={`${styles.cutoff} ${line === "top" ? styles.cutoffTop : styles.cutoffBottom}`}
+						role="separator"
+						aria-label="Shown on Profile"
+					>
+						<span className={styles.cutoffRule} />
+						<IoArrowUp size={11} />
+						<span>Shown on Profile</span>
+						<span className={styles.cutoffRule} />
+					</div>
+				)}
+			</motion.div>
 		</Reorder.Item>
 	);
 }
@@ -289,6 +298,7 @@ export default function ListsScreen() {
 	// dragged card (it goes on its neighbour's edge)
 	const listCount = useAppSelector((s) => s.auth.profilePrefs.listCount);
 	const [draggingId, setDraggingId] = useState<string | null>(null);
+	const draggingAt = draggingId ? shown.findIndex((l) => l.id === draggingId) : -1;
 	const placement = useMemo(
 		() => cutoffPlacement(shown, listCount, draggingId),
 		[shown, listCount, draggingId],
@@ -451,13 +461,14 @@ export default function ListsScreen() {
 						}}
 						className={styles.list}
 					>
-						{shown.map((list) => (
+						{shown.map((list, index) => (
 							<ListRow
 								key={list.id}
 								list={list}
 								onOpen={() => navigate(listPath(list.id))}
 								onMenu={() => setMenuList(list)}
-								onDragStart={() => setDraggingId(list.id)}
+								onLift={() => setDraggingId(list.id)}
+								fromLifted={draggingAt < 0 ? 0 : index - draggingAt}
 								onDropped={() => {
 									setDraggingId(null);
 									scheduleSave();

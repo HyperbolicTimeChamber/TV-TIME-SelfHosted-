@@ -29,26 +29,6 @@
 	color: var(--text-muted);
 }
 
-/* The Notifications placeholder is dimmed: nothing there is active yet */
-.section {
-	margin: 16px 16px 0;
-	background: var(--surface);
-	border-radius: 8px;
-	overflow: hidden;
-}
-
-.dim {
-	opacity: 0.6;
-}
-
-.sectionTitle {
-	font-size: 12px;
-	font-weight: 400;
-	color: var(--text-muted);
-	padding: 12px 12px 4px;
-	margin: 0;
-}
-
 .row {
 	display: flex;
 	align-items: center;
@@ -64,6 +44,21 @@
 	color: var(--text);
 	text-align: left;
 	cursor: pointer;
+}
+
+/* A row that is itself the button, lit as SettingsLink */
+button.row {
+	transition: background-color 0.15s;
+
+	@media (hover: hover) {
+		&:hover:not(:disabled) {
+			background: var(--surface-light);
+		}
+	}
+
+	&:active:not(:disabled) {
+		background: var(--surface-light);
+	}
 }
 
 .rowText {
@@ -89,8 +84,8 @@
 }
 
 .radioOn {
-	border-color: $accent;
-	background: $accent;
+	border-color: $primary;
+	background: $primary;
 }
 
 .swatches {
@@ -98,7 +93,6 @@
 	flex-wrap: wrap;
 	gap: 16px;
 	padding: 12px;
-	border-top: 1px solid var(--border);
 }
 
 .swatchWrap {
@@ -144,7 +138,7 @@
 	height: 20px;
 	border-radius: 50%;
 	border: 2px solid var(--border);
-	border-top-color: $accent;
+	border-top-color: $primary;
 	animation: themeSpin 700ms linear infinite;
 }
 
@@ -213,20 +207,13 @@
 	border-top: 1px solid var(--border);
 }
 
-.sliderHead {
-	display: flex;
-	justify-content: space-between;
-	gap: 12px;
-}
-
-.sliderValue {
-	font-size: 12px;
-	color: var(--text);
+.sliderUnit {
+	color: var(--text-muted);
 }
 
 /* Settings -> Profile: the name */
 .nameBody {
-	padding: 0 12px 12px;
+	padding: 12px;
 }
 
 .nameRow {
@@ -268,7 +255,7 @@
 	padding: 0;
 	border: 0;
 	background: none;
-	color: $accent;
+	color: $primary;
 	font-size: 12px;
 	cursor: pointer;
 }

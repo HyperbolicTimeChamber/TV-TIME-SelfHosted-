@@ -3,6 +3,7 @@ import {
 	forwardRef,
 	useCallback,
 	useImperativeHandle,
+	useLayoutEffect,
 	useRef,
 	useState,
 	type ReactNode,
@@ -32,6 +33,9 @@ interface Props {
 	rightIcon?: string;
 	leftColor?: string;
 	rightColor?: string;
+	/** What a swipe acts on (the card's episode). If it changes between the swipe's start and its action, the card
+	 *  slides back and nothing runs (app parity) */
+	lockKey?: string;
 	/** The action done and the row staying: its banner flips over into the row (edge-on halfway,
 	 *  where the banner goes) instead of the row coming back at once (app parity) */
 	flipBack?: boolean;
@@ -54,6 +58,7 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 		rightIcon,
 		leftColor = colors.watchedGreen,
 		rightColor = colors.stopBlue,
+		lockKey,
 		flipBack = false,
 	},
 	ref,
@@ -68,6 +73,11 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 	// animation's promise resolves too — that settle must not run the action a second time)
 	const swipeSeq = useRef(0);
 	const handledSeq = useRef(0);
+	const shownKey = useRef(lockKey);
+	useLayoutEffect(() => {
+		shownKey.current = lockKey;
+	}, [lockKey]);
+	const swipedKey = useRef(lockKey);
 	const startSwipe = (direction: "left" | "right", duration: number) => {
 		const seq = ++swipeSeq.current;
 		animate(x, direction === "left" ? width() : -width(), { duration }).then(() =>
@@ -86,6 +96,10 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 		async (direction: "left" | "right", seq: number) => {
 			if (seq !== swipeSeq.current || seq <= handledSeq.current || processing.current) return;
 			handledSeq.current = seq;
+			if (swipedKey.current !== shownKey.current) {
+				animate(x, 0, { duration: 0.3 });
+				return;
+			}
 			processing.current = true;
 			setAction(direction);
 			setState("loading");
@@ -130,6 +144,7 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 		() => ({
 			triggerSwipeLeft: () => {
 				if (state !== "idle" || processing.current) return;
+				swipedKey.current = shownKey.current;
 				startSwipe("left", 0.3);
 			},
 		}),
@@ -183,9 +198,13 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 				dragDirectionLock
 				dragSnapToOrigin={false}
 				dragMomentum={false}
+				onDragStart={() => {
+					swipedKey.current = shownKey.current;
+				}}
 				onDragEnd={(_, info) => {
 					const threshold = width() * THRESHOLD_RATIO;
-					if (info.offset.x > threshold) startSwipe("left", 0.2);
+					if (swipedKey.current !== shownKey.current) animate(x, 0, { duration: 0.2 });
+					else if (info.offset.x > threshold) startSwipe("left", 0.2);
 					else if (onSwipeRight && info.offset.x < -threshold) startSwipe("right", 0.2);
 					else animate(x, 0, { duration: 0.2 });
 				}}

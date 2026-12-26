@@ -6,9 +6,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
 import { MediaType } from "../../enums";
-import { DEFAULT_NOTIFY_PREFS, localDate, titleSilenced, type NotifyPrefs } from "../../utils/notifyConfig";
+import { localDate, titleSilenced } from "../../utils/notifyConfig";
 import { dayLabel } from "../../utils/notifyEvents";
-import { loadNotifyPrefs, saveNotifyPrefs } from "../../services/notifyPrefs";
+import { useNotifyPrefs } from "../../hooks/useNotifyPrefs";
 import { listTrackedTitles } from "../../services/airingScheduler";
 import { SwitchRow } from "./NotificationControls";
 
@@ -23,24 +23,16 @@ interface TitleRow {
 /** Settings → Notifications → Choose titles: mute a show or movie (for a week, a month, for good) or alert only for a few */
 export default function NotificationTitlesScreen() {
 	const { top } = useSafeAreaInsets();
-	const [prefs, setPrefs] = useState<NotifyPrefs>(DEFAULT_NOTIFY_PREFS);
+	const { prefs, edit } = useNotifyPrefs();
 	const [titles, setTitles] = useState<TitleRow[]>([]);
 	const [loaded, setLoaded] = useState(false);
 
 	useEffect(() => {
-		loadNotifyPrefs().then(setPrefs);
 		listTrackedTitles()
 			.then(setTitles)
 			.catch(() => {})
 			.finally(() => setLoaded(true));
 	}, []);
-
-	const edit = (change: (next: NotifyPrefs) => void) => {
-		const next: NotifyPrefs = JSON.parse(JSON.stringify(prefs));
-		change(next);
-		setPrefs(next);
-		saveNotifyPrefs(next).catch(() => {});
-	};
 
 	const now = Date.now();
 	// The title being muted (its popup asks for how long; Cancel leaves it alone)

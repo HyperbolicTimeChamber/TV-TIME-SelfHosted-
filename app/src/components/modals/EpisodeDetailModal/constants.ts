@@ -7,9 +7,8 @@ export const META_OVERLAP = -65;
 /** Wait this long (ms) for a still / backdrop before the show's poster stands in (same wait as title logos → name) */
 export const POSTER_FALLBACK_DELAY_MS = 2000;
 
-export const SIDE_SCALE = 0.88;
-export const SIDE_ROTATE = "12deg";
-export const SIDE_OPACITY = 1;
+/** Side cards where a view can't be blurred (iOS, Android 11 and older): dimmed instead */
+export const SIDE_DIM = 0.45;
 
 export const AnimatedFlatList = Animated.createAnimatedComponent(
 	FlatList,

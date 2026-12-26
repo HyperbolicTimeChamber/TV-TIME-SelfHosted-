@@ -11,8 +11,9 @@ export async function ensureCatalog(
   uid: string,
   apiKey: string,
   matches: ImportMatch[],
-): Promise<Map<number, CatalogShow>> {
-  const catalogMap = new Map<number, CatalogShow>();
+): Promise<Map<string, CatalogShow>> {
+  /** By doc id: TMDB numbers shows and films separately */
+  const catalogMap = new Map<string, CatalogShow>();
   const showIds = matches.map((m) => showDocId(m.tmdbId, m.mediaType));
   const showRefs = showIds.map((id) => db.doc(`shows/${id}`));
   const existingDocs: FirebaseFirestore.DocumentSnapshot[] = [];
@@ -33,14 +34,16 @@ export async function ensureCatalog(
 
   // Existing docs: one batched trackedBy write each (already read above) instead of a transaction
   const trackedByWrites: DocWrite[] = [];
-  const catalogTasks = matches.map((m) => async () => {
+  // Two entries of a file can be the same title: each is added to trackedBy (and counted) once
+  const titles = new Map(matches.map((m) => [showDocId(m.tmdbId, m.mediaType), m]));
+  const catalogTasks = [...titles.values()].map((m) => async () => {
     const showId = showDocId(m.tmdbId, m.mediaType);
     const showRef = db.doc(`shows/${showId}`);
 
     // Fast path: catalog exists — use it, just add to trackedBy
     const existing = existingCatalog.get(showId);
     if (existing) {
-      catalogMap.set(m.tmdbId, existing);
+      catalogMap.set(showId, existing);
       const trackedBy = existingTrackedBy.get(showId) ?? [];
       if (trackedBy.includes(uid)) return;
       if (trackedBy.length >= TRACKED_BY_LIMIT) {
@@ -60,7 +63,7 @@ export async function ensureCatalog(
 
     // Slow path: fetch from TMDB and create catalog doc
     const showData = await fetchShowFromTMDB(apiKey, m.tmdbId, m.mediaType);
-    catalogMap.set(m.tmdbId, showData);
+    catalogMap.set(showId, showData);
 
     let created = false;
     await db.runTransaction(async (tx) => {

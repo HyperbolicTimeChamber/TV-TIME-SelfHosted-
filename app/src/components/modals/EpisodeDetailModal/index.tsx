@@ -368,57 +368,65 @@ export default function EpisodeDetailModal({
 					: undefined;
 
 			return (
-				<Card3DWrapper index={index} scrollX={scrollX} cardW={cardW} snap={snap}>
-					<Pressable onPress={() => {}}>
-						<EpisodeCard
-							cardW={cardW}
-							cardHeight={cardHeight}
-							onBottomLayout={onBottomLayout}
-							tmdbId={tmdbId}
-							ep={item}
-							showTitle={showTitle}
-							showPosterPath={showPosterPath}
-							showBackdropPath={showBackdropPath}
-							isWatched={isWatched}
-							watchCount={wc}
-							isLoaded={!!item.loaded}
-							isMarking={markingKey === key}
-							// Not aired yet: nothing to watch
-							readOnly={readOnly || (!!item.airDate && item.airDate > todayStr())}
-							markLabel={markWatchedLabel(runBase)}
-							onMarkWatched={() => handleMark(item)}
-							onUnwatch={() => {
-								if (!requireOnline()) return;
-								setMarkingKey(key);
-								onUnmarkWatched(tmdbId, item.season, item.episode).finally(() => {
-									setLocalWatched((prev) => {
-										const n = new Map(prev);
-										const count = n.get(key) ?? 1;
-										if (count <= 1) {
-											n.delete(key);
-										} else {
-											n.set(key, count - 1);
-										}
-										return n;
+				<Card3DWrapper
+					index={index}
+					scrollX={scrollX}
+					cardW={cardW}
+					snap={snap}
+					renderCard={(layer) => (
+						<Pressable onPress={() => {}}>
+							<EpisodeCard
+								{...layer}
+								cardW={cardW}
+								cardHeight={cardHeight}
+								// Only the real card is measured, scrolled and pulled down
+								onBottomLayout={layer.copy ? undefined : onBottomLayout}
+								tmdbId={tmdbId}
+								ep={item}
+								showTitle={showTitle}
+								showPosterPath={showPosterPath}
+								showBackdropPath={showBackdropPath}
+								isWatched={isWatched}
+								watchCount={wc}
+								isLoaded={!!item.loaded}
+								isMarking={markingKey === key}
+								// Not aired yet: nothing to watch
+								readOnly={readOnly || (!!item.airDate && item.airDate > todayStr())}
+								markLabel={markWatchedLabel(runBase)}
+								onMarkWatched={() => handleMark(item)}
+								onUnwatch={() => {
+									if (!requireOnline()) return;
+									setMarkingKey(key);
+									onUnmarkWatched(tmdbId, item.season, item.episode).finally(() => {
+										setLocalWatched((prev) => {
+											const n = new Map(prev);
+											const count = n.get(key) ?? 1;
+											if (count <= 1) {
+												n.delete(key);
+											} else {
+												n.set(key, count - 1);
+											}
+											return n;
+										});
+										setMarkingKey(null);
 									});
-									setMarkingKey(null);
-								});
-							}}
-							onRewatch={() => {
-								if (!requireOnline()) return;
-								setMarkingKey(key);
-								onMarkWatched(tmdbId, item.season, item.episode, item.runtime).finally(() => {
-									setLocalWatched((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1));
-									setMarkingKey(null);
-								});
-							}}
-							onSkip={onSkip}
-							onShowPress={onShowPress}
-							closePan={panRef}
-							onDescriptionScroll={onDescriptionScroll}
-						/>
-					</Pressable>
-				</Card3DWrapper>
+								}}
+								onRewatch={() => {
+									if (!requireOnline()) return;
+									setMarkingKey(key);
+									onMarkWatched(tmdbId, item.season, item.episode, item.runtime).finally(() => {
+										setLocalWatched((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1));
+										setMarkingKey(null);
+									});
+								}}
+								onSkip={onSkip}
+								onShowPress={onShowPress}
+								closePan={layer.copy ? undefined : panRef}
+								onDescriptionScroll={layer.copy ? undefined : onDescriptionScroll}
+							/>
+						</Pressable>
+					)}
+				/>
 			);
 		},
 		[

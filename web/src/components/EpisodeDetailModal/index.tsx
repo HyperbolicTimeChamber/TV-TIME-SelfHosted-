@@ -10,6 +10,13 @@ import { colors } from "../../theme/index";
 import EpisodeCard from "./EpisodeCard";
 import { markWatchedLabel } from "@app/utils/format";
 import { carouselRunBase } from "@app/utils/trackingAdvance";
+import {
+	SIDE_BLUR,
+	SIDE_GAP,
+	SIDE_ROTATE_DEG,
+	SIDE_SCALE,
+	depthOf,
+} from "@app/utils/carouselDepth";
 import { todayStr } from "@app/utils/todayStr";
 import { requireOnline } from "@app/utils/requireOnline";
 import { epKey } from "./helpers";
@@ -20,12 +27,12 @@ import { useSwipeDownClose } from "../../hooks/useSwipeDownClose";
 // readOnly (no watch buttons): logged-out visitors and the Calendar
 type Props = EpisodeDetailModalProps;
 
-const SIDE_SCALE = 0.88;
-const SIDE_ROTATE_DEG = 12;
+/** A side card's move towards the centre (app sideShift, with the card's CSS width) */
+const SIDE_SHIFT = `(var(--card-w) * ${(1 - SIDE_SCALE) / 2} - ${SIDE_GAP}px)`;
 
 /**
  * Swipeable episode carousel (app EpisodeDetailModal): scroll-snap on touch,
- * arrows/keys on desktop, 3D-tilted side cards, seasons loaded lazily.
+ * arrows/keys on desktop, side cards smaller, tilted and blurred, seasons loaded lazily.
  */
 export default function EpisodeDetailModal({
 	visible,
@@ -271,22 +278,29 @@ export default function EpisodeDetailModal({
 							{enrichedEps.map((ep, index) => {
 								const key = epKey(ep.season, ep.episode);
 								const wc = localWatched.get(key) ?? 0;
-								const d = Math.max(-1, Math.min(1, index - scrollPos));
+								const distance = index - scrollPos;
+								const depth = depthOf(distance);
+								const side = Math.sign(distance);
+								// Wide screens show cards beyond the neighbours: each closes up the gaps before it too
+								const steps = depth + 2 * Math.max(0, Math.abs(distance) - 1);
+								const blur = depth * SIDE_BLUR;
 								const isCurrentNext =
 									currentNextEpisode?.season === ep.season &&
 									currentNextEpisode?.episode === ep.episode;
 								return (
 									<div key={key} className={styles.slide}>
 										<div
-											className={`${styles.cardWrapper} ${index !== activeIndex ? styles.sideCard : ""} [transform:perspective(900px)_rotateY(var(--ry))_scale(var(--sc))]`}
+											className={`${styles.cardWrapper} ${index !== activeIndex ? styles.sideCard : ""} ${blur > 0.1 ? styles.blurred : ""} [transform:perspective(900px)_translateX(var(--tx))_rotateY(var(--ry))_scale(var(--sc))]`}
 											onClick={(e) => {
 												e.stopPropagation();
 												// Side card: bring it to the centre instead of acting on it
 												if (index !== activeIndex) scrollTo(index);
 											}}
 											style={cssVars({
-												"--ry": `${-d * SIDE_ROTATE_DEG}deg`,
-												"--sc": 1 - Math.abs(d) * (1 - SIDE_SCALE),
+												"--tx": `calc(${-side * steps} * ${SIDE_SHIFT})`,
+												"--ry": `${-side * depth * SIDE_ROTATE_DEG}deg`,
+												"--sc": 1 - depth * (1 - SIDE_SCALE),
+												"--blur": `${blur}px`,
 											})}
 										>
 											<EpisodeCard

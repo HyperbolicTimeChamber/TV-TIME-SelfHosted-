@@ -3,6 +3,7 @@ import { DISPLAY_NAME_MAX } from "@app/enums";
 import { useLocalProfile, useLocalProfileStore } from "@app/stores/localProfileStore";
 import { cleanDisplayName, displayNameOf } from "@app/utils/localProfile";
 import { useAppSelector } from "../../store";
+import { SettingsSection } from "./SettingsParts";
 import styles from "./styles/SettingsPlaceholder.module.scss";
 
 /** Settings -> Profile -> Name (app NameSection): what the profile calls you, kept in this browser */
@@ -26,8 +27,7 @@ export default function NameSection() {
 	};
 
 	return (
-		<section className={styles.section}>
-			<h2 className={styles.sectionTitle}>Name</h2>
+		<SettingsSection title="Name">
 			<div className={styles.nameBody}>
 				<form className={styles.nameRow} onSubmit={submit}>
 					<input
@@ -49,6 +49,6 @@ export default function NameSection() {
 					</button>
 				)}
 			</div>
-		</section>
+		</SettingsSection>
 	);
 }

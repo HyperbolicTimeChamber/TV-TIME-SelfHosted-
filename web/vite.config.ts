@@ -91,15 +91,15 @@ export default defineConfig(({ mode }) => {
 			proxy: { "/api/tmdb": { target: env.VITE_WEB_BASE_URL, changeOrigin: true } },
 		},
 		build: {
-			// firebase + antd vendor chunks are ~600kB raw / ~185kB gzip each, cached long-term
+			// firebase vendor chunk is ~650kB raw / ~190kB gzip, cached long-term
 			chunkSizeWarningLimit: 700,
 			rolldownOptions: {
 				output: {
-					// Long-lived vendor chunks: app deploys don't bust the big libraries
+					// Long-lived vendor chunks: app deploys don't bust the big libraries. None for antd: one
+					// group puts every component any screen uses into the first load
 					codeSplitting: {
 						groups: [
 							{ name: "firebase", test: /node_modules[\\/](@firebase|firebase)[\\/]/ },
-							{ name: "antd", test: /node_modules[\\/](antd|@ant-design|rc-|@rc-component)/ },
 							{ name: "react", test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
 						],
 					},
@@ -107,7 +107,6 @@ export default defineConfig(({ mode }) => {
 			},
 		},
 		test: {
-			environment: "jsdom",
 			// Placeholder Firebase web config: tests never use real project values (CI has
 			// no .env.local), and getAuth() throws on an empty API key at import time
 			env: {
@@ -120,9 +119,47 @@ export default defineConfig(({ mode }) => {
 				VITE_FIREBASE_MEASUREMENT_ID: "",
 			},
 			globals: true,
-			setupFiles: ["./tests/setup.ts"],
-			include: ["tests/**/*.test.{ts,tsx}"],
 			css: false,
+			// One VM context per file: isolated like a process, without starting one per file
+			pool: "vmThreads",
+			projects: [
+				{
+					// Plain logic (.test.ts): no fake browser
+					extends: true,
+					test: {
+						name: "unit",
+						environment: "node",
+						include: ["tests/**/*.test.ts"],
+						exclude: ["tests/emulator/**"],
+						setupFiles: ["./tests/setup/offline.ts"],
+					},
+				},
+				{
+					// Components, hooks and screens (.test.tsx)
+					extends: true,
+					test: {
+						name: "dom",
+						environment: "jsdom",
+						// antd as one file instead of hundreds, loaded anew by every test file
+						deps: { optimizer: { client: { enabled: true, include: ["antd"] } } },
+						include: ["tests/**/*.test.tsx"],
+						exclude: ["tests/emulator/**"],
+						setupFiles: ["./tests/setup/dom.ts", "./tests/setup/offline.ts"],
+					},
+				},
+				{
+					// Needs the Firebase emulators: npm run test:emulator (repo root)
+					extends: true,
+					test: {
+						name: "emulator",
+						environment: "jsdom",
+						include: ["tests/emulator/**/*.test.{ts,tsx}"],
+						setupFiles: ["./tests/setup/dom.ts"],
+						pool: "forks",
+						fileParallelism: false,
+					},
+				},
+			],
 		},
 	};
 });

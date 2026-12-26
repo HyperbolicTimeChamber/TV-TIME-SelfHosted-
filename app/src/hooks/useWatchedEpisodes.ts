@@ -22,6 +22,7 @@ import {
 	type HistoryPage,
 } from "./watchedHistoryCache";
 import { WatchedEpisode, QueryKey } from "../types";
+import { historyRows } from "../utils/watchedHistory";
 
 export const WATCHED_EPISODES_PAGE_SIZE = 5;
 
@@ -92,7 +93,7 @@ export function useWatchedEpisodes(userId: string | undefined, tmdbShowId?: numb
 		staleTime: allTitles ? Infinity : 5 * 60 * 1000,
 	});
 
-	const loaded = useMemo(() => data?.pages.flatMap((p) => p.episodes), [data]);
+	const loaded = useMemo(() => data && historyRows(data.pages.map((p) => p.episodes)), [data]);
 	const episodes = loaded ?? [];
 	useSaveHistory(CacheKey.WATCHED_EPISODES_HISTORY, userId, allTitles, loaded, !!hasNextPage, WATCHED_EPISODES_PAGE_SIZE);
 

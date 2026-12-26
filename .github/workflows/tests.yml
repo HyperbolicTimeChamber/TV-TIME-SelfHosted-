@@ -1,0 +1,75 @@
+name: Tests
+
+# Pull requests: only the tests the change can affect, plus the Firebase emulator tests.
+# The staging / production workflows still run every unit test before they build.
+on:
+  pull_request:
+    branches: [development, staging, main]
+    paths:
+      - "app/**"
+      - "web/**"
+      - "functions/**"
+      - "scripts/unit-tests.mjs"
+      - "firebase.json"
+      - "firestore.rules"
+      - "package.json"
+      - ".github/workflows/tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: ${{ matrix.package }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [app, functions, web]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Affected-only needs the history back to the target branch
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.package }}/package-lock.json
+      - run: npm ci
+      - name: Affected tests
+        run: npm test -- --changed "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
+
+  emulator:
+    name: Firebase emulators
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: functions
+      - run: npm install --global firebase-tools@14
+      - run: npm run test:emulator

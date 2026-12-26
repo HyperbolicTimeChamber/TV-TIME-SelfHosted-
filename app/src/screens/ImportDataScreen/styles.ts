@@ -28,6 +28,8 @@ export const importStyles = themedStyles(() => StyleSheet.create({
 	previewYear: { ...typography.caption, textAlign: "center", marginTop: spacing.xs },
 	previewText: { ...typography.body, color: colors.textSecondary, marginTop: spacing.lg, lineHeight: 21 },
 	candidatePicked: { borderColor: colors.accent },
+	screen: { flex: 1, backgroundColor: colors.background },
+	headerOver: { position: "absolute", left: 0, right: 0 },
 	centered: {
 		flex: 1,
 		backgroundColor: colors.background,

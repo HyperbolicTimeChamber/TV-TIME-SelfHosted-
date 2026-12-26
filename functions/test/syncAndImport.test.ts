@@ -98,7 +98,7 @@ test("import stores next episode name and air date", async () => {
         ],
       },
     ],
-    new Map([[1, cat]]),
+    new Map([["tv_1", cat]]),
     new Set(),
   );
   const t = writes.find((w) => w.ref.path === "users/u/tracking/tv_1")!.data;

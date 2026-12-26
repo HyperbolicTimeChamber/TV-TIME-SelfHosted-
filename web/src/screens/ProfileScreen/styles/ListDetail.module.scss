@@ -407,15 +407,41 @@
 	padding: 0 16px;
 }
 
+/* A picked-up row (useDragLift): the shadow is its own layer, so growing it only fades and scales */
+.lift {
+	position: relative;
+
+	/* Held with a mouse on a picture: the browser would drag the image instead of the row */
+	img {
+		pointer-events: none;
+	}
+}
+
+.liftShadow {
+	position: absolute;
+	inset: 0;
+	border-radius: 10px;
+	pointer-events: none;
+	/* Dark on the rows below, and a light halo (a dark shadow alone vanishes on the black page) */
+	box-shadow:
+		0 16px 28px rgba(0, 0, 0, 0.7),
+		0 0 26px color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+.reorderItem {
+	position: relative;
+	margin-bottom: 8px;
+	list-style: none;
+}
+
 .reorderRow {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 12px;
 	padding: 8px 12px;
-	margin-bottom: 8px;
 	background: var(--surface);
 	border-radius: 10px;
-	list-style: none;
 }
 
 .reorderPoster {

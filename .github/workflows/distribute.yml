@@ -38,10 +38,16 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: |
-            app/package-lock.json
-            functions/package-lock.json
+
+      # Not setup-node's `cache: npm`: it restores only on an exact lockfile match, and every release
+      # changes the version in the lockfile, so most builds downloaded everything again
+      - name: Cache npm downloads
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm
+          key: npm-staging-${{ runner.os }}-${{ hashFiles('app/package-lock.json', 'functions/package-lock.json') }}
+          restore-keys: |
+            npm-staging-${{ runner.os }}-
 
       # ── Java (Gradle / Android build) ──
       - name: Setup Java
@@ -105,9 +111,44 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          # Not the generated android/*.gradle: it holds versionCode, so every build saved ~2 GB anew
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/package-lock.json', 'app/patches/**', 'app/plugins/**', '.github/workflows/distribute.yml') }}
           restore-keys: |
             gradle-${{ runner.os }}-
+
+      # Reuses the outputs of unchanged Java / Kotlin / lint / dex tasks between runs (kept in the
+      # Gradle cache above; the JS bundle and C++ are not cacheable this way)
+      - name: Turn on the Gradle build cache
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.caching=true" >> ~/.gradle/gradle.properties
+
+      # ── C++ compile cache (the longest part of the build; Gradle cannot cache it) ──
+      - name: Cache C++ compiles
+        uses: actions/cache@v5
+        with:
+          path: ~/.ccache
+          key: ccache-${{ runner.os }}-${{ hashFiles('app/package-lock.json', 'app/patches/**', 'app/plugins/**', '.github/workflows/distribute.yml') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-
+
+      # The build goes on without ccache if it can't be installed. compiler_check: the NDK is
+      # installed afresh each run, so the default (compiler file time) would never hit.
+      # Sources using precompiled headers stay uncached: no `sloppiness`, on purpose
+      - name: Set up ccache
+        run: |
+          if command -v ccache >/dev/null || sudo apt-get install -y -q ccache || { sudo apt-get update -q && sudo apt-get install -y -q ccache; }; then
+            {
+              echo "CCACHE_DIR=$HOME/.ccache"
+              echo "CCACHE_COMPILERCHECK=%compiler% --version"
+              echo "CCACHE_MAXSIZE=1500M"
+              echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+              echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+            } >> "$GITHUB_ENV"
+            CCACHE_DIR="$HOME/.ccache" ccache --zero-stats
+          else
+            echo "::warning::ccache not installed, compiling C++ without it"
+          fi
 
       # ── Keystore ──
       - name: Decode keystore
@@ -176,6 +217,9 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT_JSON_PATH: /tmp/firebase-sa.json
           RELEASE_NOTES: ${{ steps.notes.outputs.release_notes }}
           FIREBASE_TESTER_GROUPS: alpha-channel
+
+      - name: C++ cache statistics
+        run: ccache --show-stats --verbose || true
 
       # ── GitHub Release with the APK (the in-app updater downloads it from here) ──
       - name: Prepare APK

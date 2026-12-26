@@ -63,3 +63,17 @@ test("catalogChanges: gone and too-big shows are dropped once", () => {
 	assert.deepEqual(after.dropped, []);
 	assert.equal(big.counter.times, 1);
 });
+
+test("catalogChanges: content is compared, also when its length stays the same", () => {
+	const cache = new Map<string, CatalogShow | null>([["tv_1", show("A").value]]);
+	// As restored at launch: the saved object and the length of the stored text
+	const saved = new Map<string, SavedCatalog>([
+		["tv_1", { show: cache.get("tv_1")!, length: '{"title":"A"}'.length }],
+	]);
+	assert.equal(catalogChanges(cache, saved, 1000).changed.size, 0);
+
+	cache.set("tv_1", show("A").value);
+	assert.equal(catalogChanges(cache, saved, 1000).changed.size, 0);
+	cache.set("tv_1", show("B").value);
+	assert.deepEqual([...catalogChanges(cache, saved, 1000).changed], [["tv_1", '{"title":"B"}']]);
+});

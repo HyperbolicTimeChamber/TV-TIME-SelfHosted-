@@ -36,6 +36,8 @@ export type ProfileStackParamList = {
 	Appearance: undefined;
 	Notifications: undefined;
 	NotificationTitles: undefined;
+	NotificationSummaries: undefined;
+	QuietHours: undefined;
 	ProfilePrefs: undefined;
 	HomePrefs: undefined;
 	CalendarPrefs: undefined;

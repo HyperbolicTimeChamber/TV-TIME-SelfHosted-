@@ -6,13 +6,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
-import ReorderableList, { type ReorderableListReorderEvent } from "react-native-reorderable-list";
+import ReorderableList, {
+	type ReorderableListDragStartEvent,
+	type ReorderableListIndexChangeEvent,
+	type ReorderableListReorderEvent,
+} from "react-native-reorderable-list";
 import { useAuthStore } from "../../stores";
 import { useCustomLists, useCustomListView } from "../../hooks";
 import { CircleButtonTone, CustomListView, Route } from "../../enums";
 import { MediaType, type CustomListItem, type ProfileStackParamList } from "../../types";
 import { AddToListSheet, ConfirmModal, ListNameModal } from "../../components";
 import type { ShowDrawerAction } from "../../components/ShowDrawer";
+import { DragLiftProvider, LIFT_CELL_ANIMATIONS, useDragLiftList } from "../../components/DragLift";
 import { CircleBackButton } from "../../components/CircleButton";
 import ListMenuSheet from "./ListMenuSheet";
 import { shareListsExport } from "../../services/customListsFiles";
@@ -123,6 +128,21 @@ export function ListDetailView({
 		if (!loading && !list && !beside) goBack();
 	}, [loading, list, goBack, beside]);
 	useEffect(() => onReordering?.(reordering), [reordering, onReordering]);
+	const { lift, panGesture, onLift, onMove, onDrop } = useDragLiftList();
+	const onDragStart = useCallback(
+		(e: ReorderableListDragStartEvent) => {
+			"worklet";
+			onLift(e.index);
+		},
+		[onLift],
+	);
+	const onIndexChange = useCallback(
+		(e: ReorderableListIndexChangeEvent) => {
+			"worklet";
+			onMove(e.index);
+		},
+		[onMove],
+	);
 
 	const emptyArtWidth = Math.min(width * 0.6, 260);
 
@@ -279,16 +299,25 @@ export function ListDetailView({
 					</Text>
 				</TouchableOpacity>
 			) : reordering ? (
-				<ReorderableList
-					data={draft}
-					// The library also asks about the slot just past the end while a drag settles: no item there
-					keyExtractor={(item, index) =>
-						item ? `${item.mediaType}_${item.tmdbId}` : `slot_${index}`
-					}
-					onReorder={onReorder}
-					renderItem={({ item }) => (item ? <ReorderRow item={item} /> : null)}
-					contentContainerStyle={styles.reorderContent}
-				/>
+				<DragLiftProvider value={lift}>
+					<ReorderableList
+						data={draft}
+						panGesture={panGesture}
+						cellAnimations={LIFT_CELL_ANIMATIONS}
+						onDragStart={onDragStart}
+						onIndexChange={onIndexChange}
+						onDragEnd={onDrop}
+						// The library also asks about the slot just past the end while a drag settles: no item there
+						keyExtractor={(item, index) =>
+							item ? `${item.mediaType}_${item.tmdbId}` : `slot_${index}`
+						}
+						onReorder={onReorder}
+						renderItem={({ item, index }) =>
+							item ? <ReorderRow item={item} index={index} /> : null
+						}
+						contentContainerStyle={styles.reorderContent}
+					/>
+				</DragLiftProvider>
 			) : (
 				// Cards fade out under the header instead of being cut at its edge (the Lists page's topFade)
 				<View style={styles.listArea}>

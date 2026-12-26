@@ -9,6 +9,7 @@ import {
 // Drawer buttons: gesture-handler Pressables (BottomSheet's first-tap fix)
 import { Pressable } from "react-native-gesture-handler";
 import AnimatedModal from "./AnimatedModal";
+import HoldToConfirm from "../HoldToConfirm";
 import SlideToConfirm from "../SlideToConfirm";
 import BottomSheet, { SHEET_HANDLE_BLOCK, SHEET_RADIUS } from "./BottomSheet";
 import { ModalBackdrop } from "./ModalArt";
@@ -44,7 +45,7 @@ interface Props {
 	imageAtTop?: boolean;
 	/** No title (the image / hint say it all) */
 	hideTitle?: boolean;
-	/** No Cancel button (tapping outside still closes). Drawers never have one: pulling them down
+	/** No Cancel (tapping outside still closes). Drawers never have one: pulling them down
 	 *  or tapping outside cancels */
 	hideCancel?: boolean;
 	/** A bottom drawer instead of a centred popup (the banner confirms: backdrop art on top) */
@@ -54,10 +55,15 @@ interface Props {
 	question?: string;
 	/** Drawer only: one slide-to-confirm bar ("Slide to Pause") in place of the buttons */
 	slideLabel?: string;
+	/** Popup only: the confirm answer has to be held ("Hold to Delete"), for what can't be undone */
+	holdLabel?: string;
 	onClose: () => void;
 }
 
-/** Every confirm / choice popup: title, image, hint, one or two actions, outlined Cancel */
+/** Longest answer that still fits half the popup */
+const BESIDE_MAX_CHARS = 16;
+
+/** Every confirm / choice popup: title, image, hint, then the answers along its bottom edge, split by hairlines */
 export default function ConfirmModal({
 	visible,
 	title,
@@ -83,6 +89,7 @@ export default function ConfirmModal({
 	drawer = false,
 	question,
 	slideLabel,
+	holdLabel,
 	onClose,
 }: Props) {
 	const screenW = usePaneWidth();
@@ -119,6 +126,30 @@ export default function ConfirmModal({
 	// Photo art: up to the popup's top edge, the title on its own top shade
 	const photo = isValidElement(image) && image.type === ModalBackdrop;
 	const atTop = (imageAtTop || photo) && image != null;
+	// Two answers sit side by side; more of them (or a long one) go under each other
+	const choices = [secondaryLabel && onSecondary, tertiaryLabel && onTertiary].some(Boolean);
+	const beside =
+		!choices && !hideCancel && (holdLabel ?? confirmLabel).length <= BESIDE_MAX_CHARS;
+	const action = (label: string, onPress: () => void, fill: string, busy = false) => {
+		// As words the brand red reads as a warning: a harmless answer is plain
+		const color = fill === colors.primary ? colors.text : fill;
+		return (
+		<TouchableOpacity
+			style={[styles.action, beside && label !== leadLabel && styles.actionHalf, loading && !busy && styles.actionOff]}
+			onPress={onPress}
+			disabled={loading}
+			accessibilityRole="button"
+		>
+			{busy ? (
+				<ActivityIndicator size="small" color={color} />
+			) : (
+				<Text style={[styles.actionText, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+					{label}
+				</Text>
+			)}
+		</TouchableOpacity>
+		);
+	};
 	return (
 		<AnimatedModal
 			visible={visible}
@@ -146,65 +177,22 @@ export default function ConfirmModal({
 				)}
 				{hint ? <Text style={styles.hint}>{hint}</Text> : null}
 				{error ? <Text style={styles.error}>{error}</Text> : null}
-				{leadLabel && onLead && (
-					<TouchableOpacity
-						style={[
-							styles.button,
-							leadColor && { backgroundColor: leadColor },
-							loading && { opacity: 0.6 },
-						]}
-						onPress={onLead}
-						disabled={loading}
-					>
-						<Text style={styles.buttonText}>{leadLabel}</Text>
-					</TouchableOpacity>
-				)}
-				<TouchableOpacity
-					style={[
-						styles.button,
-						leadLabel && onLead && { marginTop: spacing.sm },
-						confirmColor && { backgroundColor: confirmColor },
-						loading && { opacity: 0.6 },
-					]}
-					onPress={onConfirm}
-					disabled={loading}
-				>
-					{loading ? (
-						<ActivityIndicator size="small" color={colors.onPrimary} />
-					) : (
-						<Text style={styles.buttonText}>{confirmLabel}</Text>
-					)}
-				</TouchableOpacity>
-				{secondaryLabel && onSecondary && (
-					<TouchableOpacity
-						style={[
-							styles.button,
-							styles.secondary,
-							secondaryColor && { backgroundColor: secondaryColor },
-							loading && { opacity: 0.6 },
-						]}
-						onPress={onSecondary}
-						disabled={loading}
-					>
-						<Text style={[styles.buttonText, !secondaryColor && styles.buttonTextNeutral]}>
-							{secondaryLabel}
-						</Text>
-					</TouchableOpacity>
-				)}
-				{tertiaryLabel && onTertiary && (
-					<TouchableOpacity
-						style={[styles.button, styles.secondary, loading && { opacity: 0.6 }]}
-						onPress={onTertiary}
-						disabled={loading}
-					>
-						<Text style={[styles.buttonText, styles.buttonTextNeutral]}>{tertiaryLabel}</Text>
-					</TouchableOpacity>
-				)}
-				{!loading && !hideCancel && (
-					<TouchableOpacity style={styles.cancelButton} onPress={onClose}>
-						<Text style={[styles.buttonText, styles.buttonTextNeutral]}>{cancelLabel}</Text>
-					</TouchableOpacity>
-				)}
+				<View style={styles.actions}>
+					{leadLabel && onLead ? action(leadLabel, onLead, leadColor ?? colors.primary) : null}
+					<View style={beside ? styles.actionsBeside : undefined}>
+						{holdLabel ? (
+							<HoldToConfirm label={holdLabel} onConfirm={onConfirm} loading={loading} />
+						) : (
+							action(confirmLabel, onConfirm, confirmColor ?? colors.destructiveRed, loading)
+						)}
+						{secondaryLabel && onSecondary
+							? action(secondaryLabel, onSecondary, secondaryColor ?? colors.text)
+							: null}
+						{tertiaryLabel && onTertiary ? action(tertiaryLabel, onTertiary, colors.text) : null}
+						{!hideCancel && beside ? <View style={styles.actionSplit} /> : null}
+						{!hideCancel && action(cancelLabel, onClose, colors.text)}
+					</View>
+				</View>
 			</View>
 		</AnimatedModal>
 	);
@@ -261,7 +249,26 @@ const styles = themedStyles(() => StyleSheet.create({
 		borderRadius: 8,
 		alignItems: "center",
 	},
-	// Neutral fill so it reads apart from the outlined Cancel
+	// Along the popup's bottom edge, out over its padding
+	actions: { marginHorizontal: -spacing.lg, marginBottom: -spacing.lg },
+	actionsBeside: {
+		flexDirection: "row",
+		borderTopWidth: StyleSheet.hairlineWidth,
+		borderTopColor: colors.border,
+	},
+	action: {
+		height: 52,
+		alignItems: "center",
+		justifyContent: "center",
+		paddingHorizontal: spacing.sm,
+		borderTopWidth: StyleSheet.hairlineWidth,
+		borderTopColor: colors.border,
+	},
+	actionHalf: { flex: 1, borderTopWidth: 0 },
+	actionSplit: { width: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+	actionOff: { opacity: 0.4 },
+	actionText: { ...typography.subtitle, fontSize: 15 },
+	// Neutral fill, beside the coloured one
 	secondary: {
 		backgroundColor: colors.surfaceLight,
 		marginTop: spacing.sm,
@@ -311,17 +318,9 @@ const styles = themedStyles(() => StyleSheet.create({
 		justifyContent: "center",
 	},
 	drawerButtonText: { fontSize: 16 },
-	cancelButton: {
-		paddingVertical: spacing.md,
-		borderRadius: 8,
-		alignItems: "center",
-		borderWidth: 1.5,
-		borderColor: colors.text,
-		marginTop: spacing.sm,
-	},
 }));
 
-type DrawerProps = Omit<Props, "drawer" | "imageAtTop"> & {
+type DrawerProps = Omit<Props, "drawer" | "imageAtTop" | "holdLabel"> & {
 	confirmLabel: string;
 	cancelLabel: string;
 	/** The drawer's content width — a banner fills it */

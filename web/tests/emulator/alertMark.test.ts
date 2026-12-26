@@ -2,7 +2,7 @@
 /**
  * "Mark watched" on an alert, against the Firebase emulators with the real firestore.rules: the app's own
  * service code, made-up accounts and shows. Skipped unless the emulators run:
- *   npm run test:alert-mark   (repo root)
+ *   npm run test:emulator   (repo root)
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword, signOut } from "firebase/auth";
