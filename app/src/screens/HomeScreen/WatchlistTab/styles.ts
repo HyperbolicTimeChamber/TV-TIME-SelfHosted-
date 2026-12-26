@@ -1,5 +1,6 @@
 import { StyleSheet } from "react-native";
 import { colors, spacing, themedStyles } from "../../../theme";
+import { PULL_ROOM } from "../../../utils/pullForOlder";
 
 export const styles = themedStyles(() => StyleSheet.create({
 	list: {
@@ -7,7 +8,9 @@ export const styles = themedStyles(() => StyleSheet.create({
 		backgroundColor: colors.background,
 	},
 	listContent: {
-		paddingVertical: spacing.sm,
+		// Room to pull into for older rows (utils/pullForOlder); the list opens and rests below it
+		paddingTop: PULL_ROOM + spacing.sm,
+		paddingBottom: spacing.sm,
 	},
 	center: {
 		flex: 1,

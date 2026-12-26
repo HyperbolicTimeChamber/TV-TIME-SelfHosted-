@@ -8,9 +8,15 @@ import type { CalendarEpisode } from "../../useCalendarScreen";
 import { UpcomingEpisode, MediaType, ShowDrawerData, CarouselEpisode } from "../../../types";
 import { todayStr } from "../../../utils";
 import { sortByAirTime } from "../../../utils/airTime";
+import { uniqueRows } from "../../../utils/uniqueRows";
 
 export type ListItem =
 	{ type: "header"; date: string } | { type: "episode"; episode: UpcomingEpisode };
+
+export const upcomingRowKey = (item: ListItem) =>
+	item.type === "header"
+		? `header_${item.date}`
+		: `ep_${item.episode.tmdbShowId}_S${item.episode.season}E${item.episode.episode}`;
 
 /**
  * Upcoming tab state + actions (past-days queue + upcoming list, episode modal,
@@ -60,7 +66,8 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 				result.push({ type: "episode", episode: ep });
 			}
 		}
-		return result;
+		// The past-days queue and the live list can hold the same episode (its date moved): the live one stays
+		return uniqueRows(result, upcomingRowKey);
 	}, [episodes]);
 
 	// Open scrolled to today (past days sit above)
