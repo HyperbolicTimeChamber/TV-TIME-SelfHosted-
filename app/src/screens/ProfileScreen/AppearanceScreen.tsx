@@ -4,11 +4,9 @@ import {
 	Pressable,
 	View,
 	Text,
-	ScrollView,
 	StyleSheet,
 	TouchableOpacity,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
 	colors,
 	spacing,
@@ -22,10 +20,10 @@ import type { ThemePrefs } from "../../theme";
 import { Section } from "./NotificationControls";
 import ThemePreview from "./ThemePreview";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
+import SettingsScroll from "./SettingsScroll";
 
 /** Theme (dark / light / system) and accent color. Applies at once: the app remounts on the change */
 export default function AppearanceScreen() {
-	const { top } = useSafeAreaInsets();
 	// This screen remounts with the rest of the tree, so reading the live prefs is enough
 	const prefs = getActiveThemePrefs();
 	// The option being applied: the whole app remounts on the change, which holds the JS thread
@@ -42,7 +40,7 @@ export default function AppearanceScreen() {
 
 	return (
 		<SettingsFrame style={styles.container}>
-			<ScrollView style={{ paddingTop: top }}>
+			<SettingsScroll>
 				<SettingsHeader title="Appearance" />
 
 				<Section title="Preview">
@@ -94,7 +92,7 @@ export default function AppearanceScreen() {
 						))}
 					</View>
 				</Section>
-			</ScrollView>
+			</SettingsScroll>
 		</SettingsFrame>
 	);
 }

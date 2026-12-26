@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, AppState, Platform } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View, Text, StyleSheet, AppState, Platform } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Notifications from "expo-notifications";
@@ -8,6 +7,7 @@ import * as Battery from "expo-battery";
 import * as IntentLauncher from "expo-intent-launcher";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
+import SettingsScroll from "./SettingsScroll";
 import { ProfileStackParamList, Route } from "../../types";
 import {
 	AlertPriority,
@@ -36,7 +36,7 @@ import OptionsSheet, { type SheetOption } from "../../components/modals/OptionsS
 import {
 	Choices,
 	Detail,
-	HourStepper,
+	HourRow,
 	LinkRow,
 	NumberSlider,
 	Row,
@@ -110,7 +110,6 @@ const when = (ms: number) => `${dayLabel(localDate(ms))}, ${clockLabel(ms)}`;
 
 /** Settings → Notifications: per-device alert settings (saved on this device, no network) + what blocks them */
 export default function NotificationsScreen() {
-	const { top } = useSafeAreaInsets();
 	const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
 	const { prefs, edit, reset: resetPrefs } = useNotifyPrefs();
 	const [permissionDenied, setPermissionDenied] = useState(false);
@@ -197,7 +196,7 @@ export default function NotificationsScreen() {
 
 	return (
 		<SettingsFrame style={styles.container}>
-			<ScrollView style={{ paddingTop: top }} contentContainerStyle={styles.scrollContent}>
+			<SettingsScroll>
 				<SettingsHeader title="Notifications" />
 
 				{permissionDenied || batteryRestricted ? (
@@ -274,7 +273,7 @@ export default function NotificationsScreen() {
 				{/* Presets */}
 				<Section title="Quick setup">
 					<Collapse open={!custom}>
-						<Detail own first hint={preset === NotifyPreset.CUSTOM ? "Pick one to replace your own mix" : PRESET_LABELS[preset].hint}>
+						<Detail own first note={preset === NotifyPreset.CUSTOM ? "Pick one to replace your own mix" : PRESET_LABELS[preset].hint}>
 							<Choices
 								options={PRESET_OPTIONS}
 								value={preset === NotifyPreset.CUSTOM ? null : preset}
@@ -451,8 +450,11 @@ export default function NotificationsScreen() {
 					<Detail own label="On the lock screen">
 						<Choices options={VISIBILITY_OPTIONS} value={prefs.look.visibility} onChange={(v) => edit((p) => void (p.look.visibility = v))} />
 					</Detail>
-					<SwitchRow label="Sound" value={prefs.look.sound} onChange={(v) => edit((p) => void (p.look.sound = v))} />
-					<SwitchRow label="Vibration" value={prefs.look.vibrate} onChange={(v) => edit((p) => void (p.look.vibrate = v))} />
+					{/* Android keeps a Silent alert quiet whatever these say */}
+					<Collapse open={prefs.look.priority !== AlertPriority.LOW}>
+						<SwitchRow label="Sound" value={prefs.look.sound} onChange={(v) => edit((p) => void (p.look.sound = v))} />
+						<SwitchRow label="Vibration" value={prefs.look.vibrate} onChange={(v) => edit((p) => void (p.look.vibrate = v))} />
+					</Collapse>
 					<Row label="Send a test alert" onPress={openPicker}>
 						<View style={styles.textWrap}>
 							<Text style={styles.rowText}>Send a test alert</Text>
@@ -473,9 +475,7 @@ export default function NotificationsScreen() {
 					/>
 					<Collapse open={advanced}>
 						<View style={styles.advanced}>
-							<Detail own first inline label="Alerts with only a date" hint="Episodes without an exact air time, movie releases and reminders">
-								<HourStepper label="Default alert time" value={prefs.timing.defaultHour} onChange={(v) => edit((p) => void (p.timing.defaultHour = v))} />
-							</Detail>
+							<HourRow own first label="Alerts with only a date" hint="Episodes without an exact air time, movie releases and reminders" value={prefs.timing.defaultHour} onChange={(v) => edit((p) => void (p.timing.defaultHour = v))} />
 							<Detail own label="Plan ahead" unit="days" hint="How far in advance alerts are scheduled">
 								<NumberSlider
 									label="Plan ahead days"
@@ -526,7 +526,7 @@ export default function NotificationsScreen() {
 					</Row>
 				</Section>
 				<Text style={styles.footer}>{NOTIFICATIONS_FOOTER}</Text>
-			</ScrollView>
+			</SettingsScroll>
 
 			<ConfirmModal
 				visible={resetOpen}
@@ -562,7 +562,6 @@ export default function NotificationsScreen() {
 const styles = themedStyles(() =>
 	StyleSheet.create({
 		container: { flex: 1, backgroundColor: colors.background },
-		scrollContent: { paddingBottom: spacing.xl },
 		textWrap: { flex: 1 },
 		advanced: { borderTopWidth: 1, borderTopColor: colors.border },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },

@@ -7,6 +7,8 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 /** Settings sliders (TickSlider, app + web): the knob holding the value, and the track's height */
 export const SLIDER_KNOB = 32;
 export const SLIDER_TRACK = 18;
+/** The knob under a finger: this much bigger, so it shows around the fingertip */
+export const SLIDER_KNOB_GROW = 1.3;
 /** A press this far outside the knob still grabs it (it then moves from where it is, not to the finger) */
 export const SLIDER_GRAB_SLOP = 6;
 

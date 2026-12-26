@@ -13,6 +13,7 @@ import {
 	parseNotifyPrefs,
 	presetOf,
 	summariesSummary,
+	weekdaysLabel,
 	type NotifyPrefs,
 } from "../src/utils/notifyConfig";
 import {
@@ -364,4 +365,10 @@ test("the lead slider runs from on time to an hour, on every value the old choic
 	assert.equal(min * LEAD_STEP_MIN, 0);
 	assert.equal(max * LEAD_STEP_MIN, 60);
 	for (const saved of [0, 15, 30, 60]) assert.equal(saved % LEAD_STEP_MIN, 0);
+});
+
+test("weekdays are named in the week's order", () => {
+	assert.equal(weekdaysLabel([2, 1]), "Every Mon, Tue");
+	assert.equal(weekdaysLabel([0]), "Every Sun");
+	assert.equal(weekdaysLabel([6, 5, 4, 3, 2, 1, 0]), "Every day");
 });

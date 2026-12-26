@@ -1,4 +1,4 @@
-import { SheetCollapse } from "../../components/BottomSheet";
+import Collapse from "../../components/Collapse";
 import TickSlider from "../../components/TickSlider";
 import { CALENDAR_LOAD_STEP } from "@app/enums";
 import { useAppPrefsStore } from "@app/stores/appPrefsStore";
@@ -21,7 +21,7 @@ export default function CalendarPrefsScreen() {
 					checked={enabled}
 					onChange={(calendarEnabled) => update({ calendarEnabled })}
 				/>
-				<SheetCollapse open={enabled}>
+				<Collapse open={enabled}>
 					<div className={styles.slider}>
 						<span className={styles.rowText}>
 							Load ahead <span className={styles.sliderUnit}>(days)</span>
@@ -41,7 +41,7 @@ export default function CalendarPrefsScreen() {
 							words={loadDaysLabel(days)}
 						/>
 					</div>
-				</SheetCollapse>
+				</Collapse>
 			</SettingsSection>
 		</SettingsPage>
 	);
