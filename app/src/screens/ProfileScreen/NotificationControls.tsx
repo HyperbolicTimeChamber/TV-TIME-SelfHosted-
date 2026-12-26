@@ -2,13 +2,14 @@ import React, { type ComponentProps } from "react";
 import { Pressable, View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import AccordionArrow from "../../components/AccordionArrow";
+import SlidingTabs from "../../components/SlidingTabs";
 import SquashSwitch from "../../components/SquashSwitch";
 import TickSlider from "../../components/TickSlider";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { DAY_NAMES, type NumberLimit } from "../../utils/notifyConfig";
 import { unitLabel } from "../../utils/sliderMath";
 
-/** Building blocks of the settings pages: a card, switch rows, chip pickers, sliders, an hour stepper */
+/** Building blocks of the settings pages: a card, switch rows, one-line choices, sliders, an hour stepper */
 
 /** "9 am", "12 pm", "midnight" */
 export function hourLabel(hour: number): string {
@@ -151,110 +152,104 @@ export function SwitchRow({
 }
 
 /**
- * A detail under a switch: label on top, its control below, indented as a child of the row above.
- * `flush`: it stands on its own, in line with the card's title. `unit`: what its slider counts, after the label
+ * A setting with its control below. Under a switch it belongs to that row; `own`: a row of its own, with the divider
+ * above unless `first`. No `label` when the card's title already says it. `unit`: what its slider counts, after the
+ * label. `inline`: a small control beside the label
  */
 export function Detail({
 	label,
 	unit,
 	hint,
-	flush,
+	own,
+	first,
+	inline,
 	children,
 }: {
-	label: string;
+	label?: string;
 	unit?: string;
 	hint?: string;
-	flush?: boolean;
+	own?: boolean;
+	first?: boolean;
+	inline?: boolean;
 	children: React.ReactNode;
 }) {
-	return (
-		<View style={[styles.detail, flush && styles.detailFlush]}>
-			<Text style={styles.detailLabel}>
-				{label}
-				{unit ? <Text style={styles.detailUnit}> ({unit})</Text> : null}
-			</Text>
+	const words = (
+		<>
+			{label ? (
+				<Text style={own ? styles.rowText : styles.detailLabel}>
+					{label}
+					{unit ? <Text style={styles.detailUnit}> ({unit})</Text> : null}
+				</Text>
+			) : null}
 			{hint ? <Text style={styles.hint}>{hint}</Text> : null}
-			<View style={styles.detailControl}>{children}</View>
+		</>
+	);
+	return (
+		<View style={[styles.detail, own && styles.detailOwn, own && !first && styles.rowDivider, inline && styles.detailInline]}>
+			{inline ? <View style={styles.textWrap}>{words}</View> : words}
+			<View style={!inline && (label || hint) ? styles.detailControl : null}>{children}</View>
 		</View>
 	);
 }
 
-function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-	return (
-		<TouchableOpacity
-			style={[styles.chip, selected && styles.chipOn]}
-			onPress={onPress}
-			activeOpacity={0.7}
-			accessibilityRole="button"
-			accessibilityState={{ selected }}
-			accessibilityLabel={label}
-		>
-			<Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
-		</TouchableOpacity>
-	);
-}
-
-/** One choice of several */
-export function Chips<T extends string | number>({
+/** One choice of a few, in one line: the pill glides to the pick (Search's TV / Movies tabs) */
+export function Choices<T extends string | number>({
 	options,
 	value,
 	onChange,
 }: {
 	options: { value: T; label: string }[];
+	/** null: none picked yet */
 	value: T | null;
 	onChange: (value: T) => void;
 }) {
 	return (
-		<View style={styles.chips}>
-			{options.map((o) => (
-				<Chip key={String(o.value)} label={o.label} selected={o.value === value} onPress={() => onChange(o.value)} />
-			))}
-		</View>
-	);
-}
-
-/** Any number of choices; at least `min` stay selected */
-export function MultiChips<T extends string | number>({
-	options,
-	value,
-	onChange,
-	min = 0,
-}: {
-	options: { value: T; label: string }[];
-	value: T[];
-	onChange: (value: T[]) => void;
-	min?: number;
-}) {
-	return (
-		<View style={styles.chips}>
-			{options.map((o) => {
-				const selected = value.includes(o.value);
-				return (
-					<Chip
-						key={String(o.value)}
-						label={o.label}
-						selected={selected}
-						onPress={() => {
-							if (selected && value.length <= min) return;
-							onChange(selected ? value.filter((v) => v !== o.value) : [...value, o.value]);
-						}}
-					/>
-				);
-			})}
-		</View>
+		<SlidingTabs
+			style={styles.choices}
+			tabs={options.map((o) => ({ key: String(o.value), label: o.label }))}
+			activeKey={value === null ? "" : String(value)}
+			onTabPress={(key) => {
+				const picked = options.find((o) => String(o.value) === key);
+				if (picked && picked.value !== value) onChange(picked.value);
+			}}
+		/>
 	);
 }
 
 const DAY_OPTIONS = DAY_NAMES.map((label, value) => ({ value, label }));
 
 /** One weekday */
-export function WeekdayChips({ value, onChange }: { value: number; onChange: (day: number) => void }) {
-	return <Chips options={DAY_OPTIONS} value={value} onChange={onChange} />;
+export function WeekdayChoice({ value, onChange }: { value: number; onChange: (day: number) => void }) {
+	return <Choices options={DAY_OPTIONS} value={value} onChange={onChange} />;
 }
 
-/** Several weekdays (at least one) */
-export function WeekdaysChips({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
-	return <MultiChips options={DAY_OPTIONS} value={value} onChange={onChange} min={1} />;
+/** Several weekdays (at least one), in the look of `Choices` */
+export function WeekdaysChoice({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
+	return (
+		<View style={styles.days}>
+			{DAY_OPTIONS.map((day) => {
+				const selected = value.includes(day.value);
+				return (
+					<TouchableOpacity
+						key={day.value}
+						style={[styles.day, selected && styles.dayOn]}
+						onPress={() => {
+							if (selected && value.length === 1) return;
+							onChange(selected ? value.filter((v) => v !== day.value) : [...value, day.value]);
+						}}
+						activeOpacity={0.7}
+						accessibilityRole="checkbox"
+						accessibilityState={{ checked: selected }}
+						accessibilityLabel={day.label}
+					>
+						<Text allowFontScaling={false} style={[styles.dayText, selected && styles.dayTextOn]}>
+							{day.label}
+						</Text>
+					</TouchableOpacity>
+				);
+			})}
+		</View>
+	);
 }
 
 /** A whole-number slider. `unit` words the value for a screen reader ("day" → "5 days"), `zero` words 0 ("No limit") */
@@ -347,25 +342,25 @@ const styles = themedStyles(() =>
 		textWrap: { flex: 1 },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },
 		hint: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
-		detail: {
-			paddingHorizontal: spacing.md,
-			paddingBottom: spacing.md,
-			paddingLeft: spacing.xl,
-		},
-		detailFlush: { paddingLeft: spacing.md, paddingTop: spacing.md },
+		detail: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+		detailOwn: { paddingTop: spacing.md },
+		detailInline: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 		detailLabel: { ...typography.caption, color: colors.text },
 		detailUnit: { color: colors.textMuted },
-		detailControl: { marginTop: spacing.xs },
-		chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, paddingRight: spacing.md },
-		chip: {
-			paddingHorizontal: spacing.md,
-			paddingVertical: 7,
-			borderRadius: 16,
-			backgroundColor: colors.border,
+		detailControl: { marginTop: spacing.sm },
+		// The tabs' own bar (Search) folds away: only the track, on the card
+		choices: { backgroundColor: "transparent", borderTopWidth: 0, paddingHorizontal: 0, paddingVertical: 0 },
+		days: {
+			flexDirection: "row",
+			gap: 2,
+			padding: 3,
+			borderRadius: 14,
+			backgroundColor: colors.surfaceLight,
 		},
-		chipOn: { backgroundColor: colors.primary },
-		chipText: { ...typography.caption, color: colors.text },
-		chipTextOn: { color: colors.onPrimary, fontWeight: "700" },
+		day: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", borderRadius: 11 },
+		dayOn: { backgroundColor: colors.primary },
+		dayText: { ...typography.caption, fontWeight: "600", color: colors.textSecondary },
+		dayTextOn: { color: colors.onPrimary },
 		stepper: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 		stepButton: {
 			width: 34,

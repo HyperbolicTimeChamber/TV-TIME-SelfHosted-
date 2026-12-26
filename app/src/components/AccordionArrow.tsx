@@ -121,10 +121,16 @@ export function useAccordion(
 
 /**
  * A part of a page that opens and closes on the accordion's beat, pushing what is below it. Its content mounts when
- * it opens and is measured before anything moves: started at once, a slow first render swallowed half the animation
+ * it opens and is measured before anything moves: started at once, a slow first render swallowed half the animation.
+ * Closing, it keeps what it last showed: the change that closes it often empties it too
  */
 export function Collapse({ open, children }: Readonly<{ open: boolean; children: ReactNode }>) {
 	const [mounted, setMounted] = useState(open);
+	// Open from the start: laid out as any view until it first closes, so the page doesn't jump on its first frame
+	const [untouched, setUntouched] = useState(open);
+	if (untouched && !open) setUntouched(false);
+	const [shown, setShown] = useState(children);
+	if (open && shown !== children) setShown(children);
 	const progress = useSharedValue(open ? 1 : 0);
 	const contentH = useSharedValue(0);
 	const measured = useRef(false);
@@ -147,14 +153,14 @@ export function Collapse({ open, children }: Readonly<{ open: boolean; children:
 		});
 	}, [open, progress, unmount]);
 	const box = useAnimatedStyle(() => ({
-		height: progress.value * contentH.value,
+		height: progress.value === 1 && contentH.value === 0 ? undefined : progress.value * contentH.value,
 		opacity: progress.value,
 	}));
 	if (!mounted) return null;
 	return (
 		<Reanimated.View style={[collapse.box, box]}>
 			<View
-				style={collapse.content}
+				style={!untouched && collapse.content}
 				onLayout={(e: LayoutChangeEvent) => {
 					contentH.value = e.nativeEvent.layout.height;
 					if (measured.current) return;
@@ -162,7 +168,7 @@ export function Collapse({ open, children }: Readonly<{ open: boolean; children:
 					if (wantsOpen.current) progress.value = withTiming(1, { duration: ACCORDION_MS });
 				}}
 			>
-				{children}
+				{open ? children : shown}
 			</View>
 		</Reanimated.View>
 	);

@@ -3,6 +3,7 @@ import { CALENDAR_LOAD_STEP } from "../../enums";
 import { useAppPrefsStore } from "../../stores/appPrefsStore";
 import { SWITCH_SETTLED_MS } from "../../utils/squashSwitch";
 import { CALENDAR_LOAD_LIMIT, loadDaysLabel } from "../../utils/appPrefs";
+import { Collapse } from "../../components/AccordionArrow";
 import SettingsPage from "./SettingsPage";
 import TickSlider from "../../components/TickSlider";
 import { Detail, Section, SwitchRow } from "./NotificationControls";
@@ -33,7 +34,7 @@ export default function CalendarPrefsScreen() {
 	};
 	return (
 		<SettingsPage title="Calendar">
-			<Section title="Page">
+			<Section>
 				<SwitchRow
 					first
 					label="Show Calendar"
@@ -41,11 +42,8 @@ export default function CalendarPrefsScreen() {
 					value={enabled}
 					onChange={flip}
 				/>
-			</Section>
-			{enabled && (
-				<Section title="Data">
+				<Collapse open={enabled}>
 					<Detail
-						flush
 						label="Load ahead"
 						unit="days"
 						hint={
@@ -64,8 +62,8 @@ export default function CalendarPrefsScreen() {
 							words={loadDaysLabel(days)}
 						/>
 					</Detail>
-				</Section>
-			)}
+				</Collapse>
+			</Section>
 		</SettingsPage>
 	);
 }

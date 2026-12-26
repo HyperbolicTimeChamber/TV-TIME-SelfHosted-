@@ -348,3 +348,11 @@ test("the summaries row names the one that is on, or counts them", () => {
 	assert.equal(summariesSummary(only("dailyDigest")), "Daily digest");
 	assert.equal(summariesSummary(only("weeklyDigest", "nudge")), "2 on");
 });
+
+test("Quick setup's Custom switch is saved, off for settings saved before it, and no preset changes it", () => {
+	assert.equal(parseNotifyPrefs(JSON.stringify({ soloOnly: true })).customMix, false);
+	const custom: NotifyPrefs = { ...DEFAULT_NOTIFY_PREFS, customMix: true };
+	assert.equal(parseNotifyPrefs(JSON.stringify(custom)).customMix, true);
+	assert.equal(presetOf(custom), NotifyPreset.BALANCED);
+	assert.equal(applyPreset(custom, NotifyPreset.ESSENTIAL).customMix, true);
+});
