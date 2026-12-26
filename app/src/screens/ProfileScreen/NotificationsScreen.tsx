@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, AppState, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -15,22 +15,20 @@ import {
 	LockVisibility,
 	NotifyPreset,
 	PictureStyle,
-	QuietMode,
 } from "../../enums";
 import { NOTIFICATIONS_FOOTER } from "../../utils/settingsOptions";
 import {
 	applyPreset,
-	DEFAULT_NOTIFY_PREFS,
 	LEAD_MINUTES,
 	LIMITS,
 	PRESET_LABELS,
 	localDate,
 	presetOf,
 	snoozedUntil,
-	type NotifyPrefs,
+	summariesSummary,
 } from "../../utils/notifyConfig";
 import { clockLabel, dayLabel } from "../../utils/notifyEvents";
-import { loadNotifyPrefs, saveNotifyPrefs } from "../../services/notifyPrefs";
+import { useNotifyPrefs } from "../../hooks/useNotifyPrefs";
 import { buildSampleAlerts, sendSampleAlert, type SampleAlert } from "../../services/airingScheduler";
 import ConfirmModal from "../../components/modals/ConfirmModal";
 import OptionsSheet, { type SheetOption } from "../../components/modals/OptionsSheet";
@@ -38,12 +36,12 @@ import {
 	Chips,
 	Detail,
 	HourStepper,
+	LinkRow,
 	NumberSlider,
 	Row,
 	Section,
 	SwitchRow,
-	WeekdayChips,
-	WeekdaysChips,
+	hourLabel,
 } from "./NotificationControls";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -98,16 +96,6 @@ const LEAD_OPTIONS = LEAD_MINUTES.map((value) => ({
 	value,
 	label: value === 0 ? "At air time" : value === 60 ? "1 hour before" : `${value} min before`,
 }));
-const QUIET_MODE_OPTIONS = [
-	{ value: QuietMode.DEFER, label: "Hold till morning" },
-	{ value: QuietMode.IMPORTANT, label: "Let big ones through" },
-	{ value: QuietMode.DROP, label: "Skip them" },
-];
-const QUIET_MODE_HINTS: Record<QuietMode, string> = {
-	[QuietMode.DEFER]: "Overnight alerts wait and arrive together",
-	[QuietMode.IMPORTANT]: "Premieres, finales and movie releases still arrive; the rest wait",
-	[QuietMode.DROP]: "Alerts that land in quiet hours are never sent",
-};
 const PICTURE_OPTIONS = [
 	{ value: PictureStyle.RICH, label: "With picture" },
 	{ value: PictureStyle.PLAIN, label: "Text only" },
@@ -123,8 +111,6 @@ const VISIBILITY_OPTIONS = [
 	{ value: LockVisibility.SECRET, label: "Hide it" },
 ];
 
-const deepCopy = (p: NotifyPrefs): NotifyPrefs => JSON.parse(JSON.stringify(p));
-
 /** Date + hour of a snooze end, e.g. "Fri 20 Nov, 8:00 pm" */
 const when = (ms: number) => `${dayLabel(localDate(ms))}, ${clockLabel(ms)}`;
 
@@ -132,14 +118,10 @@ const when = (ms: number) => `${dayLabel(localDate(ms))}, ${clockLabel(ms)}`;
 export default function NotificationsScreen() {
 	const { top } = useSafeAreaInsets();
 	const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
-	const [prefs, setPrefs] = useState<NotifyPrefs>(DEFAULT_NOTIFY_PREFS);
+	const { prefs, edit, reset: resetPrefs } = useNotifyPrefs();
 	const [permissionDenied, setPermissionDenied] = useState(false);
 	const [batteryRestricted, setBatteryRestricted] = useState(false);
 	const [testMessage, setTestMessage] = useState("");
-
-	useEffect(() => {
-		loadNotifyPrefs().then(setPrefs);
-	}, []);
 
 	// What blocks alerts: re-read on return from the system settings
 	const checkStatus = useCallback(async () => {
@@ -156,28 +138,6 @@ export default function NotificationsScreen() {
 		});
 		return () => sub.remove();
 	}, [checkStatus]);
-
-	// The latest edit is saved a moment after the last change (a slider drag changes it many times a second);
-	// leaving the screen saves what is pending
-	const pending = useRef<NotifyPrefs | null>(null);
-	const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const flush = useCallback(() => {
-		if (saveTimer.current) clearTimeout(saveTimer.current);
-		saveTimer.current = null;
-		if (pending.current) saveNotifyPrefs(pending.current).catch(() => {});
-		pending.current = null;
-	}, []);
-	useEffect(() => flush, [flush]);
-
-	/** Edits a copy, shows it at once and saves it (the scheduler re-plans a moment later) */
-	const edit = (change: (next: NotifyPrefs) => void) => {
-		const next = deepCopy(prefs);
-		change(next);
-		setPrefs(next);
-		pending.current = next;
-		if (saveTimer.current) clearTimeout(saveTimer.current);
-		saveTimer.current = setTimeout(flush, 350);
-	};
 
 	const now = Date.now();
 	const snoozedTo = snoozedUntil(prefs, now);
@@ -221,12 +181,10 @@ export default function NotificationsScreen() {
 		setTestMessage(ok ? `Sent “${sample.label}”. It should appear in a moment.` : "Couldn't send: check that notifications are allowed for Watchloom.");
 	};
 
+	const [advanced, setAdvanced] = useState(false);
 	const [resetOpen, setResetOpen] = useState(false);
 	const reset = () => {
-		const next = deepCopy(DEFAULT_NOTIFY_PREFS);
-		setPrefs(next);
-		pending.current = next;
-		flush();
+		resetPrefs();
 		setResetOpen(false);
 	};
 
@@ -301,7 +259,7 @@ export default function NotificationsScreen() {
 
 				{/* Presets */}
 				<Section title="Quick setup">
-					<Detail label="Pick a starting point" hint={PRESET_LABELS[preset].hint}>
+					<Detail flush label="Pick a starting point" hint={PRESET_LABELS[preset].hint}>
 						<Chips
 							options={PRESET_OPTIONS}
 							value={preset}
@@ -422,160 +380,35 @@ export default function NotificationsScreen() {
 					) : null}
 				</Section>
 
-				{/* Summaries and reminders */}
-				<Section title="Summaries & reminders">
-					<SwitchRow
+				{/* Titles */}
+				<Section title="Titles & timing">
+					<LinkRow
 						first
-						label="Weekly digest"
-						hint="What is coming up in the days ahead"
-						value={prefs.weeklyDigest.on}
-						onChange={(v) => edit((p) => void (p.weeklyDigest.on = v))}
+						icon="film-outline"
+						label="Choose titles"
+						hint={titlesHint}
+						opens
+						onPress={() => navigation.navigate(Route.NOTIFICATION_TITLES)}
 					/>
-					{prefs.weeklyDigest.on ? (
-						<>
-							<Detail label="Day">
-								<WeekdayChips value={prefs.weeklyDigest.weekday} onChange={(v) => edit((p) => void (p.weeklyDigest.weekday = v))} />
-							</Detail>
-							<Detail label="Time">
-								<HourStepper label="Weekly digest time" value={prefs.weeklyDigest.hour} onChange={(v) => edit((p) => void (p.weeklyDigest.hour = v))} />
-							</Detail>
-							<Detail label="Covers the next" unit="days">
-								<NumberSlider
-									label="Weekly digest covers days"
-									value={prefs.weeklyDigest.windowDays}
-									limit={LIMITS.windowDays}
-									unit="day"
-									onChange={(v) => edit((p) => void (p.weeklyDigest.windowDays = v))}
-								/>
-							</Detail>
-						</>
-					) : null}
-					<SwitchRow
-						label="Daily digest"
-						hint="One morning alert listing what airs today"
-						value={prefs.dailyDigest.on}
-						onChange={(v) => edit((p) => void (p.dailyDigest.on = v))}
+					<LinkRow
+						icon="calendar-outline"
+						label="Summaries & reminders"
+						value={summariesSummary(prefs)}
+						opens
+						onPress={() => navigation.navigate(Route.NOTIFICATION_SUMMARIES)}
 					/>
-					{prefs.dailyDigest.on ? (
-						<Detail label="Time">
-							<HourStepper label="Daily digest time" value={prefs.dailyDigest.hour} onChange={(v) => edit((p) => void (p.dailyDigest.hour = v))} />
-						</Detail>
-					) : null}
-					<SwitchRow
-						label="Catch-up reminder"
-						hint="A weekly count of episodes you haven't watched yet"
-						value={prefs.backlog.on}
-						onChange={(v) => edit((p) => void (p.backlog.on = v))}
-					/>
-					{prefs.backlog.on ? (
-						<>
-							<Detail label="Day">
-								<WeekdayChips value={prefs.backlog.weekday} onChange={(v) => edit((p) => void (p.backlog.weekday = v))} />
-							</Detail>
-							<Detail label="Time">
-								<HourStepper label="Catch-up time" value={prefs.backlog.hour} onChange={(v) => edit((p) => void (p.backlog.hour = v))} />
-							</Detail>
-						</>
-					) : null}
-					<SwitchRow
-						label="Reopen reminder"
-						hint="A nudge after a while without opening Watchloom"
-						value={prefs.nudge.on}
-						onChange={(v) => edit((p) => void (p.nudge.on = v))}
-					/>
-					{prefs.nudge.on ? (
-						<Detail label="After" unit="days">
-							<NumberSlider
-								label="Reopen reminder after days"
-								value={prefs.nudge.days}
-								limit={LIMITS.nudgeDays}
-								unit="day"
-								onChange={(v) => edit((p) => void (p.nudge.days = v))}
-							/>
-						</Detail>
-					) : null}
-				</Section>
-
-				{/* Quiet hours */}
-				<Section title="Quiet hours">
-					<SwitchRow
-						first
+					<LinkRow
+						icon="moon-outline"
 						label="Quiet hours"
-						hint={prefs.quiet.on ? QUIET_MODE_HINTS[prefs.quiet.mode] : "Alerts arrive whenever they happen"}
-						value={prefs.quiet.on}
-						onChange={(v) => edit((p) => void (p.quiet.on = v))}
+						value={prefs.quiet.on ? `${hourLabel(prefs.quiet.startHour)} – ${hourLabel(prefs.quiet.endHour)}` : "Off"}
+						opens
+						onPress={() => navigation.navigate(Route.QUIET_HOURS)}
 					/>
-					{prefs.quiet.on ? (
-						<>
-							<Detail label="From">
-								<HourStepper label="Quiet hours start" value={prefs.quiet.startHour} onChange={(v) => edit((p) => void (p.quiet.startHour = v))} />
-							</Detail>
-							<Detail label="Until">
-								<HourStepper label="Quiet hours end" value={prefs.quiet.endHour} onChange={(v) => edit((p) => void (p.quiet.endHour = v))} />
-							</Detail>
-							<Detail label="Held alerts arrive at">
-								<HourStepper label="Morning alert time" value={prefs.quiet.morningHour} onChange={(v) => edit((p) => void (p.quiet.morningHour = v))} />
-							</Detail>
-							<Detail label="On these days">
-								<WeekdaysChips value={prefs.quiet.days} onChange={(v) => edit((p) => void (p.quiet.days = v))} />
-							</Detail>
-							<Detail label="During quiet hours">
-								<Chips options={QUIET_MODE_OPTIONS} value={prefs.quiet.mode} onChange={(v) => edit((p) => void (p.quiet.mode = v))} />
-							</Detail>
-						</>
-					) : null}
-				</Section>
-
-				{/* Timing and grouping */}
-				<Section title="Timing & grouping">
-					<Detail label="Alerts with only a date arrive at" hint="Episodes without an exact air time, movie releases and reminders">
-						<HourStepper label="Default alert time" value={prefs.timing.defaultHour} onChange={(v) => edit((p) => void (p.timing.defaultHour = v))} />
-					</Detail>
-					<Detail label="Plan ahead" unit="days" hint="How far in advance alerts are scheduled">
-						<NumberSlider
-							label="Plan ahead days"
-							value={prefs.timing.horizonDays}
-							limit={LIMITS.horizonDays}
-							unit="day"
-							onChange={(v) => edit((p) => void (p.timing.horizonDays = v))}
-						/>
-					</Detail>
-					<Detail label="Most alerts per day" hint="Extras fold into one alert. 0 = no limit">
-						<NumberSlider
-							label="Most alerts per day"
-							value={prefs.timing.maxPerDay}
-							limit={LIMITS.maxPerDay}
-							unit="alert"
-							zero="No limit"
-							onChange={(v) => edit((p) => void (p.timing.maxPerDay = v))}
-						/>
-					</Detail>
-					<SwitchRow
-						label="Group overnight alerts"
-						hint="Several shows held by quiet hours arrive as one"
-						value={prefs.grouping.overnight}
-						onChange={(v) => edit((p) => void (p.grouping.overnight = v))}
-					/>
-					<SwitchRow
-						label="Combine episodes of one show"
-						hint="Off: every episode gets its own alert"
-						value={prefs.grouping.combineEpisodes}
-						onChange={(v) => edit((p) => void (p.grouping.combineEpisodes = v))}
-					/>
-					<Detail label="Rows in an expanded alert">
-						<NumberSlider
-							label="Rows in an expanded alert"
-							value={prefs.grouping.maxRows}
-							limit={LIMITS.maxRows}
-							unit="row"
-							onChange={(v) => edit((p) => void (p.grouping.maxRows = v))}
-						/>
-					</Detail>
 				</Section>
 
 				{/* Look and sound */}
 				<Section title="Look & sound">
-					<Detail label="Alert style" hint="Text only also saves a little data">
+					<Detail flush label="Alert style" hint="Text only also saves a little data">
 						<Chips options={PICTURE_OPTIONS} value={prefs.look.picture} onChange={(v) => edit((p) => void (p.look.picture = v))} />
 					</Detail>
 					<SwitchRow
@@ -584,10 +417,10 @@ export default function NotificationsScreen() {
 						value={prefs.look.spoilerSafe}
 						onChange={(v) => edit((p) => void (p.look.spoilerSafe = v))}
 					/>
-					<Detail label="How it appears">
+					<Detail flush label="How it appears">
 						<Chips options={PRIORITY_OPTIONS} value={prefs.look.priority} onChange={(v) => edit((p) => void (p.look.priority = v))} />
 					</Detail>
-					<Detail label="On the lock screen">
+					<Detail flush label="On the lock screen">
 						<Chips options={VISIBILITY_OPTIONS} value={prefs.look.visibility} onChange={(v) => edit((p) => void (p.look.visibility = v))} />
 					</Detail>
 					<SwitchRow label="Sound" value={prefs.look.sound} onChange={(v) => edit((p) => void (p.look.sound = v))} />
@@ -600,15 +433,63 @@ export default function NotificationsScreen() {
 					</Row>
 				</Section>
 
-				{/* Titles */}
-				<Section title="Titles">
-					<Row first label="Muted and chosen titles" onPress={() => navigation.navigate(Route.NOTIFICATION_TITLES)}>
-						<View style={styles.textWrap}>
-							<Text style={styles.rowText}>Choose titles</Text>
-							<Text style={styles.rowHint}>{titlesHint}</Text>
+				{/* Rarely changed: closed until asked for */}
+				<Section title="More">
+					<LinkRow
+						first
+						icon="options-outline"
+						label="Advanced"
+						hint="Default time, planning, daily limit and grouping"
+						expanded={advanced}
+						onPress={() => setAdvanced((open) => !open)}
+					/>
+					{advanced ? (
+						<View style={styles.advanced}>
+							<Detail flush label="Alerts with only a date arrive at" hint="Episodes without an exact air time, movie releases and reminders">
+								<HourStepper label="Default alert time" value={prefs.timing.defaultHour} onChange={(v) => edit((p) => void (p.timing.defaultHour = v))} />
+							</Detail>
+							<Detail flush label="Plan ahead" unit="days" hint="How far in advance alerts are scheduled">
+								<NumberSlider
+									label="Plan ahead days"
+									value={prefs.timing.horizonDays}
+									limit={LIMITS.horizonDays}
+									unit="day"
+									onChange={(v) => edit((p) => void (p.timing.horizonDays = v))}
+								/>
+							</Detail>
+							<Detail flush label="Most alerts per day" hint="Extras fold into one alert. 0 = no limit">
+								<NumberSlider
+									label="Most alerts per day"
+									value={prefs.timing.maxPerDay}
+									limit={LIMITS.maxPerDay}
+									unit="alert"
+									zero="No limit"
+									onChange={(v) => edit((p) => void (p.timing.maxPerDay = v))}
+								/>
+							</Detail>
+							<SwitchRow
+								label="Group overnight alerts"
+								hint="Several shows held by quiet hours arrive as one"
+								value={prefs.grouping.overnight}
+								onChange={(v) => edit((p) => void (p.grouping.overnight = v))}
+							/>
+							<SwitchRow
+								label="Combine episodes of one show"
+								hint="Off: every episode gets its own alert"
+								value={prefs.grouping.combineEpisodes}
+								onChange={(v) => edit((p) => void (p.grouping.combineEpisodes = v))}
+							/>
+							<Detail flush label="Rows in an expanded alert">
+								<NumberSlider
+									label="Rows in an expanded alert"
+									value={prefs.grouping.maxRows}
+									limit={LIMITS.maxRows}
+									unit="row"
+									onChange={(v) => edit((p) => void (p.grouping.maxRows = v))}
+								/>
+							</Detail>
 						</View>
-						<Text style={styles.chevron}>›</Text>
-					</Row>
+					) : null}
 				</Section>
 
 				<Section>
@@ -655,10 +536,10 @@ const styles = themedStyles(() =>
 		container: { flex: 1, backgroundColor: colors.background },
 		scrollContent: { paddingBottom: spacing.xl },
 		textWrap: { flex: 1 },
+		advanced: { borderTopWidth: 1, borderTopColor: colors.border },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },
 		rowTextDanger: { color: colors.destructiveRed },
 		rowHint: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
-		chevron: { ...typography.title, color: colors.textMuted },
 		footer: {
 			...typography.caption,
 			color: colors.textMuted,

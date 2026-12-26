@@ -255,6 +255,26 @@ export function snoozedUntil(prefs: NotifyPrefs, now: number): number {
 	return prefs.pause.on && prefs.pause.until > now ? prefs.pause.until : 0;
 }
 
+/** The alerts' state in a word or two, for the Settings list */
+export function notifySummary(prefs: NotifyPrefs, now: number): string {
+	if (snoozedUntil(prefs, now)) return "Snoozed";
+	if (!anyAlertOn(prefs)) return "Off";
+	const today = localDate(now);
+	if (prefs.vacation.on && prefs.vacation.from <= today && today <= prefs.vacation.to) return "Away";
+	return PRESET_LABELS[presetOf(prefs)].label;
+}
+
+/** Which summaries and reminders are on, for their row: one by name, more by count */
+export function summariesSummary(prefs: NotifyPrefs): string {
+	const on = [
+		prefs.weeklyDigest.on && "Weekly digest",
+		prefs.dailyDigest.on && "Daily digest",
+		prefs.backlog.on && "Catch-up",
+		prefs.nudge.on && "Reopen",
+	].filter((name): name is string => !!name);
+	return on.length === 0 ? "Off" : on.length === 1 ? on[0] : `${on.length} on`;
+}
+
 /** Any alert type on (quiet hours and the look alone send nothing); a pause for good counts as none */
 export function anyAlertOn(prefs: NotifyPrefs): boolean {
 	if (pausedForever(prefs)) return false;

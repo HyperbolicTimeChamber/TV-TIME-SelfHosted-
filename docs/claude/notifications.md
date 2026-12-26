@@ -34,7 +34,7 @@ All settings are one JSON object (`NotifyPrefs`, `app/src/utils/notifyConfig.ts`
 ## Files
 - `app/src/utils/notifyConfig.ts` settings shape, defaults, presets, parsing; `notifyEvents.ts` one-off alert diffing
 - `app/src/utils/airingPlan.ts` pure planner (tests in `app/tests/airingPlan.test.ts`, `notifySettings.test.ts`, `notifyEvents.test.ts`), `airingPush.ts`, `airingReplanSignal.ts`
-- `app/src/screens/ProfileScreen/NotificationsScreen.tsx`, `NotificationTitlesScreen.tsx`, `NotificationControls.tsx`
+- `app/src/screens/ProfileScreen/NotificationsScreen.tsx`, its pages `NotificationTitlesScreen.tsx` / `NotificationSummariesScreen.tsx` / `QuietHoursScreen.tsx` (all edit through `hooks/useNotifyPrefs`, one shared store: a page with its own copy undid another's save), `NotificationControls.tsx`
 - `app/src/services/airingScheduler.ts`, `airingTask.ts`, `titleTopics.ts`, `notifyPrefs.ts`
 - `app/src/services/alertActionTask.ts` (tap → outcome), `alertActions.ts` (the write), `app/src/utils/alertMark.ts` (rules), `app/src/hooks/useAlertMarks.ts` (open app's lists)
 - `app/src/hooks/useAiringReplan.ts`, `app/index.ts` (background handler)

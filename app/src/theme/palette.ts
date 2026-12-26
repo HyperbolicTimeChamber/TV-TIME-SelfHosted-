@@ -46,6 +46,13 @@ export const THEME_OPTIONS: { mode: ThemeMode; label: string }[] = [
 	{ mode: ThemeMode.SYSTEM, label: "System" },
 ];
 
+/** "Dark · Classic", for the Settings list */
+export const themeSummary = (prefs: ThemePrefs) =>
+	[
+		THEME_OPTIONS.find((o) => o.mode === prefs.mode)?.label,
+		ACCENT_OPTIONS.find((o) => o.id === prefs.accent)?.label,
+	].join(" · ");
+
 const DARK = {
 	background: "#000000",
 	surface: "#1A1A1A",

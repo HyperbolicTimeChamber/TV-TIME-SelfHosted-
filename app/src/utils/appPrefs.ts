@@ -39,6 +39,17 @@ export function parseAppPrefs(raw: string | null | undefined): AppPrefs {
 	};
 }
 
+export const HOME_TAB_OPTIONS: { value: HomeStartTab; label: string }[] = [
+	{ value: Route.WATCHLIST, label: "Watch List" },
+	{ value: Route.UPCOMING, label: "Upcoming" },
+];
+
+/** The current values, for the Settings list */
+export const homeSummary = (prefs: AppPrefs) =>
+	HOME_TAB_OPTIONS.find((o) => o.value === prefs.homeTab)?.label;
+export const calendarSummary = (prefs: AppPrefs) =>
+	prefs.calendarEnabled ? loadDaysLabel(prefs.calendarLoadDays) : "Off";
+
 /** The load-ahead slider's steps, each CALENDAR_LOAD_STEP days */
 const LOAD_STEPS = CALENDAR_LOAD_MAX / CALENDAR_LOAD_STEP;
 export const CALENDAR_LOAD_LIMIT = { min: 0, max: LOAD_STEPS, custom: LOAD_STEPS };

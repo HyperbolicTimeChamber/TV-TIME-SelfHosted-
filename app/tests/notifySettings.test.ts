@@ -7,8 +7,10 @@ import { buildAiringPlan, type PlanEpisode, type PlanTitle } from "../src/utils/
 import {
 	applyPreset,
 	DEFAULT_NOTIFY_PREFS,
+	notifySummary,
 	parseNotifyPrefs,
 	presetOf,
+	summariesSummary,
 	type NotifyPrefs,
 } from "../src/utils/notifyConfig";
 import {
@@ -323,4 +325,26 @@ test("horizon and nudge follow their settings", () => {
 	assert.equal(nudge[0]?.fireAt, at("2026-12-11", 9));
 	assert.equal(plan([], prefs((p) => (p.nudge = { on: true, days: 7 })), { lastOpenMs: NOW })[0].fireAt, at("2026-11-23", 9));
 	assert.deepEqual(plan([], prefs((p) => (p.nudge.on = false)), { lastOpenMs: NOW }), []);
+});
+
+test("the Settings list says what alerts are set to: a preset, snoozed, away or off", () => {
+	const prefs = (change: Partial<NotifyPrefs>): NotifyPrefs => ({ ...DEFAULT_NOTIFY_PREFS, ...change });
+	assert.equal(notifySummary(DEFAULT_NOTIFY_PREFS, NOW), "Balanced");
+	assert.equal(notifySummary(prefs({ pause: { on: true, until: NOW + 1000 } }), NOW), "Snoozed");
+	assert.equal(notifySummary(prefs({ pause: { on: true, until: NOW - 1000 } }), NOW), "Balanced");
+	assert.equal(notifySummary(prefs({ pause: { on: true, until: 0 } }), NOW), "Off");
+	const away = { on: true, from: "2026-11-16", to: "2026-11-18" };
+	assert.equal(notifySummary(prefs({ vacation: away }), NOW), "Away");
+	assert.equal(notifySummary(prefs({ vacation: away }), at("2026-11-19", 9)), "Balanced");
+});
+
+test("the summaries row names the one that is on, or counts them", () => {
+	const only = (...on: string[]): NotifyPrefs => {
+		const p: NotifyPrefs = JSON.parse(JSON.stringify(DEFAULT_NOTIFY_PREFS));
+		for (const key of ["weeklyDigest", "dailyDigest", "backlog", "nudge"] as const) p[key].on = on.includes(key);
+		return p;
+	};
+	assert.equal(summariesSummary(only()), "Off");
+	assert.equal(summariesSummary(only("dailyDigest")), "Daily digest");
+	assert.equal(summariesSummary(only("weeklyDigest", "nudge")), "2 on");
 });

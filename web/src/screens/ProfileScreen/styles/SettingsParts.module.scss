@@ -1,0 +1,94 @@
+@use "../../../theme/tokens" as *;
+
+.group {
+	margin: 24px 16px 0;
+}
+
+.title {
+	margin: 0 0 8px;
+	padding: 0 12px;
+	font-size: 12px;
+	font-weight: 400;
+	letter-spacing: 0.8px;
+	text-transform: uppercase;
+	color: var(--text-secondary);
+}
+
+.card {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border-radius: 8px;
+	background: var(--surface);
+
+	/* Rows bring their own divider on top: the first has nothing above it */
+	> :first-child {
+		border-top: none;
+	}
+}
+
+.link {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-height: 52px;
+	padding: 12px;
+	border: none;
+	border-top: 1px solid var(--border);
+	background: none;
+	color: var(--text);
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 0.15s;
+
+	@media (hover: hover) {
+		&:hover:not(:disabled) {
+			background: var(--surface-light);
+		}
+	}
+
+	&:active:not(:disabled) {
+		background: var(--surface-light);
+	}
+
+	&:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+}
+
+.icon {
+	flex-shrink: 0;
+	color: $primary;
+}
+
+.text {
+	flex: 1;
+	min-width: 0;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.hint {
+	display: block;
+	margin-top: 2px;
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--text-muted);
+}
+
+.value {
+	flex-shrink: 1;
+	max-width: 50%;
+	overflow: hidden;
+	font-size: 14px;
+	color: var(--text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chevron {
+	flex-shrink: 0;
+	color: var(--text-muted);
+}

@@ -1,5 +1,6 @@
-import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import React, { type ComponentProps } from "react";
+import { Pressable, View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import SquashSwitch from "../../components/SquashSwitch";
 import TickSlider from "../../components/TickSlider";
 import { colors, spacing, typography, themedStyles } from "../../theme";
@@ -15,16 +16,21 @@ export function hourLabel(hour: number): string {
 	return hour < 12 ? `${hour} am` : `${hour - 12} pm`;
 }
 
+/** A group of settings: its title above, its rows in one card */
 export function Section({ title, children }: { title?: string; children: React.ReactNode }) {
 	return (
-		<View style={styles.section}>
-			{title ? <Text style={styles.sectionTitle}>{title}</Text> : null}
-			{children}
+		<View style={styles.group}>
+			{title ? (
+				<Text style={styles.sectionTitle} accessibilityRole="header">
+					{title}
+				</Text>
+			) : null}
+			<View style={styles.section}>{children}</View>
 		</View>
 	);
 }
 
-/** A card row; `first` drops the divider above it */
+/** A card row, lit while pressed; `first` drops the divider above it */
 export function Row({
 	first,
 	children,
@@ -36,12 +42,80 @@ export function Row({
 	onPress?: () => void;
 	label?: string;
 }) {
-	const body = <View style={[styles.row, !first && styles.rowDivider]}>{children}</View>;
-	if (!onPress) return body;
+	const row = [styles.row, !first && styles.rowDivider];
+	if (!onPress) return <View style={row}>{children}</View>;
 	return (
-		<TouchableOpacity activeOpacity={0.7} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
-			{body}
-		</TouchableOpacity>
+		<Pressable
+			style={({ pressed }) => [row, pressed && styles.rowPressed]}
+			onPress={onPress}
+			// A row around a switch: the switch is what a screen reader finds
+			accessible={!!label}
+			accessibilityRole="button"
+			accessibilityLabel={label}
+		>
+			{children}
+		</Pressable>
+	);
+}
+
+/**
+ * A row that does something: icon, name, a line on what it is, its current value. The chevron means it opens a page;
+ * `expanded` turns it into one that opens and closes more rows
+ */
+export function LinkRow({
+	icon,
+	label,
+	hint,
+	value,
+	onPress,
+	opens = false,
+	expanded,
+	picked,
+	disabled,
+	first,
+}: {
+	icon?: ComponentProps<typeof Ionicons>["name"];
+	label: string;
+	hint?: string;
+	value?: string;
+	onPress: () => void;
+	opens?: boolean;
+	expanded?: boolean;
+	/** Its page shows beside the list (two-page layout) */
+	picked?: boolean;
+	disabled?: boolean;
+	first?: boolean;
+}) {
+	const chevron =
+		expanded !== undefined ? (expanded ? "chevron-up" : "chevron-down") : opens ? "chevron-forward" : null;
+	return (
+		<Pressable
+			style={({ pressed }) => [
+				styles.row,
+				styles.linkRow,
+				!first && styles.rowDivider,
+				(picked || pressed) && styles.rowPressed,
+				disabled && styles.rowOff,
+			]}
+			onPress={onPress}
+			disabled={disabled}
+			accessibilityRole="button"
+			accessibilityLabel={[label, value].filter(Boolean).join(", ")}
+			accessibilityHint={hint}
+			accessibilityState={{ selected: picked, expanded, disabled }}
+		>
+			{icon ? <Ionicons name={icon} size={20} color={colors.primary} /> : null}
+			<View style={styles.textWrap}>
+				<Text style={styles.rowText}>{label}</Text>
+				{hint ? <Text style={styles.hint}>{hint}</Text> : null}
+			</View>
+			{value ? (
+				<Text style={styles.rowValue} numberOfLines={1}>
+					{value}
+				</Text>
+			) : null}
+			{chevron ? <Ionicons name={chevron} size={18} color={colors.textMuted} /> : null}
+		</Pressable>
 	);
 }
 
@@ -59,7 +133,7 @@ export function SwitchRow({
 	first?: boolean;
 }) {
 	return (
-		<Row first={first}>
+		<Row first={first} onPress={() => onChange(!value)}>
 			<View style={styles.textWrap}>
 				<Text style={styles.rowText}>{label}</Text>
 				{hint ? <Text style={styles.hint}>{hint}</Text> : null}
@@ -237,19 +311,19 @@ export function HourStepper({ value, onChange, label }: { value: number; onChang
 
 const styles = themedStyles(() =>
 	StyleSheet.create({
+		group: { marginTop: spacing.xl, marginHorizontal: spacing.lg },
 		section: {
-			marginTop: spacing.lg,
-			marginHorizontal: spacing.lg,
 			backgroundColor: colors.surface,
 			borderRadius: 8,
 			overflow: "hidden",
 		},
 		sectionTitle: {
 			...typography.caption,
-			color: colors.textMuted,
+			color: colors.textSecondary,
+			textTransform: "uppercase",
+			letterSpacing: 0.8,
 			paddingHorizontal: spacing.md,
-			paddingTop: spacing.md,
-			paddingBottom: spacing.xs,
+			marginBottom: spacing.sm,
 		},
 		row: {
 			flexDirection: "row",
@@ -258,6 +332,10 @@ const styles = themedStyles(() =>
 			paddingVertical: spacing.md,
 			paddingHorizontal: spacing.md,
 		},
+		linkRow: { minHeight: 52 },
+		rowPressed: { backgroundColor: colors.surfaceLight },
+		rowOff: { opacity: 0.4 },
+		rowValue: { ...typography.body, color: colors.textSecondary, flexShrink: 1, maxWidth: "50%" },
 		rowDivider: { borderTopWidth: 1, borderTopColor: colors.border },
 		textWrap: { flex: 1 },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },
@@ -267,7 +345,7 @@ const styles = themedStyles(() =>
 			paddingBottom: spacing.md,
 			paddingLeft: spacing.xl,
 		},
-		detailFlush: { paddingLeft: spacing.md, paddingTop: spacing.xs },
+		detailFlush: { paddingLeft: spacing.md, paddingTop: spacing.md },
 		detailLabel: { ...typography.caption, color: colors.text },
 		detailUnit: { color: colors.textMuted },
 		detailControl: { marginTop: spacing.xs },
