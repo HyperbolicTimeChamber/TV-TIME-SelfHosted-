@@ -22,8 +22,16 @@ export function hourLabel(hour: number): string {
 	return hour < 12 ? `${hour} am` : `${hour - 12} pm`;
 }
 
-/** A group of settings: its title above, its rows in one card */
-export function Section({ title, children }: { title?: string; children: React.ReactNode }) {
+/** A group of settings: its title above, its rows in one card. `bare`: on the page itself, no card behind them */
+export function Section({
+	title,
+	bare,
+	children,
+}: {
+	title?: string;
+	bare?: boolean;
+	children: React.ReactNode;
+}) {
 	return (
 		<View style={styles.group}>
 			{title ? (
@@ -31,7 +39,7 @@ export function Section({ title, children }: { title?: string; children: React.R
 					{title}
 				</Text>
 			) : null}
-			<View style={styles.section}>{children}</View>
+			<View style={[styles.section, bare && styles.sectionBare]}>{children}</View>
 		</View>
 	);
 }
@@ -376,6 +384,7 @@ const styles = themedStyles(() =>
 			borderRadius: 8,
 			overflow: "hidden",
 		},
+		sectionBare: { backgroundColor: "transparent" },
 		sectionTitle: {
 			...typography.caption,
 			color: colors.textSecondary,

@@ -24,7 +24,7 @@ export default function QuietHoursScreen() {
 	const { prefs, edit } = useNotifyPrefs();
 	return (
 		<SettingsPage title="Quiet hours">
-			<Section>
+			<Section bare>
 				<SwitchRow
 					first
 					label="Keeps your phone quiet overnight"
