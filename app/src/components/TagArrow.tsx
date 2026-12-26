@@ -11,9 +11,12 @@ const WIDTH = 5;
 export default function TagArrow({ style }: Readonly<{ style?: StyleProp<ViewStyle> }>) {
 	return (
 		<View style={[styles.join, style]}>
-			<Svg width="100%" height="100%" viewBox="0 0 10 10" preserveAspectRatio="none">
-				<Path d="M0 0L10 5L0 10Z" fill={colors.moviePurple} />
-			</Svg>
+			{/* Out of the layout: a 100% height in it is taken of the whole card, and the tag grew to that */}
+			<View style={StyleSheet.absoluteFill}>
+				<Svg width="100%" height="100%" viewBox="0 0 10 10" preserveAspectRatio="none">
+					<Path d="M0 0L10 5L0 10Z" fill={colors.moviePurple} />
+				</Svg>
+			</View>
 		</View>
 	);
 }
