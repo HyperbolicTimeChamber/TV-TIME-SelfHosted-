@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
-import * as Haptics from "expo-haptics";
 import {
 	runOnJS,
 	useAnimatedReaction,
 	useSharedValue,
 	type SharedValue,
 } from "react-native-reanimated";
+import { tickHaptic } from "../../../utils/tickHaptic";
 import { PULL_TRIGGER, loadsOnRelease, pulledBy, restOffset } from "../../../utils/pullForOlder";
 
 /** After a release, wait this long for a fling to start before putting the list back */
@@ -17,7 +17,6 @@ const LANDED_MS = 350;
 const HOLD_MAX_MS = 12000;
 
 type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
-const tick = () => Haptics.selectionAsync().catch(() => {});
 
 /** Pulling past the top of the Watch List for older rows (see utils/pullForOlder) */
 export function usePullForOlder({
@@ -57,7 +56,7 @@ export function usePullForOlder({
 		},
 	);
 	useEffect(() => {
-		if (armed && hasMore) tick();
+		if (armed && hasMore) tickHaptic();
 	}, [armed, hasMore]);
 
 	const waiting = holding || loading;

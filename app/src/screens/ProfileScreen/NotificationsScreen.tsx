@@ -439,7 +439,7 @@ export default function NotificationsScreen() {
 						first
 						icon="options-outline"
 						label="Advanced"
-						hint="Default time, planning, daily limit and grouping"
+						hint="Sliders for planning ahead, alerts per day and rows; default time and grouping"
 						expanded={advanced}
 						onPress={() => setAdvanced((open) => !open)}
 					/>
