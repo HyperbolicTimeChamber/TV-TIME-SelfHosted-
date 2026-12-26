@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import { useReorderableDrag } from "react-native-reorderable-list";
 import { MediaType, type CustomListItem, type TMDBShow } from "../../types";
 import { useShowDetails, useTitleInfo, useTrackingEntry } from "../../hooks";
 import { useAuthStore } from "../../stores";
@@ -22,6 +21,7 @@ import { BLUR_RADIUS } from "./styles";
 import { CARD_LOGO_W, listStyles as card } from "../CalendarScreen/listStyles";
 import PosterImage from "../../components/PosterImage";
 import SkeletonLine from "../../components/SkeletonLine";
+import { LiftedCard, PartingRow, useLiftedRow } from "../../components/DragLift";
 import ShowDrawer, {
 	type ShowDrawerAction,
 	type ShowDrawerData,
@@ -258,7 +258,9 @@ export function ListRow({
 				<View style={styles.bottomRow}>
 					{paused ? (
 						<Pressable
-							onPress={() => entry && resume(entry, item.title, item.posterPath ?? info?.posterPath ?? null)}
+							onPress={() =>
+								entry && resume(entry, item.title, item.posterPath ?? info?.posterPath ?? null)
+							}
 							disabled={resuming}
 							hitSlop={8}
 							accessibilityRole="button"
@@ -374,28 +376,34 @@ export function ListGridCard({
 	);
 }
 
+const REORDER_RADIUS = 10;
+
 /** Reorder mode: a compact row; press and hold anywhere on it to pick it up, drag, drop */
-export function ReorderRow({ item }: Readonly<{ item: CustomListItem }>) {
-	const drag = useReorderableDrag();
+export function ReorderRow({ item, index }: Readonly<{ item: CustomListItem; index: number }>) {
+	const { press, motion } = useLiftedRow();
 	return (
-		<TouchableOpacity
-			style={styles.reorderRow}
-			onLongPress={drag}
-			delayLongPress={250}
-			activeOpacity={0.8}
-		>
-			<PosterImage
-				posterPath={item.posterPath}
-				mediaType={item.mediaType}
-				style={styles.reorderPoster}
-				title={!item.posterPath ? item.title : undefined}
-			/>
-			<Text style={[styles.rowTitle, styles.reorderTitle]} numberOfLines={2}>
-				{item.title}
-			</Text>
-			<TypeBadge mediaType={item.mediaType} />
-			<Ionicons name="reorder-three" size={24} color={colors.textMuted} />
-		</TouchableOpacity>
+		<PartingRow index={index}>
+			<LiftedCard
+				motion={motion}
+				inset={spacing.lg}
+				radius={REORDER_RADIUS}
+				style={styles.reorderGap}
+			>
+				<TouchableOpacity style={styles.reorderRow} {...press} activeOpacity={0.8}>
+					<PosterImage
+						posterPath={item.posterPath}
+						mediaType={item.mediaType}
+						style={styles.reorderPoster}
+						title={!item.posterPath ? item.title : undefined}
+					/>
+					<Text style={[styles.rowTitle, styles.reorderTitle]} numberOfLines={2}>
+						{item.title}
+					</Text>
+					<TypeBadge mediaType={item.mediaType} />
+					<Ionicons name="reorder-three" size={24} color={colors.textMuted} />
+				</TouchableOpacity>
+			</LiftedCard>
+		</PartingRow>
 	);
 }
 
@@ -459,7 +467,12 @@ const styles = themedStyles(() => StyleSheet.create({
 	// The calendar card sits in the list's own padding (no side margin of its own)
 	// Taller than the calendar's card: the square has the add button / Tracking tag under it
 	// Exactly the right block (square + button) plus the card's padding: the left column fits inside
-	card: { marginHorizontal: 0, height: CARD_HEIGHT, minHeight: CARD_HEIGHT, alignItems: "stretch" },
+	card: {
+		marginHorizontal: 0,
+		height: CARD_HEIGHT,
+		minHeight: CARD_HEIGHT,
+		alignItems: "stretch",
+	},
 	// The left column fills the card: logo + meta on top, the tags (level with the button) at the bottom
 	// Logo + meta on top, the tags at the bottom (level with the add button under the square)
 	// Logo on top, the tags at the bottom, the meta pill centred in the space between
@@ -559,10 +572,10 @@ const styles = themedStyles(() => StyleSheet.create({
 		gap: spacing.md,
 		paddingVertical: spacing.sm,
 		paddingHorizontal: spacing.md,
-		marginBottom: spacing.sm,
 		backgroundColor: colors.surface,
-		borderRadius: 10,
+		borderRadius: REORDER_RADIUS,
 	},
+	reorderGap: { marginBottom: spacing.sm },
 	reorderPoster: { width: 40, height: 60, borderRadius: 4 },
 	reorderTitle: { flex: 1 },
 }));

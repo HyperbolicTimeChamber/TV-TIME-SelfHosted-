@@ -72,6 +72,8 @@ export default function ListDetailScreen() {
 	const [reordering, setReordering] = useState(false);
 	const [draft, setDraft] = useState<CustomListItem[]>([]);
 	const [saving, setSaving] = useState(false);
+	const [liftedKey, setLiftedKey] = useState<string | null>(null);
+	const liftedAt = liftedKey ? draft.findIndex((i) => itemKey(i) === liftedKey) : -1;
 
 	// Opened directly (no history entry) → back goes to Profile
 	const goBack = () =>
@@ -216,8 +218,14 @@ export default function ListDetailScreen() {
 				</button>
 			) : reordering ? (
 				<Reorder.Group axis="y" values={draft} onReorder={setDraft} className={styles.reorderList}>
-					{draft.map((item) => (
-						<ReorderRow key={itemKey(item)} item={item} />
+					{draft.map((item, index) => (
+						<ReorderRow
+							key={itemKey(item)}
+							item={item}
+							onLift={() => setLiftedKey(itemKey(item))}
+							onPutDown={() => setLiftedKey(null)}
+							fromLifted={liftedAt < 0 ? 0 : index - liftedAt}
+						/>
 					))}
 				</Reorder.Group>
 			) : view === CustomListView.GRID ? (
