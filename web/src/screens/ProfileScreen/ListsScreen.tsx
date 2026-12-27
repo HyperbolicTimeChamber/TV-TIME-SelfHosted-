@@ -163,7 +163,13 @@ function ListRow({ list, onOpen, onMenu, onDropped, onLift, fromLifted, dimmed, 
 			value={list}
 			dragListener={false}
 			dragControls={controls}
-			className={styles.item}
+			className={[
+				styles.item,
+				line === "top" && styles.itemLineTop,
+				line === "bottom" && styles.itemLineBottom,
+			]
+				.filter(Boolean)
+				.join(" ")}
 			onPointerDown={(e) => {
 				if (e.button !== 0) return;
 				const native = e.nativeEvent;

@@ -145,7 +145,7 @@
    card); the card inside carries the look and the fade */
 .item {
 	position: relative;
-	margin-bottom: 16px;
+	margin-bottom: 12px;
 	border-radius: 16px;
 	list-style: none;
 	user-select: none;
@@ -197,8 +197,16 @@
 	}
 }
 
-/* Profile cutoff line (app CutoffLine): a thick rule through a pill, centred in the 16px gap on a
-   card's top or bottom edge and lapping a little over both cards */
+/* Profile cutoff line (app CutoffLine): a thick rule through a pill, on a card's top or bottom
+   edge. It rests in a wider gap: as far from the cards around it as two cards are apart */
+.itemLineTop {
+	margin-top: 48px;
+}
+
+.itemLineBottom {
+	margin-bottom: 48px;
+}
+
 .cutoff {
 	position: absolute;
 	left: 0;
@@ -210,11 +218,11 @@
 }
 
 .cutoffTop {
-	top: -20px;
+	top: -36px;
 }
 
 .cutoffBottom {
-	bottom: -4px;
+	bottom: -36px;
 }
 
 .cutoffRule {

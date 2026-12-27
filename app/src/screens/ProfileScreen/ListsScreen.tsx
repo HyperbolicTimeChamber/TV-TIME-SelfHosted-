@@ -3,6 +3,7 @@ import React, {
 	useCallback,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -71,7 +72,9 @@ import { listStyles as card } from "../CalendarScreen/listStyles";
 import { pickListsFile, shareListsExport } from "../../services/customListsFiles";
 import {
 	NO_CUTOFF,
+	NO_GAP,
 	crossesCutoff,
+	cutoffGap,
 	cutoffPlacement,
 	describeImport,
 	listCoverItem,
@@ -80,6 +83,7 @@ import {
 	previewOrder,
 	titleCount,
 	type ActiveDrag,
+	type CutoffGap,
 	type CutoffPlacement,
 	type ImportPlan,
 } from "../../utils";
@@ -103,17 +107,19 @@ const MENU_SIZE = 30;
 /** Lists the profile doesn't show fade to this, over DIM_MS (no duration with reduce-motion) */
 const DIM_OPACITY = 0.6;
 const DIM_MS = 150;
-/** Space between two cards: the same everywhere, so nothing jumps as the cutoff moves with a drag */
-const ROW_GAP = spacing.lg;
-/** The profile cutoff's label, and its pill: centred in the gap, lapping a little over both cards */
+/** Space between two cards */
+const ROW_GAP = spacing.md;
+/** The profile cutoff's label, and its pill: as far from the cards around it as two cards are apart */
 const CUTOFF_LABEL = "Shown on Profile";
 const CUTOFF_HEIGHT = 24;
 const CUTOFF_RULE_HEIGHT = 3;
+/** What the gap it rests in has on top of ROW_GAP */
+const CUTOFF_SPACE = CUTOFF_HEIGHT + ROW_GAP;
 /** The calendar card's corners */
 const CARD_RADIUS = 16;
 
 /** What the page draws for the cutoff, from the preview order (see utils/profileCutoff) */
-const CutoffContext = createContext<CutoffPlacement>(NO_CUTOFF);
+const CutoffContext = createContext<CutoffPlacement & CutoffGap>({ ...NO_CUTOFF, ...NO_GAP });
 
 const NAME_ERRORS = {
 	taken: "You already have a list with that name.",
@@ -244,9 +250,10 @@ function CutoffLine({ edge }: Readonly<{ edge: "top" | "bottom" }>) {
 }
 
 /** Around one card: fades it to DIM_OPACITY when the profile doesn't show its list, and draws the
- *  cutoff line when the line sits on its edge. Opacity only — no layout animation on list rows */
+ *  cutoff line when the line sits on its edge, in the wider gap it needs (see cutoffGap). Opacity and
+ *  a slide only — no layout animation on list rows */
 function CutoffCell({ id, children }: Readonly<{ id: string; children: React.ReactNode }>) {
-	const { dimmedIds, lineTopId, lineBottomId } = useContext(CutoffContext);
+	const { dimmedIds, lineTopId, lineBottomId, spacedId, shifts } = useContext(CutoffContext);
 	const dimmed = dimmedIds.has(id);
 	const reduceMotion = useReducedMotion();
 	const opacity = useSharedValue(dimmed ? DIM_OPACITY : 1);
@@ -254,12 +261,22 @@ function CutoffCell({ id, children }: Readonly<{ id: string; children: React.Rea
 		opacity.value = withTiming(dimmed ? DIM_OPACITY : 1, { duration: reduceMotion ? 0 : DIM_MS });
 	}, [dimmed, reduceMotion, opacity]);
 	const dimStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+	const to = (shifts.get(id) ?? 0) * CUTOFF_SPACE;
+	const settled = shifts.size === 0;
+	const shift = useSharedValue(to);
+	useLayoutEffect(() => {
+		// The drop's new order brings its own spacing: no slide then, or the card would be off by it for a moment
+		shift.value = settled ? to : withTiming(to, { duration: reduceMotion ? 0 : DIM_MS });
+	}, [to, settled, reduceMotion, shift]);
+	const shiftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: shift.value }] }));
 	return (
-		<View>
-			<Reanimated.View style={dimStyle}>{children}</Reanimated.View>
-			{lineTopId === id && <CutoffLine edge="top" />}
-			{lineBottomId === id && <CutoffLine edge="bottom" />}
-		</View>
+		<Reanimated.View style={[spacedId === id && styles.cutoffSpace, shiftStyle]}>
+			<View>
+				<Reanimated.View style={dimStyle}>{children}</Reanimated.View>
+				{lineTopId === id && <CutoffLine edge="top" />}
+				{lineBottomId === id && <CutoffLine edge="bottom" />}
+			</View>
+		</Reanimated.View>
 	);
 }
 
@@ -425,7 +442,10 @@ export default function ListsScreen() {
 	const cutoffRef = useRef({ ordered: shown, count: listCount });
 	cutoffRef.current = { ordered: shown, count: listCount };
 	const placement = useMemo(
-		() => cutoffPlacement(previewOrder(shown, drag), listCount, drag?.id ?? null),
+		() => ({
+			...cutoffPlacement(previewOrder(shown, drag), listCount, drag?.id ?? null),
+			...cutoffGap(shown, drag, listCount),
+		}),
 		[shown, drag, listCount],
 	);
 	const onCutoffDragStart = useCallback(
@@ -451,6 +471,7 @@ export default function ListsScreen() {
 	const onCutoffDragEnd = useCallback(
 		(from: number, to: number) => {
 			if (from === to) updateDrag(null);
+			else if (dragRef.current) updateDrag({ ...dragRef.current, released: true });
 		},
 		[updateDrag],
 	);
@@ -847,8 +868,8 @@ const styles = themedStyles(() => StyleSheet.create({
 	card: { marginHorizontal: 0, marginBottom: 0 },
 	// The gap under a card sits outside it, so its shadow has the card's shape
 	cardGap: { marginBottom: ROW_GAP },
-	// Profile cutoff line: centred in the gap (a card's marginBottom is ROW_GAP) on a card's
-	// top edge (the gap above it) or bottom edge (the gap under it)
+	// Profile cutoff line: on a card's top edge or bottom edge, centred in the gap there: ROW_GAP (a
+	// card's marginBottom) and CUTOFF_SPACE
 	cutoff: {
 		position: "absolute",
 		left: 0,
@@ -857,8 +878,9 @@ const styles = themedStyles(() => StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 	},
-	cutoffTop: { top: -(CUTOFF_HEIGHT + ROW_GAP) / 2 },
-	cutoffBottom: { bottom: -(CUTOFF_HEIGHT - ROW_GAP) / 2 },
+	cutoffTop: { top: -CUTOFF_SPACE },
+	cutoffBottom: { bottom: -CUTOFF_HEIGHT },
+	cutoffSpace: { paddingTop: CUTOFF_SPACE },
 	cutoffRule: {
 		flex: 1,
 		height: CUTOFF_RULE_HEIGHT,
