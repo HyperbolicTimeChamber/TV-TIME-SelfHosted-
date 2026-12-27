@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HoldSource, LIST_QUIET_MS } from "@app/enums";
 import { watchlistHold } from "@app/utils/listHold";
+import { emitShowAdded } from "@app/utils/watchlistEvents";
 
 let items: unknown[] = [];
 const none = { loading: false, loadMore: () => {}, loadingMore: false, hasMore: false };
@@ -117,5 +118,20 @@ describe("Watch List held still while it's used", () => {
 			expect(await view.result.current.handleMarkWatched(cardOf(card))).toBe(false);
 		});
 		expect(markEpisodeWatched).not.toHaveBeenCalled();
+	});
+
+	/** Added on another screen: the event, then the tracking doc it wrote */
+	const add = async (tmdbId: number, view: { rerender: () => void }) => {
+		const added = show(tmdbId, 900);
+		act(() => emitShowAdded(added as never));
+		await sync([added, ...items], view);
+	};
+
+	it("a title the user just added shows at once, even while the list is scrolled", async () => {
+		const view = await open();
+		watchlistHold.start(HoldSource.SCROLL);
+		await add(9, view);
+		expect(view.cards()).toEqual([9, 1, 2, 3]);
+		expect(view.result.current.lastAdded?.tmdbId).toBe(9);
 	});
 });
