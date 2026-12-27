@@ -253,8 +253,10 @@ function ListRow({ list, onOpen, onMenu, onDropped, onLift, fromLifted, dimmed, 
 						aria-label="Shown on Profile"
 					>
 						<span className={styles.cutoffRule} />
-						<IoArrowUp size={11} />
-						<span>Shown on Profile</span>
+						<span className={styles.cutoffPill}>
+							<IoArrowUp size={13} />
+							Shown on Profile
+						</span>
 						<span className={styles.cutoffRule} />
 					</div>
 				)}

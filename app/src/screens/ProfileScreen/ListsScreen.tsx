@@ -86,6 +86,7 @@ import {
 import { useWide } from "../../hooks/useLayout";
 import { ListDetailView, type ListDetailControls } from "./ListDetail";
 import { colors, fonts, spacing, tint, typography, themedStyles } from "../../theme";
+import { CARD_MAX_FONT_SCALE } from "../../components/CardInfo";
 import { requireOnline } from "../../utils/requireOnline";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, Route.LISTS>;
@@ -102,10 +103,12 @@ const MENU_SIZE = 30;
 /** Lists the profile doesn't show fade to this, over DIM_MS (no duration with reduce-motion) */
 const DIM_OPACITY = 0.6;
 const DIM_MS = 150;
-/** The profile cutoff's label, and its box: it sits centred in the gap between two cards
- *  (a card's marginBottom is spacing.md) */
+/** Space between two cards: the same everywhere, so nothing jumps as the cutoff moves with a drag */
+const ROW_GAP = spacing.lg;
+/** The profile cutoff's label, and its pill: centred in the gap, lapping a little over both cards */
 const CUTOFF_LABEL = "Shown on Profile";
-const CUTOFF_HEIGHT = 16;
+const CUTOFF_HEIGHT = 24;
+const CUTOFF_RULE_HEIGHT = 3;
 /** The calendar card's corners */
 const CARD_RADIUS = 16;
 
@@ -218,7 +221,7 @@ function PosterStrip({ items }: { items: CustomList["items"] }) {
 	);
 }
 
-/** The profile cutoff: a rule with "Shown on Profile" in the gap on a card's edge. Not part of the
+/** The profile cutoff: a thick rule through a pill saying "Shown on Profile" in the gap on a card's edge. Not part of the
  *  list's data (so the library never moves it as a card): the page moves it with the preview order */
 function CutoffLine({ edge }: Readonly<{ edge: "top" | "bottom" }>) {
 	return (
@@ -229,8 +232,12 @@ function CutoffLine({ edge }: Readonly<{ edge: "top" | "bottom" }>) {
 			accessibilityLabel={CUTOFF_LABEL}
 		>
 			<View style={styles.cutoffRule} />
-			<Ionicons name="arrow-up" size={11} color={colors.accent} />
-			<Text style={styles.cutoffLabel}>{CUTOFF_LABEL}</Text>
+			<View style={styles.cutoffPill}>
+				<Ionicons name="arrow-up" size={13} color={colors.onPrimary} />
+				<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={styles.cutoffLabel}>
+					{CUTOFF_LABEL}
+				</Text>
+			</View>
 			<View style={styles.cutoffRule} />
 		</View>
 	);
@@ -839,8 +846,8 @@ const styles = themedStyles(() => StyleSheet.create({
 	// The calendar card sits in the list's own padding
 	card: { marginHorizontal: 0, marginBottom: 0 },
 	// The gap under a card sits outside it, so its shadow has the card's shape
-	cardGap: { marginBottom: spacing.md },
-	// Profile cutoff line: centred in the gap (a card's marginBottom is spacing.md) on a card's
+	cardGap: { marginBottom: ROW_GAP },
+	// Profile cutoff line: centred in the gap (a card's marginBottom is ROW_GAP) on a card's
 	// top edge (the gap above it) or bottom edge (the gap under it)
 	cutoff: {
 		position: "absolute",
@@ -849,17 +856,31 @@ const styles = themedStyles(() => StyleSheet.create({
 		height: CUTOFF_HEIGHT,
 		flexDirection: "row",
 		alignItems: "center",
-		gap: spacing.xs,
 	},
-	cutoffTop: { top: -(CUTOFF_HEIGHT + spacing.md) / 2 },
-	cutoffBottom: { bottom: -(CUTOFF_HEIGHT - spacing.md) / 2 },
+	cutoffTop: { top: -(CUTOFF_HEIGHT + ROW_GAP) / 2 },
+	cutoffBottom: { bottom: -(CUTOFF_HEIGHT - ROW_GAP) / 2 },
 	cutoffRule: {
 		flex: 1,
-		height: StyleSheet.hairlineWidth * 2,
-		borderRadius: 1,
-		backgroundColor: colors.accent,
+		height: CUTOFF_RULE_HEIGHT,
+		borderRadius: CUTOFF_RULE_HEIGHT / 2,
+		backgroundColor: colors.primary,
 	},
-	cutoffLabel: { ...typography.caption, fontSize: 11, lineHeight: 13, color: colors.accent },
+	cutoffPill: {
+		height: CUTOFF_HEIGHT,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.xs,
+		paddingHorizontal: spacing.md,
+		borderRadius: CUTOFF_HEIGHT / 2,
+		backgroundColor: colors.primary,
+	},
+	cutoffLabel: {
+		...typography.caption,
+		fontSize: 12,
+		lineHeight: 16,
+		fontWeight: "700",
+		color: colors.onPrimary,
+	},
 	skeletonCard: { position: "absolute", top: 0, left: 0, borderRadius: 0 },
 	nameRow: {
 		flexDirection: "row",
