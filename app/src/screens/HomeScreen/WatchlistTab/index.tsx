@@ -55,6 +55,7 @@ import { HISTORY_ROOM } from "../../../utils/historyScroll";
 import { useListGlide } from "../../../hooks/useListGlide";
 import JumpPill from "../../../components/JumpPill";
 import { useHoldWhileTouched } from "./useHoldWhileTouched";
+import { watchlistHold } from "../../../utils/listHold";
 import { useEndlessHistory } from "./useEndlessHistory";
 import HistorySpinner from "./HistorySpinner";
 import { rememberedRowSize, rowSizesReady, saveRowSizes } from "./rowSizes";
@@ -128,6 +129,8 @@ type HeaderMove = { from: number; to: number; token: number };
  */
 const CARD_LAYOUT = LinearTransition.duration(CARD_MOVE_MS).easing(CARD_MOVE_EASING);
 const CARD_LAYOUT_INSTANT = LinearTransition.duration(0);
+/** A just-added card is brought into view at most this long after it was added */
+const SHOW_ADDED_MAX_MS = 15_000;
 /** How long a mark / unwatch keeps the glide on while its list change is on the way */
 const GLIDE_ARM_MS = 6000;
 /** When the pinned headers re-read the list's scroll after it may have moved (stickyScroll) */
@@ -499,6 +502,7 @@ export default function WatchlistTab() {
 		wasJustMarked,
 		wasJustLeft,
 		listChangeArm,
+		lastAdded,
 		cardsHeld,
 		listSettled,
 		loadMoreTracking,
@@ -866,6 +870,29 @@ export default function WatchlistTab() {
 			listRef.current?.scrollToIndex({ index: upNextIndex, animated: false, viewOffset: 0 });
 		}
 	}, [upNextIndex]);
+
+	// A title the user just added, with the list scrolled past the top of "What's Up Next": its card landed above the
+	// view and seemed missing. Brought into view once the list is left alone. Up in the history the list stays put
+	const shownAdd = useRef(lastAdded);
+	useEffect(() => {
+		if (!lastAdded || shownAdd.current === lastAdded) return;
+		if (!listData.some((i) => i.type === "show" && i.item.tmdbId === lastAdded.tmdbId)) return;
+		let timer: ReturnType<typeof setTimeout>;
+		const show = () => {
+			const busyFor = watchlistHold.quietIn();
+			if (busyFor > 0) {
+				timer = setTimeout(show, busyFor);
+				return;
+			}
+			shownAdd.current = lastAdded;
+			// Too late to be what the user is looking for
+			if (Date.now() - lastAdded.at > SHOW_ADDED_MAX_MS) return;
+			if (upNextTopOnScreen(listRef.current)) return;
+			listRef.current?.scrollToIndex({ index: Math.max(0, upNextIndex), animated: false, viewOffset: 0 });
+		};
+		timer = setTimeout(show, CARD_MOVE_MS);
+		return () => clearTimeout(timer);
+	}, [lastAdded, listData, upNextIndex]);
 
 	// Re-scroll when the user comes back to the Home tab. Only after a blur: the tab's first focus
 	// lands seconds after launch (initialScrollIndex already placed the list) and yanked a list

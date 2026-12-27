@@ -38,6 +38,7 @@ import { stopHistoryLoad } from "../../../hooks/watchedHistoryCache";
 import {
 	emitShowCompleted,
 	emitShowRemoved,
+	onShowAdded,
 	todayStr,
 	pickEpisodeTitle,
 	isFinaleEpisode,
@@ -809,6 +810,18 @@ export function useWatchlistData(userId: string | undefined) {
 	const shapeChangedAt = useRef(0);
 	/** Launch held cards wait for the first load before the first one comes in */
 	const launchStarted = useRef(false);
+	// Added by the user (Search, an info page, a list): theirs like a mark, so neither the still list nor the entry queue
+	// makes it wait. The add takes a moment to save: back on the list by then, scrolling it kept the card out
+	const [lastAdded, setLastAdded] = useState<{ tmdbId: number; at: number } | null>(null);
+	useEffect(
+		() =>
+			onShowAdded(({ tmdbId }) => {
+				noteListChange(tmdbId);
+				setReleasedCards((prev) => new Set(prev).add(tmdbId));
+				setLastAdded({ tmdbId, at: Date.now() });
+			}),
+		[noteListChange],
+	);
 	// Read in the effect below through a ref: the set is rebuilt on every live update, and as a
 	// dependency it restarted the wait each time
 	const heldRef = useRef(heldCards);
@@ -1718,6 +1731,7 @@ export function useWatchlistData(userId: string | undefined) {
 		wasJustLeft,
 		noteListChange,
 		listChangeArm,
+		lastAdded,
 		cardsHeld: pendingEntry.size > 0 || entryRun !== null,
 		loading: effectiveLoading,
 		// Everything fetched (confirmed now, or by the last session while this one still loads):
