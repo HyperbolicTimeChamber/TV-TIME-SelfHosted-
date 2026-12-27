@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Spin } from "antd";
-import { IoPerson, IoSettingsSharp } from "react-icons/io5";
+import { IoPerson } from "react-icons/io5";
 import { useNavigate } from "react-router-dom";
 import { useUserStats } from "@app/hooks/useUserStats";
 import { useWatchlist } from "@app/hooks/useWatchlist";
@@ -15,10 +15,9 @@ import { Paths, showPath } from "../../routes/paths";
 import { StatCard, CollageCard } from "./ProfileCards";
 import WatchRate from "./WatchRate";
 import historyStyles from "./WatchHistory/styles/WatchHistory.module.scss";
-import CircleButton from "../../components/CircleButton";
-import { CircleButtonTone } from "@app/enums";
 import Marquee from "../../components/Marquee";
 import CustomLists from "./CustomLists";
+import SettingsGear from "./SettingsGear";
 import ProfilePhotoViewer from "./ProfilePhotoViewer";
 import { useLocalProfile } from "@app/stores/localProfileStore";
 import { displayNameOf } from "@app/utils/localProfile";
@@ -131,15 +130,7 @@ export default function ProfileScreen() {
 				>
 					Hall of Shame
 				</button>
-				<CircleButton
-					tone={CircleButtonTone.RAISED}
-					className="size-14!"
-					onClick={() => navigate(Paths.SETTINGS)}
-					ariaLabel="Settings"
-				>
-					{/* ~55% of the 56px circle */}
-					<IoSettingsSharp size={31} />
-				</CircleButton>
+				<SettingsGear onOpen={() => navigate(Paths.SETTINGS)} />
 			</div>
 
 			<WatchRate data={chartData} loading={chartLoading} />
