@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { crossesCutoff, cutoffPlacement, previewOrder } from "../src/utils/profileCutoff";
+import { crossesCutoff, cutoffGap, cutoffPlacement, previewOrder } from "../src/utils/profileCutoff";
 import { MediaType } from "../src/enums";
 import type { CustomList } from "../src/types/customList";
 
@@ -95,4 +95,33 @@ test("dragging a faded list up above the line flips it back", () => {
 	const drag = { id: "g", from: 6, to: 6 };
 	assert.equal(crossesCutoff(seven, drag, 5, 5), false);
 	assert.equal(crossesCutoff(seven, drag, 4, 5), true);
+});
+
+/** Where each card's top is, in rows and wide gaps: what is on screen just before the drop's new order lands */
+function tops(lists: CustomList[], drag: Parameters<typeof cutoffGap>[1], count: number) {
+	const { spacedId, shifts } = cutoffGap(lists, drag, count);
+	let gaps = 0;
+	return previewOrder(lists, drag).map((list, row) => {
+		if (list.id === spacedId) gaps += 1;
+		return `${list.id}: ${row} rows, ${gaps + (shifts.get(list.id) ?? 0)} gaps`;
+	});
+}
+
+test("the wide gap follows the divider in every drag, and the drop moves nothing", () => {
+	const mixed = seven.map((list, i) => (i === 2 ? sized(list.id, 0) : list));
+	for (const lists of [seven, mixed])
+		for (let count = 0; count <= 7; count++)
+			for (let from = 0; from < 7; from++)
+				for (let to = 0; to < 7; to++) {
+					const drag = { id: lists[from].id, from, to, released: true };
+					assert.deepEqual(tops(lists, drag, count), tops(previewOrder(lists, drag), null, count));
+				}
+});
+
+test("the held card is not moved by the gap until it is let go", () => {
+	const drag = { id: "f", from: 5, to: 0 };
+	assert.equal(cutoffGap(seven, drag, 5).shifts.has("f"), false);
+	assert.equal(cutoffGap(seven, { ...drag, released: true }, 5).shifts.get("f"), -1);
+	// Picked up and not moved: nothing else moves either
+	assert.equal(cutoffGap(seven, { id: "f", from: 5, to: 5 }, 5).shifts.size, 0);
 });

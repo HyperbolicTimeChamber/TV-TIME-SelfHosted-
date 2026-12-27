@@ -163,7 +163,13 @@ function ListRow({ list, onOpen, onMenu, onDropped, onLift, fromLifted, dimmed, 
 			value={list}
 			dragListener={false}
 			dragControls={controls}
-			className={styles.item}
+			className={[
+				styles.item,
+				line === "top" && styles.itemLineTop,
+				line === "bottom" && styles.itemLineBottom,
+			]
+				.filter(Boolean)
+				.join(" ")}
 			onPointerDown={(e) => {
 				if (e.button !== 0) return;
 				const native = e.nativeEvent;
@@ -253,8 +259,10 @@ function ListRow({ list, onOpen, onMenu, onDropped, onLift, fromLifted, dimmed, 
 						aria-label="Shown on Profile"
 					>
 						<span className={styles.cutoffRule} />
-						<IoArrowUp size={11} />
-						<span>Shown on Profile</span>
+						<span className={styles.cutoffPill}>
+							<IoArrowUp size={13} />
+							Shown on Profile
+						</span>
 						<span className={styles.cutoffRule} />
 					</div>
 				)}
