@@ -112,6 +112,7 @@ export function useWatchlistScreen(
 		wasJustLeft,
 		noteListChange,
 		listChangeArm,
+		lastAdded,
 		cardsHeld,
 		loading,
 		listSettled,
@@ -801,6 +802,7 @@ export function useWatchlistScreen(
 		handleSkipEpisode,
 		isSwipedOff,
 		listChangeArm,
+		lastAdded,
 		cardsHeld,
 	};
 }
