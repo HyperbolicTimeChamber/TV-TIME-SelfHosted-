@@ -27,9 +27,7 @@ import { ProfileStackParamList, Route, MediaType } from "../../types";
 import WeeklyChart from "../../components/WeeklyChart";
 import StatCard from "./StatCard";
 import WeeklyRate from "./WeeklyRate";
-import CircleButton from "../../components/CircleButton";
 import WatchHistoryButton from "./WatchHistoryButton";
-import { CircleButtonTone } from "../../enums";
 
 /** Same height as the Hall of Shame pill; gear fills ~55% of it */
 const ACTION_HEIGHT = 56;
@@ -37,6 +35,7 @@ const SETTINGS_ICON = Math.round(ACTION_HEIGHT * 0.55);
 import CollageCard from "./CollageCard";
 import CompletedSections from "./CompletedSections";
 import CustomLists from "./CustomLists";
+import SettingsGear from "./SettingsGear";
 import { styles } from "./styles";
 import { formatCount, formatTime, scaledPhotoURL } from "../../utils";
 import ProfilePhotoViewer, { type ThumbRect } from "./ProfilePhotoViewer";
@@ -209,14 +208,11 @@ export default function ProfileScreen() {
 			{/* Hall of Shame (Watch History) + Settings gear on one row */}
 			<View style={styles.actionRow}>
 				<WatchHistoryButton onPress={() => navigation.navigate(Route.WATCH_HISTORY)} />
-				<CircleButton
-					tone={CircleButtonTone.RAISED}
+				<SettingsGear
+					size={SETTINGS_ICON}
 					style={styles.settingsCircle}
-					onPress={() => navigation.navigate(Route.SETTINGS)}
-					accessibilityLabel="Settings"
-				>
-					<Ionicons name="settings-sharp" size={SETTINGS_ICON} color={colors.text} />
-				</CircleButton>
+					onOpen={() => navigation.navigate(Route.SETTINGS)}
+				/>
 			</View>
 		</>
 	);
