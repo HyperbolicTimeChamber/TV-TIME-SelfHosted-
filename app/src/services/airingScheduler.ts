@@ -27,10 +27,12 @@ import {
 	pruneOverrides,
 	toPlanTitle,
 	topicDocIds,
+	weekLayoutOf,
 	type AiringOverride,
 	type PlannedAlert,
 	type PlanTitle,
 } from "../utils/airingPlan";
+import { weekAhead, type WeekCard, type WeekEntry } from "../utils/weekAhead";
 import { parseAiringPush } from "../utils/airingPush";
 import { showDocId } from "../utils/docId";
 import { titleSilenced, type NotifyPrefs } from "../utils/notifyConfig";
@@ -188,9 +190,20 @@ async function ensureMarkCategory(label: string): Promise<string> {
 	return id;
 }
 
+/** The weekly card with its posters as addresses */
+function weekData(week: WeekCard): WeekCard {
+	return {
+		...week,
+		days: week.days.map((day) => ({
+			...day,
+			tiles: day.tiles.map((tile) => (tile.poster ? { ...tile, poster: `${TMDB_IMAGE_BASE}/w185${tile.poster}` } : tile)),
+		})),
+	};
+}
+
 /**
  * Notification data. The patched Android builder draws the card from `bigPicture*` (picture card), `list*` (list
- * card), `bar` (season bar) and `lines` (plain rows), and hides it on the lock screen by `lock`
+ * card), `week` (weekly digest), `bar` (season bar) and `lines` (plain rows), and hides it on the lock screen by `lock`
  * (Android drops an app's wish for that on the channel, it has to be on each alert); `uid`, `markSeason` and `markEpisode` are for the button
  */
 function alertData(
@@ -220,6 +233,7 @@ function alertData(
 					...(a.list.posterPath ? { listPoster: `${TMDB_IMAGE_BASE}/w185${a.list.posterPath}` } : {}),
 				}
 			: {}),
+		...(a.week ? { week: JSON.stringify(weekData(a.week)) } : {}),
 		...(a.bar ? { bar: a.bar } : {}),
 		...(a.mark ? { markLabel: a.mark.label, uid } : {}),
 		...(a.mark?.episode != null && a.mark.season != null
@@ -507,6 +521,39 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 		`${name(3, "Show D")} · Season 2 premiere${epName(shows[3], 2, 1)}`,
 	];
 	const movieTitle = movie?.title ?? "Sample Movie";
+	/** Two shows on one day, two episodes of a show, a premiere, a movie, and more than the card has room for */
+	const inDays = (days: number, hour: number) => {
+		const d = new Date();
+		return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, hour).getTime();
+	};
+	const weekShow = (i: number, fallback: string, days: number, season: number, episode: number): WeekEntry => ({
+		docId: `sample_${i}`,
+		title: name(i, fallback),
+		at: inDays(days, 20),
+		timed: true,
+		season,
+		episode,
+		...(!plain && shows[i]?.posterPath ? { posterPath: shows[i].posterPath } : {}),
+	});
+	const week = weekAhead(
+		[
+			weekShow(0, "Show A", 1, 1, 4),
+			weekShow(1, "Show B", 1, 2, 6),
+			weekShow(1, "Show B", 1, 2, 7),
+			weekShow(2, "Show C", 3, 2, 1),
+			{
+				docId: "sample_movie",
+				title: movieTitle,
+				at: inDays(5, 9),
+				timed: false,
+				...(!plain && movie?.posterPath ? { posterPath: movie.posterPath } : {}),
+			},
+			weekShow(3, "Show D", 6, 1, 8),
+			weekShow(4, "Show E", 7, 3, 2),
+		],
+		weekLayoutOf(prefs.look),
+		Date.now(),
+	);
 	const make = (key: string, label: string, hint: string, alert: Omit<PlannedAlert, "id" | "fireAt">): SampleAlert => ({
 		key,
 		label,
@@ -595,7 +642,9 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 		make("digest", "Weekly digest", "What is coming up", {
 			type: AlertType.DIGEST,
 			title: "Your Week Ahead",
-			body: `${[name(0, "Show A"), name(1, "Show B"), name(2, "Show C")].join(", ")}, +2 more`,
+			body: week.body,
+			lines: week.lines,
+			week: week.card,
 		}),
 		make("daily", "Daily digest", "What airs today", {
 			type: AlertType.DAILY,

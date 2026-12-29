@@ -1,4 +1,4 @@
-import { AlertPriority, EpisodeScope, LockVisibility, NotifyPreset, PictureStyle, QuietMode } from "../enums";
+import { AlertPriority, DigestLayout, EpisodeScope, LockVisibility, NotifyPreset, PictureStyle, QuietMode } from "../enums";
 
 /**
  * Settings → Notifications: everything a user can tune, saved per device (CacheKey.NOTIFY_PREFS).
@@ -60,6 +60,8 @@ export interface NotifyPrefs {
 	};
 	look: {
 		picture: PictureStyle;
+		/** The weekly digest's card (here, not under weeklyDigest: a preset leaves the look alone) */
+		weekLayout: DigestLayout;
 		/** Alerts name the episode by number only, with no title or still */
 		spoilerSafe: boolean;
 		priority: AlertPriority;
@@ -128,6 +130,7 @@ export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
 	grouping: { overnight: true, combineEpisodes: true, maxRows: 6 },
 	look: {
 		picture: PictureStyle.RICH,
+		weekLayout: DigestLayout.STRIP,
 		spoilerSafe: false,
 		priority: AlertPriority.HIGH,
 		visibility: LockVisibility.PRIVATE,
@@ -434,6 +437,7 @@ function parseNotifyObject(raw: Obj): NotifyPrefs {
 		},
 		look: {
 			picture: oneOf(lk.picture, Object.values(PictureStyle), d.look.picture),
+			weekLayout: oneOf(lk.weekLayout, Object.values(DigestLayout), d.look.weekLayout),
 			spoilerSafe: bool(lk.spoilerSafe, false),
 			priority: oneOf(lk.priority, Object.values(AlertPriority), d.look.priority),
 			visibility: oneOf(lk.visibility, Object.values(LockVisibility), d.look.visibility),
