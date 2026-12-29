@@ -50,6 +50,8 @@ export const spacing = {
 
 /** Corners of the cards on the settings pages (web: $settings-radius) */
 export const SETTINGS_RADIUS = 22;
+/** Space around what is in them, on every side: enough to stay out of those corners (web: $settings-pad) */
+export const SETTINGS_PAD = 16;
 
 /** Colors are getters: spreading one into a style reads the live palette at that moment */
 export const typography = {

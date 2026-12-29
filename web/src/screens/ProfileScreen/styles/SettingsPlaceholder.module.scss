@@ -34,7 +34,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
-	padding: 16px 12px;
+	padding: $settings-pad;
 	border-top: 1px solid var(--border);
 	width: 100%;
 	background: none;
@@ -92,7 +92,7 @@ button.row {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 16px;
-	padding: 12px;
+	padding: $settings-pad;
 }
 
 .swatchWrap {
@@ -206,7 +206,7 @@ button.row {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	padding: 12px;
+	padding: $settings-pad;
 }
 
 .container .choiceTabs {
@@ -216,7 +216,7 @@ button.row {
 
 /* Settings -> Calendar: the load-ahead slider, under its switch */
 .slider {
-	padding: 0 12px 12px;
+	padding: 0 $settings-pad $settings-pad;
 }
 
 .sliderUnit {
@@ -225,7 +225,7 @@ button.row {
 
 /* Settings -> Profile: the name */
 .nameBody {
-	padding: 12px;
+	padding: $settings-pad;
 }
 
 .nameRow {

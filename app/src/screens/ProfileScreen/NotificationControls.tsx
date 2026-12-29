@@ -6,7 +6,7 @@ import HourWheel from "../../components/HourWheel";
 import SlidingTabs from "../../components/SlidingTabs";
 import SquashSwitch from "../../components/SquashSwitch";
 import TickSlider from "../../components/TickSlider";
-import { SETTINGS_RADIUS, colors, spacing, typography, themedStyles } from "../../theme";
+import { SETTINGS_PAD, SETTINGS_RADIUS, colors, spacing, typography, themedStyles } from "../../theme";
 import { RowTouchContext } from "../../hooks/useStopDrift";
 import { DAY_NAMES, weekdaysLabel, type NumberLimit } from "../../utils/notifyConfig";
 import { unitLabel } from "../../utils/sliderMath";
@@ -390,15 +390,14 @@ const styles = themedStyles(() =>
 			color: colors.textSecondary,
 			textTransform: "uppercase",
 			letterSpacing: 0.8,
-			paddingHorizontal: spacing.md,
+			paddingHorizontal: SETTINGS_PAD,
 			marginBottom: spacing.sm,
 		},
 		row: {
 			flexDirection: "row",
 			alignItems: "center",
 			gap: spacing.md,
-			paddingVertical: spacing.md,
-			paddingHorizontal: spacing.md,
+			padding: SETTINGS_PAD,
 		},
 		linkRow: { minHeight: 52 },
 		rowPressed: { backgroundColor: colors.surfaceLight },
@@ -408,8 +407,8 @@ const styles = themedStyles(() =>
 		textWrap: { flex: 1 },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },
 		hint: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
-		detail: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
-		detailOwn: { paddingTop: spacing.md },
+		detail: { paddingHorizontal: SETTINGS_PAD, paddingBottom: SETTINGS_PAD },
+		detailOwn: { paddingTop: SETTINGS_PAD },
 		detailInline: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 		detailLabel: { ...typography.caption, color: colors.text },
 		detailUnit: { color: colors.textMuted },
@@ -434,6 +433,6 @@ const styles = themedStyles(() =>
 		timePressed: { opacity: 0.7 },
 		timeText: { ...typography.subtitle, fontSize: 15, color: colors.text, fontVariant: ["tabular-nums"] },
 		timeTextOpen: { color: colors.primary },
-		wheel: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+		wheel: { paddingHorizontal: SETTINGS_PAD, paddingBottom: SETTINGS_PAD },
 	}),
 );
