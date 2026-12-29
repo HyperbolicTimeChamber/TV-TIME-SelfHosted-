@@ -57,9 +57,9 @@ test("the words say how much there is and when it starts", () => {
 	assert.equal(weekAhead([out("A", 3), out("B", 4)], DigestLayout.STRIP, NOW).body, "2 movies · first on Wed");
 });
 
-test("the card style is saved; an unknown one is the poster strip", () => {
+test("the card style is saved; an unknown one is the day list", () => {
 	const saved = (weekLayout: unknown) => parseNotifyPrefs(JSON.stringify({ look: { weekLayout } })).look.weekLayout;
-	assert.equal(saved(DigestLayout.DAYS), DigestLayout.DAYS);
-	assert.equal(saved("grid"), DigestLayout.STRIP);
-	assert.equal(saved(undefined), DigestLayout.STRIP);
+	assert.equal(saved(DigestLayout.STRIP), DigestLayout.STRIP);
+	assert.equal(saved("grid"), DigestLayout.DAYS);
+	assert.equal(saved(undefined), DigestLayout.DAYS);
 });

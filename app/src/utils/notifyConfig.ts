@@ -130,7 +130,7 @@ export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
 	grouping: { overnight: true, combineEpisodes: true, maxRows: 6 },
 	look: {
 		picture: PictureStyle.RICH,
-		weekLayout: DigestLayout.STRIP,
+		weekLayout: DigestLayout.DAYS,
 		spoilerSafe: false,
 		priority: AlertPriority.HIGH,
 		visibility: LockVisibility.PRIVATE,

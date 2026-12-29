@@ -313,9 +313,12 @@ test("weekly digest: Sunday 9 am lists Monday-Saturday ahead, skips empty weeks 
 	assert.equal(digests[0].fireAt, at("2026-11-22", 9));
 	assert.equal(digests[0].body, "3 episodes and 1 movie · first tomorrow");
 	assert.deepEqual(digests[0].lines, ["Mon 23 · Scrubs · S1 E2 · 8:00 pm", "Wed 25 · Film · Movie", "Sat 28 · Scrubs · S1 E3 · 8:00 pm", "Sun 29 · Scrubs · S1 E4 · Finale"]);
-	assert.equal(digests[0].week?.layout, DigestLayout.STRIP);
+	assert.equal(digests[0].week?.layout, DigestLayout.DAYS);
+	const look = { ...DEFAULT_NOTIFY_PREFS.look, weekLayout: DigestLayout.STRIP };
+	const strip = plan([t, m], { prefs: { ...DEFAULT_NOTIFY_PREFS, look } }).find((a) => a.type === AlertType.DIGEST);
+	assert.equal(strip?.week?.layout, DigestLayout.STRIP);
 	// Posters need pictures: without them the day list, whatever is picked
-	const plain = plan([t, m], { prefs: { ...DEFAULT_NOTIFY_PREFS, look: { ...DEFAULT_NOTIFY_PREFS.look, picture: PictureStyle.PLAIN } } }).find((a) => a.type === AlertType.DIGEST);
+	const plain = plan([t, m], { prefs: { ...DEFAULT_NOTIFY_PREFS, look: { ...look, picture: PictureStyle.PLAIN } } }).find((a) => a.type === AlertType.DIGEST);
 	assert.equal(plain?.week?.layout, DigestLayout.DAYS);
 	assert.ok(plain?.week?.days.every((d) => d.tiles.every((x) => !x.poster)));
 	assert.equal(plan([t, m], { prefs: prefs(noDigest) }).some((a) => a.type === AlertType.DIGEST), false);

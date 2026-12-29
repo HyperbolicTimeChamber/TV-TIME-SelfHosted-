@@ -10,8 +10,8 @@ import { Choices, Detail, HourRow, NumberSlider, Section, SwitchRow, WeekdayChoi
 
 /** How the weekly digest looks */
 const WEEK_CARDS = [
-	{ value: DigestLayout.STRIP, label: "Poster strip" },
 	{ value: DigestLayout.DAYS, label: "Day list" },
+	{ value: DigestLayout.STRIP, label: "Poster strip" },
 ];
 
 /** Settings → Notifications → Summaries & reminders: the digests, and the nudges to come back */
