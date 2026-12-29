@@ -723,6 +723,12 @@ function weekEntries(episodes: AirEpisode[], movies: PlanTitle[], from: string, 
 	];
 }
 
+/** The weekly digest's two alerts. The shows' keeps the id the single one had */
+export const DIGEST_KINDS = [
+	{ key: "", title: "Your Week Ahead: Shows", mine: (e: WeekEntry) => e.season != null },
+	{ key: "movies-", title: "Your Week Ahead: Movies", mine: (e: WeekEntry) => e.season == null },
+];
+
 /** The card's look: posters need pictures */
 export const weekLayoutOf = (look: NotifyPrefs["look"]) =>
 	look.picture === PictureStyle.RICH ? look.weekLayout : DigestLayout.DAYS;
@@ -747,12 +753,15 @@ function digestAlerts(
 				const from = localDateStr(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1));
 				const to = localDateStr(new Date(day.getFullYear(), day.getMonth(), day.getDate() + weekly.windowDays));
 				const entries = weekEntries(episodes, movies, from, to, prefs);
-				if (entries.length > 0) {
-					const week = weekAhead(entries, weekLayoutOf(prefs.look), fireAt);
+				// Shows and movies each on a card of their own; a kind with nothing out has none
+				for (const { key, title, mine } of DIGEST_KINDS) {
+					const own = entries.filter(mine);
+					if (own.length === 0) continue;
+					const week = weekAhead(own, weekLayoutOf(prefs.look), fireAt);
 					out.push({
-						id: `${ALERT_ID.DIGEST}${date}`,
+						id: `${ALERT_ID.DIGEST}${key}${date}`,
 						fireAt,
-						title: "Your Week Ahead",
+						title,
 						body: week.body,
 						lines: capLines(week.lines, prefs.grouping.maxRows),
 						week: week.card,

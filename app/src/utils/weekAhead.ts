@@ -144,7 +144,7 @@ export function weekAhead(
 	const sent = new Date(now);
 	const tomorrow = localDateStr(new Date(sent.getFullYear(), sent.getMonth(), sent.getDate() + 1));
 	return {
-		body: `${countText(entries)} · ${groups[0].date === tomorrow ? "first tomorrow" : `first on ${days[0].day}`}`,
+		body: `${countText(entries)} · ${entries.length > 1 ? "first " : ""}${groups[0].date === tomorrow ? "tomorrow" : `on ${days[0].day}`}`,
 		lines: days.map((day) => `${day.day} ${day.date} · ${day.names} · ${day.detail}`),
 		card: {
 			layout,

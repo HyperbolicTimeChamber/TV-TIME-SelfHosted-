@@ -53,7 +53,7 @@ test("the day list shows three days and counts every title", () => {
 });
 
 test("the words say how much there is and when it starts", () => {
-	assert.equal(weekAhead([out("A", 1, 1, 2)], DigestLayout.STRIP, NOW).body, "1 episode · first tomorrow");
+	assert.equal(weekAhead([out("A", 1, 1, 2)], DigestLayout.STRIP, NOW).body, "1 episode · tomorrow");
 	assert.equal(weekAhead([out("A", 3), out("B", 4)], DigestLayout.STRIP, NOW).body, "2 movies · first on Wed");
 });
 

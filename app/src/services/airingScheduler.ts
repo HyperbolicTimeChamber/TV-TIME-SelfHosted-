@@ -28,6 +28,7 @@ import {
 	toPlanTitle,
 	topicDocIds,
 	weekLayoutOf,
+	DIGEST_KINDS,
 	type AiringOverride,
 	type PlannedAlert,
 	type PlanTitle,
@@ -521,7 +522,7 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 		`${name(3, "Show D")} · Season 2 premiere${epName(shows[3], 2, 1)}`,
 	];
 	const movieTitle = movie?.title ?? "Sample Movie";
-	/** Two shows on one day, two episodes of a show, a premiere, a movie, and more than the card has room for */
+	/** Two shows on one day, two episodes of a show, a premiere, and more than the card has room for */
 	const inDays = (days: number, hour: number) => {
 		const d = new Date();
 		return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, hour).getTime();
@@ -535,25 +536,28 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 		episode,
 		...(!plain && shows[i]?.posterPath ? { posterPath: shows[i].posterPath } : {}),
 	});
-	const week = weekAhead(
+	const sampleMovies = [movie, ...titles.filter((t) => t.mediaType === MediaType.MOVIE && t !== movie)].slice(0, 3);
+	const digests = [
 		[
 			weekShow(0, "Show A", 1, 1, 4),
 			weekShow(1, "Show B", 1, 2, 6),
 			weekShow(1, "Show B", 1, 2, 7),
 			weekShow(2, "Show C", 3, 2, 1),
-			{
-				docId: "sample_movie",
-				title: movieTitle,
-				at: inDays(5, 9),
-				timed: false,
-				...(!plain && movie?.posterPath ? { posterPath: movie.posterPath } : {}),
-			},
-			weekShow(3, "Show D", 6, 1, 8),
-			weekShow(4, "Show E", 7, 3, 2),
+			weekShow(3, "Show D", 5, 1, 8),
+			weekShow(4, "Show E", 6, 3, 2),
+			weekShow(5, "Show F", 7, 1, 5),
 		],
-		weekLayoutOf(prefs.look),
-		Date.now(),
-	);
+		sampleMovies.map(
+			(m, i): WeekEntry => ({
+				docId: `sample_movie_${i}`,
+				title: m?.title ?? movieTitle,
+				at: inDays(3 + i, 9),
+				timed: false,
+				...(!plain && m?.posterPath ? { posterPath: m.posterPath } : {}),
+			}),
+		),
+	].map((entries, i) => ({ title: DIGEST_KINDS[i].title, ...weekAhead(entries, weekLayoutOf(prefs.look), Date.now()) }));
+
 	const make = (key: string, label: string, hint: string, alert: Omit<PlannedAlert, "id" | "fireAt">): SampleAlert => ({
 		key,
 		label,
@@ -639,13 +643,15 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 			title: name(1, "Show B"),
 			body: "Season 2 premieres tomorrow",
 		}),
-		make("digest", "Weekly digest", "What is coming up", {
-			type: AlertType.DIGEST,
-			title: "Your Week Ahead",
-			body: week.body,
-			lines: week.lines,
-			week: week.card,
-		}),
+		...digests.map(({ title, body, lines, card }, i) =>
+			make(i ? "digest-movies" : "digest", i ? "Weekly digest: movies" : "Weekly digest: shows", "What is coming up", {
+				type: AlertType.DIGEST,
+				title,
+				body,
+				lines,
+				week: card,
+			}),
+		),
 		make("daily", "Daily digest", "What airs today", {
 			type: AlertType.DAILY,
 			title: "Airing Today",

@@ -25,7 +25,7 @@ export default function NotificationSummariesScreen() {
 				<SwitchRow
 					first
 					label="Weekly digest"
-					hint="What is coming up in the days ahead"
+					hint="What is coming up in the days ahead: one alert for shows, one for movies"
 					value={prefs.weeklyDigest.on}
 					onChange={(v) => edit((p) => void (p.weeklyDigest.on = v))}
 				/>

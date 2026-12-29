@@ -308,11 +308,14 @@ test("weekly digest: Sunday 9 am lists Monday-Saturday ahead, skips empty weeks 
 	const t = show(1, "Scrubs", [ep(2, "2026-11-23", 20), ep(3, "2026-11-28", 20), ep(4, "2026-11-29", 20)]);
 	const m = movie(9, "Film", "2026-11-25");
 	const digests = plan([t, m]).filter((a) => a.type === AlertType.DIGEST);
-	assert.equal(digests.length, 1); // Nov 29's week (30th - Dec 5) has nothing
-	assert.equal(digests[0].id, `${ALERT_ID.DIGEST}2026-11-22`);
-	assert.equal(digests[0].fireAt, at("2026-11-22", 9));
-	assert.equal(digests[0].body, "3 episodes and 1 movie · first tomorrow");
-	assert.deepEqual(digests[0].lines, ["Mon 23 · Scrubs · S1 E2 · 8:00 pm", "Wed 25 · Film · Movie", "Sat 28 · Scrubs · S1 E3 · 8:00 pm", "Sun 29 · Scrubs · S1 E4 · Finale"]);
+	// Shows and movies apart; Nov 29's week (30th - Dec 5) has nothing
+	assert.deepEqual(digests.map((a) => [a.id, a.title, a.fireAt, a.body]), [
+		[`${ALERT_ID.DIGEST}2026-11-22`, "Your Week Ahead: Shows", at("2026-11-22", 9), "3 episodes · first tomorrow"],
+		[`${ALERT_ID.DIGEST}movies-2026-11-22`, "Your Week Ahead: Movies", at("2026-11-22", 9), "1 movie · on Wed"],
+	]);
+	assert.deepEqual(digests[0].lines, ["Mon 23 · Scrubs · S1 E2 · 8:00 pm", "Sat 28 · Scrubs · S1 E3 · 8:00 pm", "Sun 29 · Scrubs · S1 E4 · Finale"]);
+	assert.deepEqual(digests[1].lines, ["Wed 25 · Film · Movie"]);
+	assert.deepEqual(plan([m]).filter((a) => a.type === AlertType.DIGEST).map((a) => a.title), ["Your Week Ahead: Movies"]);
 	assert.equal(digests[0].week?.layout, DigestLayout.DAYS);
 	const look = { ...DEFAULT_NOTIFY_PREFS.look, weekLayout: DigestLayout.STRIP };
 	const strip = plan([t, m], { prefs: { ...DEFAULT_NOTIFY_PREFS, look } }).find((a) => a.type === AlertType.DIGEST);
