@@ -1,7 +1,7 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { historyOnWatch } from "../shared/history";
-import { showDocId, episodeDocId } from "../shared/docId";
+import { episodeDocId, isTitleRef, showDocId } from "../shared/docId";
 import {
   WatchStatus,
   MediaType,
@@ -42,7 +42,14 @@ export const markSeasonWatched = trackedOnCall(
       packed,
     } = data;
 
-    if (!tmdbId || !seasonNumber || !episodes?.length) {
+    if (
+      !isTitleRef(tmdbId, MediaType.TV) ||
+      !Number.isInteger(seasonNumber) ||
+      seasonNumber <= 0 ||
+      !Array.isArray(episodes) ||
+      !episodes.length ||
+      !episodes.every((ep) => Number.isInteger(ep?.episodeNumber))
+    ) {
       throw new HttpsError("invalid-argument", "Missing required fields.");
     }
 

@@ -150,14 +150,6 @@ export function isDefaultHistoryView(
 	return sort === HistorySort.LAST_WATCHED && filters.size === 0 && !hasFacets(facets);
 }
 
-/** Several history tabs (TV, movies) as one: the most recently watched first, at most `limit` */
-export function latestEntries(tabs: HistoryEntry[][], limit: number): HistoryEntry[] {
-	return tabs
-		.flat()
-		.sort((a, b) => b.historyAt - a.historyAt)
-		.slice(0, limit);
-}
-
 const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** The chips a typed filter search means without spelling them ("K Drama" → South Korea +

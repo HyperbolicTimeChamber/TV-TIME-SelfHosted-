@@ -313,6 +313,7 @@ export function useUpcomingEpisodes(userId: string | undefined) {
 				inflightMutations.delete(pending);
 			}
 		})();
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- the list this effect fills must not re-run it
 	}, [userId, cacheReady, configLoading, lastCatalogSync, forceRefetch, archivePast]);
 
 	const retry = useCallback(() => setForceRefetch((t) => t + 1), []);

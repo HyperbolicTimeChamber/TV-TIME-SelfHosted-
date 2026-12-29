@@ -1,4 +1,13 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {
 	View,
 	Text,
@@ -9,24 +18,19 @@ import {
 	type StyleProp,
 	type ViewStyle,
 } from "react-native";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { Gesture } from "react-native-gesture-handler";
 import Reanimated, {
 	runOnJS,
 	useAnimatedStyle,
 	useReducedMotion,
 	useSharedValue,
 	withTiming,
-	type SharedValue,
 } from "react-native-reanimated";
 import ReorderableList, {
-	useReorderableDrag,
-	useReorderableDragEnd,
-	useReorderableDragStart,
 	type ReorderableListDragEndEvent,
 	type ReorderableListDragStartEvent,
 	type ReorderableListIndexChangeEvent,
@@ -34,9 +38,24 @@ import ReorderableList, {
 } from "react-native-reorderable-list";
 import { useAuthStore } from "../../stores";
 import { useCustomLists } from "../../hooks";
-import { CircleButtonTone, MediaType, NEW_LIST_HINTS, NEW_LIST_SUBTITLE, NEW_LIST_TITLE, Route } from "../../enums";
+import {
+	CircleButtonTone,
+	MediaType,
+	NEW_LIST_HINTS,
+	NEW_LIST_SUBTITLE,
+	NEW_LIST_TITLE,
+	Route,
+} from "../../enums";
 import type { CustomList, ProfileStackParamList } from "../../types";
 import { ConfirmModal, ListNameModal } from "../../components";
+import {
+	DragLiftProvider,
+	LIFT_CELL_ANIMATIONS,
+	LiftedCard,
+	PartingRow,
+	useDragLiftList,
+	useLiftedRow,
+} from "../../components/DragLift";
 import BottomSheet, { SheetGroup, SheetOption } from "../../components/modals/BottomSheet";
 import { ModalArt, NEW_LIST_ART, NEW_LIST_RATIO } from "../../components/modals/ModalArt";
 import ListMenuSheet from "./ListMenuSheet";
@@ -53,7 +72,9 @@ import { listStyles as card } from "../CalendarScreen/listStyles";
 import { pickListsFile, shareListsExport } from "../../services/customListsFiles";
 import {
 	NO_CUTOFF,
+	NO_GAP,
 	crossesCutoff,
+	cutoffGap,
 	cutoffPlacement,
 	describeImport,
 	listCoverItem,
@@ -62,25 +83,23 @@ import {
 	previewOrder,
 	titleCount,
 	type ActiveDrag,
+	type CutoffGap,
 	type CutoffPlacement,
 	type ImportPlan,
 } from "../../utils";
+import { useWide } from "../../hooks/useLayout";
+import { ListDetailView, type ListDetailControls } from "./ListDetail";
 import { colors, fonts, spacing, tint, typography, themedStyles } from "../../theme";
+import { CARD_MAX_FONT_SCALE } from "../../components/CardInfo";
 import { requireOnline } from "../../utils/requireOnline";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, Route.LISTS>;
 
 const MODAL_HANDOFF_MS = 350;
-/** Press and hold this long to pick a list up */
-const HOLD_TO_DRAG_MS = 250;
 /** The fade under the title bar — and the space above the first card */
 const FADE_HEIGHT = spacing.lg;
 /** Page colour → transparent: the fade under the title bar */
 const topFade = () => [colors.background, tint(colors.background, 0)] as const;
-/** The drag pan wakes this long after the row's long press has fired */
-const PAN_WAKE_AFTER_MS = 50;
-/** After the finger lets go, wait this long for the drag to report its own end */
-const RELEASE_SETTLE_MS = 120;
 /** A drop waits this long for another before the order is written */
 const AUTOSAVE_MS = 800;
 /** Same row metrics as the Add to List drawer */
@@ -88,13 +107,19 @@ const MENU_SIZE = 30;
 /** Lists the profile doesn't show fade to this, over DIM_MS (no duration with reduce-motion) */
 const DIM_OPACITY = 0.6;
 const DIM_MS = 150;
-/** The profile cutoff's label, and its box: it sits centred in the gap between two cards
- *  (a card's marginBottom is spacing.md) */
+/** Space between two cards */
+const ROW_GAP = spacing.md;
+/** The profile cutoff's label, and its pill: as far from the cards around it as two cards are apart */
 const CUTOFF_LABEL = "Shown on Profile";
-const CUTOFF_HEIGHT = 16;
+const CUTOFF_HEIGHT = 24;
+const CUTOFF_RULE_HEIGHT = 3;
+/** What the gap it rests in has on top of ROW_GAP */
+const CUTOFF_SPACE = CUTOFF_HEIGHT + ROW_GAP;
+/** The calendar card's corners */
+const CARD_RADIUS = 16;
 
 /** What the page draws for the cutoff, from the preview order (see utils/profileCutoff) */
-const CutoffContext = createContext<CutoffPlacement>(NO_CUTOFF);
+const CutoffContext = createContext<CutoffPlacement & CutoffGap>({ ...NO_CUTOFF, ...NO_GAP });
 
 const NAME_ERRORS = {
 	taken: "You already have a list with that name.",
@@ -112,11 +137,11 @@ const IMPORT_ERRORS = {
 } as const;
 
 interface RowProps {
+	/** Its titles show beside the lists (open foldable) */
+	picked?: boolean;
 	list: CustomList;
 	onOpen: () => void;
 	onMenu: () => void;
-	/** The list's drag pan is active (a finger is moving a card) */
-	dragging: SharedValue<boolean>;
 }
 
 /** Slots in a card's strip, under the name: posters, the last one a "+N" tile when more are left */
@@ -202,7 +227,7 @@ function PosterStrip({ items }: { items: CustomList["items"] }) {
 	);
 }
 
-/** The profile cutoff: a rule with "Shown on Profile" in the gap on a card's edge. Not part of the
+/** The profile cutoff: a thick rule through a pill saying "Shown on Profile" in the gap on a card's edge. Not part of the
  *  list's data (so the library never moves it as a card): the page moves it with the preview order */
 function CutoffLine({ edge }: Readonly<{ edge: "top" | "bottom" }>) {
 	return (
@@ -213,17 +238,22 @@ function CutoffLine({ edge }: Readonly<{ edge: "top" | "bottom" }>) {
 			accessibilityLabel={CUTOFF_LABEL}
 		>
 			<View style={styles.cutoffRule} />
-			<Ionicons name="arrow-up" size={11} color={colors.accent} />
-			<Text style={styles.cutoffLabel}>{CUTOFF_LABEL}</Text>
+			<View style={styles.cutoffPill}>
+				<Ionicons name="arrow-up" size={13} color={colors.onPrimary} />
+				<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={styles.cutoffLabel}>
+					{CUTOFF_LABEL}
+				</Text>
+			</View>
 			<View style={styles.cutoffRule} />
 		</View>
 	);
 }
 
 /** Around one card: fades it to DIM_OPACITY when the profile doesn't show its list, and draws the
- *  cutoff line when the line sits on its edge. Opacity only — no layout animation on list rows */
+ *  cutoff line when the line sits on its edge, in the wider gap it needs (see cutoffGap). Opacity and
+ *  a slide only — no layout animation on list rows */
 function CutoffCell({ id, children }: Readonly<{ id: string; children: React.ReactNode }>) {
-	const { dimmedIds, lineTopId, lineBottomId } = useContext(CutoffContext);
+	const { dimmedIds, lineTopId, lineBottomId, spacedId, shifts } = useContext(CutoffContext);
 	const dimmed = dimmedIds.has(id);
 	const reduceMotion = useReducedMotion();
 	const opacity = useSharedValue(dimmed ? DIM_OPACITY : 1);
@@ -231,12 +261,22 @@ function CutoffCell({ id, children }: Readonly<{ id: string; children: React.Rea
 		opacity.value = withTiming(dimmed ? DIM_OPACITY : 1, { duration: reduceMotion ? 0 : DIM_MS });
 	}, [dimmed, reduceMotion, opacity]);
 	const dimStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+	const to = (shifts.get(id) ?? 0) * CUTOFF_SPACE;
+	const settled = shifts.size === 0;
+	const shift = useSharedValue(to);
+	useLayoutEffect(() => {
+		// The drop's new order brings its own spacing: no slide then, or the card would be off by it for a moment
+		shift.value = settled ? to : withTiming(to, { duration: reduceMotion ? 0 : DIM_MS });
+	}, [to, settled, reduceMotion, shift]);
+	const shiftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: shift.value }] }));
 	return (
-		<View>
-			<Reanimated.View style={dimStyle}>{children}</Reanimated.View>
-			{lineTopId === id && <CutoffLine edge="top" />}
-			{lineBottomId === id && <CutoffLine edge="bottom" />}
-		</View>
+		<Reanimated.View style={[spacedId === id && styles.cutoffSpace, shiftStyle]}>
+			<View>
+				<Reanimated.View style={dimStyle}>{children}</Reanimated.View>
+				{lineTopId === id && <CutoffLine edge="top" />}
+				{lineBottomId === id && <CutoffLine edge="bottom" />}
+			</View>
+		</Reanimated.View>
 	);
 }
 
@@ -247,45 +287,8 @@ function CutoffCell({ id, children }: Readonly<{ id: string; children: React.Rea
  * starts a drag from a long press — a handle that starts it on first touch takes the touch away
  * from the list's own gesture).
  */
-function ListRow({ list, onOpen, onMenu, dragging }: Readonly<RowProps>) {
-	const drag = useReorderableDrag();
-	// Picked up: the hold has registered and the drag is armed — a tick, and the card lifts
-	// (a touch bigger, a soft light shadow-glow) until the finger lets go, so it's plain when it's ready to move
-	const [lifted, setLifted] = useState(false);
-	// The library's own start / end of this card's drag (UI thread → hop to JS). Stable callbacks:
-	// the start hook re-arms its reaction whenever its callback changes, and the library keeps this
-	// card as the dragged one after a hold that never moved — so any re-render (the release
-	// clearing the lift, a list update) lifted the card again and left its rim on
-	const liftUp = useCallback(() => {
-		Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-		setLifted(true);
-	}, []);
-	const onDragStart = useCallback(() => {
-		"worklet";
-		runOnJS(liftUp)();
-	}, [liftUp]);
-	const onDragEnd = useCallback(() => {
-		"worklet";
-		runOnJS(setLifted)(false);
-	}, []);
-	useReorderableDragStart(onDragStart);
-	useReorderableDragEnd(onDragEnd);
-	// The drag-end hook can be missed (a hold released before the drag settles); leaving the screen
-	// must never leave the card lifted with its glow
-	useFocusEffect(useCallback(() => () => setLifted(false), []));
-	// Held, then let go without moving: the list's pan never started, so no drag-end comes — drop
-	// the lift here. (Letting go of a real drag ends it through the hook above; the press also ends
-	// the moment the pan takes the touch, hence the check that no drag is under way.)
-	const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	useEffect(() => () => {
-		if (releaseTimer.current) clearTimeout(releaseTimer.current);
-	}, []);
-	const onPressOut = () => {
-		if (releaseTimer.current) clearTimeout(releaseTimer.current);
-		releaseTimer.current = setTimeout(() => {
-			if (!dragging.value) setLifted(false);
-		}, RELEASE_SETTLE_MS);
-	};
+function ListRow({ list, onOpen, onMenu, picked }: Readonly<RowProps>) {
+	const { lifted, putDown, press, motion } = useLiftedRow();
 	const cover = listCoverItem(list);
 	const { data: info, isPending } = useTitleInfo(
 		cover?.tmdbId ?? 0,
@@ -294,71 +297,76 @@ function ListRow({ list, onOpen, onMenu, dragging }: Readonly<RowProps>) {
 	);
 	const loading = !!cover && isPending;
 	return (
-		<Pressable
-			style={({ pressed }) => [
-				card.episodeCard,
-				styles.card,
-				pressed && !lifted && styles.rowPressed,
-				lifted && styles.rowLifted,
-			]}
-			onPress={() => {
-				setLifted(false);
-				onOpen();
-			}}
-			onLongPress={drag}
-			onPressOut={onPressOut}
-			delayLongPress={HOLD_TO_DRAG_MS}
-			accessibilityRole="button"
-			accessibilityLabel={`${list.name}, ${titleCount(list.items.length)}`}
-			accessibilityHint="Press and hold to move"
-		>
-			{info?.backdropPath ? (
-				<CardImage uri={tmdbBlurredBackdropUri(info.backdropPath)} recyclingKey={list.id} top />
-			) : info && cover?.posterPath ? (
-				<CardImage
-					uri={tmdbPosterUri(cover.posterPath, 185)}
-					recyclingKey={`${list.id}_poster`}
-					blurRadius={POSTER_BLUR_RADIUS}
-				/>
-			) : loading ? (
-				<SkeletonLine width="100%" height={CARD_FILL} style={styles.skeletonCard} />
-			) : null}
-			{cover && <View style={[StyleSheet.absoluteFill, card.cardOverlay]} />}
-			{lifted && <View style={[StyleSheet.absoluteFill, styles.liftedRim]} pointerEvents="none" />}
-			<View style={card.epInfo}>
-				{/* ⋮ rides the name line: it belongs to the list, and lines up card to card */}
-				<View style={styles.nameRow}>
-					<Text style={styles.cardName} numberOfLines={1}>
-						{list.name}
-					</Text>
-					<Pressable
-						onPress={onMenu}
-						hitSlop={10}
-						style={({ pressed }) => [styles.menuButton, pressed && styles.menuPressed]}
-						accessibilityRole="button"
-						accessibilityLabel={`Options for ${list.name}`}
-					>
-						<Ionicons name="ellipsis-vertical" size={20} color={colors.onImage} />
-					</Pressable>
-				</View>
-				{list.items.length > 0 ? (
-					<PosterStrip items={list.items} />
-				) : (
-					<Text style={styles.emptyLine}>Nothing here yet</Text>
+		<LiftedCard motion={motion} inset={spacing.lg} radius={CARD_RADIUS} style={styles.cardGap}>
+			<Pressable
+				style={({ pressed }) => [
+					card.episodeCard,
+					styles.card,
+					pressed && !lifted && styles.rowPressed,
+				]}
+				onPress={() => {
+					putDown();
+					onOpen();
+				}}
+				{...press}
+				accessibilityRole="button"
+				accessibilityLabel={`${list.name}, ${titleCount(list.items.length)}`}
+				accessibilityHint="Press and hold to move"
+				accessibilityState={picked === undefined ? undefined : { selected: picked }}
+			>
+				{info?.backdropPath ? (
+					<CardImage uri={tmdbBlurredBackdropUri(info.backdropPath)} recyclingKey={list.id} top />
+				) : info && cover?.posterPath ? (
+					<CardImage
+						uri={tmdbPosterUri(cover.posterPath, 185)}
+						recyclingKey={`${list.id}_poster`}
+						blurRadius={POSTER_BLUR_RADIUS}
+					/>
+				) : loading ? (
+					<SkeletonLine width="100%" height={CARD_FILL} style={styles.skeletonCard} />
+				) : null}
+				{cover && <View style={[StyleSheet.absoluteFill, card.cardOverlay]} />}
+				{picked && (
+					<View style={[StyleSheet.absoluteFill, styles.pickedRim]} pointerEvents="none" />
 				)}
-			</View>
-			<View style={card.epSquare}>
-				<Text style={card.epSquareTitle}>{list.items.length === 1 ? "TITLE" : "TITLES"}</Text>
-				<View style={card.epSquareRule} />
-				<Text
-					style={[card.epSquareValue, styles.squareValue]}
-					numberOfLines={1}
-					adjustsFontSizeToFit
-				>
-					{list.items.length}
-				</Text>
-			</View>
-		</Pressable>
+				{lifted && (
+					<View style={[StyleSheet.absoluteFill, styles.liftedRim]} pointerEvents="none" />
+				)}
+				<View style={card.epInfo}>
+					{/* ⋮ rides the name line: it belongs to the list, and lines up card to card */}
+					<View style={styles.nameRow}>
+						<Text style={styles.cardName} numberOfLines={1}>
+							{list.name}
+						</Text>
+						<Pressable
+							onPress={onMenu}
+							hitSlop={10}
+							style={({ pressed }) => [styles.menuButton, pressed && styles.menuPressed]}
+							accessibilityRole="button"
+							accessibilityLabel={`Options for ${list.name}`}
+						>
+							<Ionicons name="ellipsis-vertical" size={20} color={colors.onImage} />
+						</Pressable>
+					</View>
+					{list.items.length > 0 ? (
+						<PosterStrip items={list.items} />
+					) : (
+						<Text style={styles.emptyLine}>Nothing here yet</Text>
+					)}
+				</View>
+				<View style={card.epSquare}>
+					<Text style={card.epSquareTitle}>{list.items.length === 1 ? "TITLE" : "TITLES"}</Text>
+					<View style={card.epSquareRule} />
+					<Text
+						style={[card.epSquareValue, styles.squareValue]}
+						numberOfLines={1}
+						adjustsFontSizeToFit
+					>
+						{list.items.length}
+					</Text>
+				</View>
+			</Pressable>
+		</LiftedCard>
 	);
 }
 
@@ -434,7 +442,10 @@ export default function ListsScreen() {
 	const cutoffRef = useRef({ ordered: shown, count: listCount });
 	cutoffRef.current = { ordered: shown, count: listCount };
 	const placement = useMemo(
-		() => cutoffPlacement(previewOrder(shown, drag), listCount, drag?.id ?? null),
+		() => ({
+			...cutoffPlacement(previewOrder(shown, drag), listCount, drag?.id ?? null),
+			...cutoffGap(shown, drag, listCount),
+		}),
 		[shown, drag, listCount],
 	);
 	const onCutoffDragStart = useCallback(
@@ -460,30 +471,35 @@ export default function ListsScreen() {
 	const onCutoffDragEnd = useCallback(
 		(from: number, to: number) => {
 			if (from === to) updateDrag(null);
+			else if (dragRef.current) updateDrag({ ...dragRef.current, released: true });
 		},
 		[updateDrag],
 	);
+	const { lift, panGesture, onLift, onMove, onDrop } = useDragLiftList();
 	// The library calls these on the UI thread (worklets): hop to JS with stable callbacks
 	const onDragStartWorklet = useCallback(
 		(e: ReorderableListDragStartEvent) => {
 			"worklet";
+			onLift(e.index);
 			runOnJS(onCutoffDragStart)(e.index);
 		},
-		[onCutoffDragStart],
+		[onCutoffDragStart, onLift],
 	);
 	const onIndexChangeWorklet = useCallback(
 		(e: ReorderableListIndexChangeEvent) => {
 			"worklet";
+			onMove(e.index);
 			runOnJS(onCutoffIndexChange)(e.index);
 		},
-		[onCutoffIndexChange],
+		[onCutoffIndexChange, onMove],
 	);
 	const onDragEndWorklet = useCallback(
 		(e: ReorderableListDragEndEvent) => {
 			"worklet";
+			onDrop();
 			runOnJS(onCutoffDragEnd)(e.from, e.to);
 		},
-		[onCutoffDragEnd],
+		[onCutoffDragEnd, onDrop],
 	);
 
 	const [naming, setNaming] = useState<"new" | CustomList | null>(null);
@@ -496,28 +512,16 @@ export default function ListsScreen() {
 	const [importPlan, setImportPlan] = useState<ImportPlan | null>(null);
 	const [importing, setImporting] = useState(false);
 
+	// Side by side pages: the picked list's titles beside the lists. None picked (or it's gone): the first
+	const wide = useWide();
+	const askedFor = useRoute<RouteProp<ProfileStackParamList, Route.LISTS>>().params?.listId;
+	const [pickedId, setPickedId] = useState(askedFor);
+	const picked = wide ? (shown.find((l) => l.id === pickedId) ?? shown[0] ?? null) : null;
+	const pickedControls = useRef<ListDetailControls>(null);
+	const [sortingTitles, setSortingTitles] = useState(false);
+
 	const goBack = () => navigation.goBack();
 	const swipeBack = useSwipeBackPop(navigation);
-	// The list's drag pan wakes only after the hold that picks a row up, so a sideways swipe reaches
-	// the swipe-back. It must wake a beat *after* the row's long press (the library's advice): with
-	// both at the same delay it was a coin-flip which fired first, and drags mostly didn't start
-	// `dragging`: the library sets the pan's other callbacks, not onStart / onTouchesUp
-	const dragging = useSharedValue(false);
-	const dragPan = useMemo(
-		() =>
-			Gesture.Pan()
-				.activateAfterLongPress(HOLD_TO_DRAG_MS + PAN_WAKE_AFTER_MS)
-				.onStart(() => {
-					dragging.value = true;
-				})
-				.onTouchesUp(() => {
-					dragging.value = false;
-				})
-				.onTouchesCancelled(() => {
-					dragging.value = false;
-				}),
-		[dragging],
-	);
 	const afterModalClose = (fn: () => void) => setTimeout(fn, MODAL_HANDOFF_MS);
 
 	// Autosave: drops settle for AUTOSAVE_MS before the order is written, so a few drags in a row
@@ -616,75 +620,110 @@ export default function ListsScreen() {
 
 	return (
 		// Swipe right from anywhere slides the page off, back to the profile (as on a list's page)
-		<SwipeBackView onBack={goBack} {...swipeBack} style={styles.container}>
-			<View style={[styles.topBar, { paddingTop: top + 8 }]}>
-				<CircleBackButton tone={CircleButtonTone.SURFACE_LIGHT} onPress={goBack} />
-				<Text style={styles.title}>Lists</Text>
-				<TouchableOpacity
-					onPress={() => {
-						setNameError(null);
-						setNaming("new");
-					}}
-					hitSlop={8}
-					accessibilityLabel="New list"
-				>
-					<Ionicons name="add-circle-outline" size={26} color={colors.text} />
-				</TouchableOpacity>
-				<TouchableOpacity
-					onPress={() => setPageMenuOpen(true)}
-					hitSlop={8}
-					accessibilityLabel="More list options"
-				>
-					<Ionicons name="ellipsis-vertical" size={24} color={colors.text} />
-				</TouchableOpacity>
-			</View>
-			{/* Fixed under the title (not in the scroll, where the fade would hide it): the count, and
+		<SwipeBackView
+			onBack={goBack}
+			disabled={!!picked && sortingTitles}
+			{...swipeBack}
+			style={styles.container}
+		>
+			<View style={styles.pages}>
+				<View style={styles.page}>
+					<View style={[styles.topBar, { paddingTop: top + 8 }]}>
+						<CircleBackButton tone={CircleButtonTone.SURFACE_LIGHT} onPress={goBack} />
+						<Text allowFontScaling={false} style={styles.title}>
+							Lists
+						</Text>
+						<TouchableOpacity
+							onPress={() => {
+								setNameError(null);
+								setNaming("new");
+							}}
+							hitSlop={8}
+							accessibilityLabel="New list"
+						>
+							<Ionicons name="add-circle-outline" size={26} color={colors.text} />
+						</TouchableOpacity>
+						<TouchableOpacity
+							onPress={() => setPageMenuOpen(true)}
+							hitSlop={8}
+							accessibilityLabel="More list options"
+						>
+							<Ionicons name="ellipsis-vertical" size={24} color={colors.text} />
+						</TouchableOpacity>
+					</View>
+					{/* Fixed under the title (not in the scroll, where the fade would hide it): the count, and
 			    what holding a card does */}
-			{lists.length > 0 && (
-				<Text style={styles.hint}>
-					{lists.length === 1 ? "1 list" : `${lists.length} lists · hold one to reorder`}
-				</Text>
-			)}
+					{lists.length > 0 && (
+						<Text style={styles.hint}>
+							{lists.length === 1 ? "1 list" : `${lists.length} lists · hold one to reorder`}
+						</Text>
+					)}
 
-			{loading && lists.length === 0 ? null : lists.length === 0 ? (
-				<View style={styles.empty}>
-					<Ionicons name="bookmarks-outline" size={40} color={colors.textMuted} />
-					<Text style={styles.emptyTitle}>No lists yet</Text>
-					<Text style={styles.emptyHint}>
-						Create one with the + button, or import a list someone shared with you.
-					</Text>
-				</View>
-			) : (
-				<View style={styles.listArea}>
-					<CutoffContext.Provider value={placement}>
-					<ReorderableList
-						data={shown}
-						panGesture={dragPan}
-						// The library also asks about the slot just past the end while a drag settles: no list there
-						keyExtractor={(l, index) => (l ? l.id : `slot_${index}`)}
-						onReorder={onReorder}
-						onDragStart={onDragStartWorklet}
-						onIndexChange={onIndexChangeWorklet}
-						onDragEnd={onDragEndWorklet}
-						contentContainerStyle={styles.listContent}
-						renderItem={({ item }) =>
-							item ? (
-								<CutoffCell id={item.id}>
-									<ListRow
-										list={item}
-										onOpen={() => navigation.navigate(Route.LIST_DETAIL, { listId: item.id })}
-										onMenu={() => setMenuList(item)}
-										dragging={dragging}
+					{loading && lists.length === 0 ? null : lists.length === 0 ? (
+						<View style={styles.empty}>
+							<Ionicons name="bookmarks-outline" size={40} color={colors.textMuted} />
+							<Text style={styles.emptyTitle}>No lists yet</Text>
+							<Text style={styles.emptyHint}>
+								Create one with the + button, or import a list someone shared with you.
+							</Text>
+						</View>
+					) : (
+						<View style={styles.listArea}>
+							<DragLiftProvider value={lift}>
+								<CutoffContext.Provider value={placement}>
+									<ReorderableList
+										data={shown}
+										panGesture={panGesture}
+										cellAnimations={LIFT_CELL_ANIMATIONS}
+										// The library also asks about the slot just past the end while a drag settles: no list there
+										keyExtractor={(l, index) => (l ? l.id : `slot_${index}`)}
+										onReorder={onReorder}
+										onDragStart={onDragStartWorklet}
+										onIndexChange={onIndexChangeWorklet}
+										onDragEnd={onDragEndWorklet}
+										contentContainerStyle={styles.listContent}
+										renderItem={({ item, index }) =>
+											item ? (
+												<PartingRow index={index}>
+													<CutoffCell id={item.id}>
+														<ListRow
+															list={item}
+															picked={picked ? picked.id === item.id : undefined}
+															onOpen={() =>
+																wide
+																	? setPickedId(item.id)
+																	: navigation.navigate(Route.LIST_DETAIL, { listId: item.id })
+															}
+															onMenu={() => {
+																// Its menu is also the shown list's: reorder, grid / list
+																if (wide) setPickedId(item.id);
+																setMenuList(item);
+															}}
+														/>
+													</CutoffCell>
+												</PartingRow>
+											) : null
+										}
 									/>
-								</CutoffCell>
-							) : null
-						}
-					/>
-					</CutoffContext.Provider>
-					{/* Cards fade out under the title bar instead of being cut at its edge */}
-					<LinearGradient colors={topFade()} style={styles.topFade} pointerEvents="none" />
+								</CutoffContext.Provider>
+							</DragLiftProvider>
+							{/* Cards fade out under the title bar instead of being cut at its edge */}
+							<LinearGradient colors={topFade()} style={styles.topFade} pointerEvents="none" />
+						</View>
+					)}
 				</View>
-			)}
+				{picked && (
+					<View style={styles.page}>
+						<ListDetailView
+							key={picked.id}
+							listId={picked.id}
+							beside
+							controls={pickedControls}
+							onReordering={setSortingTitles}
+						/>
+					</View>
+				)}
+			</View>
 
 			<BottomSheet visible={pageMenuOpen} onClose={() => setPageMenuOpen(false)}>
 				{(close) => (
@@ -711,6 +750,15 @@ export default function ListsScreen() {
 
 			<ListMenuSheet
 				list={menuList}
+				onReorder={
+					picked && picked.items.length > 1
+						? () => afterModalClose(() => pickedControls.current?.startReorder())
+						: undefined
+				}
+				view={pickedControls.current?.view}
+				onToggleView={
+					picked && picked.items.length > 0 ? () => pickedControls.current?.toggleView() : undefined
+				}
 				// Another popup only once the sheet's own modal is gone (iOS can't stack them mid-dismiss)
 				onRename={(target) =>
 					afterModalClose(() => {
@@ -806,26 +854,22 @@ const styles = themedStyles(() => StyleSheet.create({
 		backgroundColor: colors.background,
 	},
 	rowPressed: { transform: [{ scale: 0.98 }] },
-	// Armed to drag: lifted, with a soft shadow glow under it
-	rowLifted: {
-		transform: [{ scale: 1.03 }],
-		// A light halo (a dark shadow would vanish on the black page). No `elevation`: Android paints
-		// that shadow under the card's own body, which showed as a black rectangle in the middle
-		shadowColor: colors.text,
-		shadowOpacity: 0.45,
-		shadowRadius: 22,
-		shadowOffset: { width: 0, height: 0 },
-	},
-	// Lifted card's glow on Android (no elevation shadow): a soft light rim just inside the edge
+	pickedRim: { borderRadius: CARD_RADIUS, borderWidth: 2, borderColor: colors.accent },
+	// The lists, and beside them (open foldable) the picked one's titles
+	pages: { flex: 1, flexDirection: "row" },
+	page: { flex: 1 },
+	// Held: a soft light rim just inside the edge (its shadow: LiftedCard)
 	liftedRim: {
-		borderRadius: 16,
+		borderRadius: CARD_RADIUS,
 		borderWidth: 2,
 		borderColor: "rgba(255, 255, 255, 0.35)",
 	},
 	// The calendar card sits in the list's own padding
-	card: { marginHorizontal: 0 },
-	// Profile cutoff line: centred in the gap (a card's marginBottom is spacing.md) on a card's
-	// top edge (the gap above it) or bottom edge (the gap under it)
+	card: { marginHorizontal: 0, marginBottom: 0 },
+	// The gap under a card sits outside it, so its shadow has the card's shape
+	cardGap: { marginBottom: ROW_GAP },
+	// Profile cutoff line: on a card's top edge or bottom edge, centred in the gap there: ROW_GAP (a
+	// card's marginBottom) and CUTOFF_SPACE
 	cutoff: {
 		position: "absolute",
 		left: 0,
@@ -833,17 +877,32 @@ const styles = themedStyles(() => StyleSheet.create({
 		height: CUTOFF_HEIGHT,
 		flexDirection: "row",
 		alignItems: "center",
-		gap: spacing.xs,
 	},
-	cutoffTop: { top: -(CUTOFF_HEIGHT + spacing.md) / 2 },
-	cutoffBottom: { bottom: -(CUTOFF_HEIGHT - spacing.md) / 2 },
+	cutoffTop: { top: -CUTOFF_SPACE },
+	cutoffBottom: { bottom: -CUTOFF_HEIGHT },
+	cutoffSpace: { paddingTop: CUTOFF_SPACE },
 	cutoffRule: {
 		flex: 1,
-		height: StyleSheet.hairlineWidth * 2,
-		borderRadius: 1,
-		backgroundColor: colors.accent,
+		height: CUTOFF_RULE_HEIGHT,
+		borderRadius: CUTOFF_RULE_HEIGHT / 2,
+		backgroundColor: colors.primary,
 	},
-	cutoffLabel: { ...typography.caption, fontSize: 11, lineHeight: 13, color: colors.accent },
+	cutoffPill: {
+		height: CUTOFF_HEIGHT,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.xs,
+		paddingHorizontal: spacing.md,
+		borderRadius: CUTOFF_HEIGHT / 2,
+		backgroundColor: colors.primary,
+	},
+	cutoffLabel: {
+		...typography.caption,
+		fontSize: 12,
+		lineHeight: 16,
+		fontWeight: "700",
+		color: colors.onPrimary,
+	},
 	skeletonCard: { position: "absolute", top: 0, left: 0, borderRadius: 0 },
 	nameRow: {
 		flexDirection: "row",

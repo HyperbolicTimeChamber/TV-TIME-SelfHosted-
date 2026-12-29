@@ -3,16 +3,15 @@ import { View, Text, TouchableOpacity } from "react-native";
 import { importStyles as styles } from "./styles";
 
 interface Props {
-	insetTop: number;
 	onPick: () => void;
 	/** Only on first launch (onboarding) — from Settings the header's back arrow leaves */
 	onSkip?: () => void;
 }
 
 /** One button for both kinds of file: a TV Time export (.zip) or a Watchloom backup (.json) */
-export default function PickPhase({ insetTop, onPick, onSkip }: Props) {
+export default function PickPhase({ onPick, onSkip }: Props) {
 	return (
-		<View style={[styles.centered, { paddingTop: insetTop }]}>
+		<View style={styles.centered}>
 			<Text style={styles.title}>Import Data</Text>
 			<Text style={styles.desc}>
 				Pick your TV Time GDPR export (.zip) to bring over your watch history, or a Watchloom backup

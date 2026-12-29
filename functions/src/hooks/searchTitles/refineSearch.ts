@@ -3,6 +3,7 @@ import {
   SearchScope,
   SEARCH_FRANCHISE_SEEDS,
   SEARCH_PERSON_MAX_CHECKS,
+  SEARCH_PERSON_MAX_TITLES,
   SEARCH_PERSON_NAME_MAX_WORDS,
   SEARCH_YEAR_AHEAD,
   SEARCH_YEAR_MIN,
@@ -10,16 +11,30 @@ import {
 import type { SearchTitle, SearchTitlesResponse } from "../../shared/types";
 import { mergeSearchPages, type TmdbSearchPage } from "./mergeSearchPages";
 
+/** A person an earlier search found, with the titles they worked on */
+export interface FiledPerson {
+  id: number;
+  name: string;
+  titles: SearchTitle[];
+}
+
 export interface RefineDeps {
   tmdbGet: <T>(path: string, params: Record<string, string | number>) => Promise<T>;
   /** First batch of an ordinary search (shares its cache) */
   search: (scope: SearchScope, query: string) => Promise<SearchTitlesResponse>;
+  /** People earlier searches found (searchIndex) */
+  people?: {
+    read: (names: string[]) => Promise<Map<string, FiledPerson>>;
+    write: (typed: string, person: FiledPerson) => Promise<void>;
+  };
 }
 
 interface PersonCredits {
   cast: Record<string, unknown>[];
   crew: Record<string, unknown>[];
 }
+
+const CREDIT_FIELDS = ["character", "credit_id", "department", "episode_count", "job", "order"];
 
 const YEAR_SEARCHES: { scope: SearchScope; path: string; yearParam: string }[] = [
   { scope: SearchScope.MOVIE, path: "/search/movie", yearParam: "primary_release_year" },
@@ -103,7 +118,15 @@ export function byYear(titles: SearchTitle[], year: number | null): SearchTitle[
 
 const popularity = (t: SearchTitle) => (typeof t.popularity === "number" ? t.popularity : 0);
 
-function creditedInScope(credits: PersonCredits, scope: SearchScope): SearchTitle[] {
+/** A credit without the job-specific fields the app never shows */
+function slimCredit(title: SearchTitle): SearchTitle {
+  const slim = { ...title };
+  for (const key of CREDIT_FIELDS) delete slim[key];
+  return slim;
+}
+
+/** Everything someone worked on, most popular first */
+function titlesOf(credits: PersonCredits): SearchTitle[] {
   // Someone who both directed and wrote a film is listed once per job: the merge keeps one
   const merged = mergeSearchPages(
     [
@@ -116,9 +139,7 @@ function creditedInScope(credits: PersonCredits, scope: SearchScope): SearchTitl
     ],
     SearchScope.ALL,
   );
-  return merged.filter(
-    (t) => !t.adult && (scope === SearchScope.ALL || t.media_type === (scope as string)),
-  );
+  return merged.filter((t) => !t.adult).sort((a, b) => popularity(b) - popularity(a));
 }
 
 /**
@@ -149,39 +170,79 @@ async function franchiseKeys(matches: SearchTitle[], deps: RefineDeps): Promise<
   }
 }
 
+interface Reading {
+  titleQuery: string;
+  matches: SearchTitle[];
+}
+
+/** The person's titles this title query names, with their sequels; null = they made no such title */
+async function readAs(
+  scope: SearchScope,
+  title: string,
+  titles: SearchTitle[],
+  deps: RefineDeps,
+): Promise<Reading | null> {
+  const credited = titles.filter(
+    (t) => scope === SearchScope.ALL || t.media_type === (scope as string),
+  );
+  if (credited.length === 0) return null;
+  const named = await deps.search(scope, title);
+  const inSearch = new Set(named.results.map(titleKey));
+  const direct = credited.filter((t) => titleMatches(t, title) || inSearch.has(titleKey(t)));
+  if (direct.length === 0) return null;
+  const franchise = await franchiseKeys(direct, deps);
+  const directKeys = new Set(direct.map(titleKey));
+  return {
+    titleQuery: title,
+    matches: credited.filter((t) => directKeys.has(titleKey(t)) || franchise.has(titleKey(t))),
+  };
+}
+
 /** The title + person reading of the words whose person really worked on such a title */
 async function creditedTitles(
   scope: SearchScope,
   terms: string[],
   deps: RefineDeps,
-): Promise<{ titleQuery: string; matches: SearchTitle[] } | null> {
+): Promise<Reading | null> {
+  const splits = personSplits(terms);
+  // Someone an earlier search found: no TMDB lookups for who they are or what they made
+  const filed = (await deps.people?.read(splits.map((s) => s.person))) ?? new Map();
+  for (const { title, person } of splits) {
+    const known = filed.get(person);
+    const reading = known && (await readAs(scope, title, known.titles, deps));
+    if (reading) return reading;
+  }
+
   const found = await Promise.all(
-    personSplits(terms).map(async (split) => {
-      const people = await deps.tmdbGet<{ results: { id: number }[] }>("/search/person", {
-        query: split.person,
-        page: 1,
-      });
-      return { ...split, personId: people.results[0]?.id };
-    }),
+    splits
+      .filter((s) => !filed.has(s.person))
+      .map(async (split) => {
+        const people = await deps.tmdbGet<{ results: { id: number; name?: string }[] }>(
+          "/search/person",
+          { query: split.person, page: 1 },
+        );
+        return { ...split, who: people.results[0] };
+      }),
   );
   const candidates = found
-    .filter((f) => f.personId !== undefined)
+    .filter((f) => f.who !== undefined)
     .slice(0, SEARCH_PERSON_MAX_CHECKS);
-  for (const { title, personId } of candidates) {
-    const [credits, named] = await Promise.all([
-      deps.tmdbGet<PersonCredits>(`/person/${personId}/combined_credits`, {}),
+  for (const { title, person, who } of candidates) {
+    const [credits] = await Promise.all([
+      deps.tmdbGet<PersonCredits>(`/person/${who.id}/combined_credits`, {}),
+      // Asked for alongside: readAs gets it from the search cache
       deps.search(scope, title),
     ]);
-    const credited = creditedInScope(credits, scope);
-    const inSearch = new Set(named.results.map(titleKey));
-    const direct = credited.filter((t) => titleMatches(t, title) || inSearch.has(titleKey(t)));
-    if (direct.length === 0) continue;
-    const franchise = await franchiseKeys(direct, deps);
-    const directKeys = new Set(direct.map(titleKey));
-    const matches = credited
-      .filter((t) => directKeys.has(titleKey(t)) || franchise.has(titleKey(t)))
-      .sort((a, b) => popularity(b) - popularity(a));
-    return { titleQuery: title, matches };
+    const titles = titlesOf(credits);
+    const reading = await readAs(scope, title, titles, deps);
+    if (!reading) continue;
+    // Only someone the words really meant is filed
+    await deps.people?.write(person, {
+      id: who.id,
+      name: who.name ?? person,
+      titles: titles.slice(0, SEARCH_PERSON_MAX_TITLES).map(slimCredit),
+    });
+    return reading;
   }
   return null;
 }

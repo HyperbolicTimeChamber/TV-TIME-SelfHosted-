@@ -385,7 +385,7 @@ export function useShowDetailActions(tmdbId: number, mediaType: MediaType) {
 		} finally {
 			setRemoving(false);
 		}
-	}, [user?.uid, tmdbId, removing, removeShowFromUpcoming]);
+	}, [user?.uid, tmdbId, mediaType, removing, removeShowFromUpcoming]);
 
 	// Watching → paused, rewatching → paused rewatch (same as the watchlist's Pause); the
 	// button then reads "Resume" / "Resume Rewatch"

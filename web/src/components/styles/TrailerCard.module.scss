@@ -1,0 +1,105 @@
+@use "../../theme/tokens" as *;
+
+/* As wide as the stats bar */
+.card {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	margin-top: 24px;
+	padding: 0;
+	border: none;
+	border-radius: 12px;
+	overflow: hidden;
+	background: var(--surface);
+	color: #fff;
+	cursor: pointer;
+	transition:
+		transform 160ms ease-out,
+		opacity 160ms ease;
+}
+
+/* A page-wide 16:9 would fill a desktop window */
+@include desktop {
+	.card {
+		max-width: 640px;
+	}
+}
+
+button.card:active,
+a.card:active {
+	transform: scale(0.98);
+	opacity: 0.85;
+}
+
+.thumb,
+.shade,
+.player {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.thumb {
+	object-fit: cover;
+}
+
+/* Over any thumbnail, bright ones too: the same in both themes */
+.shade {
+	background: rgba(0, 0, 0, 0.42);
+}
+
+.ring {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 60px;
+	height: 60px;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, 0.5);
+
+	/* The triangle's weight sits left of its box */
+	svg {
+		margin-left: 4px;
+	}
+}
+
+.outside {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 0 16px;
+	border-radius: 22px;
+	background: rgba(0, 0, 0, 0.65);
+	color: #fff;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.tag {
+	position: absolute;
+	right: 8px;
+	bottom: 8px;
+	/* A wide screen's card is far bigger: the tag stops growing */
+	width: min(26%, 160px);
+}
+
+/* Nothing of ours over it (YouTube's rule) */
+.player {
+	background: #000;
+	cursor: default;
+
+	iframe {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border: 0;
+	}
+}

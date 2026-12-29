@@ -8,6 +8,9 @@
 
 /* Same look as SortPanel's segmented control: grey rounded track, red pill on the pick */
 .track {
+	position: relative;
+	--indicator-top: 3px;
+	--indicator-size: calc(100% - 6px);
 	display: flex;
 	flex: 1;
 	padding: 3px;
@@ -27,8 +30,8 @@
 }
 
 .pill {
+	/* Place and size: usePillGlide */
 	position: absolute;
-	inset: 0;
 	border-radius: 11px;
 	background: var(--primary);
 }

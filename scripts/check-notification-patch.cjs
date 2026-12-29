@@ -12,7 +12,8 @@ const path = require("path");
 
 /** Class → strings the patched source leaves in it */
 const MARKERS = {
-	"ExpoNotificationBuilder.class": ["WatchloomAlertCards"],
+	"ExpoNotificationBuilder.class": ["WatchloomAlertCards", "WatchloomMarkFeedback"],
+	"NotificationsService.class": ["WatchloomMarkFeedback"],
 	"WatchloomAlertCards.class": ["bigPictureCaption", "listPoster"],
 };
 const appDir = fs.existsSync(path.join(process.cwd(), "app", "package.json")) ? path.join(process.cwd(), "app") : process.cwd();

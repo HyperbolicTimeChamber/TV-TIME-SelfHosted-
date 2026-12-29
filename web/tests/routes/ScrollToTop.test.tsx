@@ -5,6 +5,7 @@ import ScrollToTop from "../../src/routes/ScrollToTop";
 
 let navigate: ReturnType<typeof useNavigate>;
 function Grab() {
+	// eslint-disable-next-line react-hooks/globals -- hands the router's navigate to the test
 	navigate = useNavigate();
 	return null;
 }

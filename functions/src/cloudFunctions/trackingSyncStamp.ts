@@ -1,4 +1,5 @@
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+import type { Change, DocumentSnapshot } from "firebase-functions/v2/firestore";
 import { trackedOnDocumentWritten } from "../hooks/trackedTriggers";
 import {
   FunctionName,
@@ -11,6 +12,12 @@ import {
 } from "../shared/enums";
 import { trackingWriteAction } from "../shared/trackingSync";
 
+const actionOf = (change: Change<DocumentSnapshot> | undefined) =>
+  trackingWriteAction(
+    change?.before.exists ? change.before.data() : undefined,
+    change?.after.exists ? change.after.data() : undefined,
+  );
+
 /**
  * Server-side safety net for the watchlist delta sync: clients read only tracking docs whose
  * updatedAt moved since their last sync, plus trackingDeletions entries. Current clients and
@@ -18,6 +25,7 @@ import { trackingWriteAction } from "../shared/trackingSync";
  * else (app builds from before the delta sync, any writer that forgets):
  * - a write without a new updatedAt → stamped now (only if the doc hasn't changed since)
  * - a delete with no newer deletion log entry → logged, unless the doc is back already
+ * Every other write (nearly all of them) ends without a Mixpanel report
  */
 export const trackingSyncStamp = trackedOnDocumentWritten(
   FunctionName.TRACKING_SYNC_STAMP,
@@ -30,10 +38,7 @@ export const trackingSyncStamp = trackedOnDocumentWritten(
   async (event) => {
     const before = event.data?.before;
     const after = event.data?.after;
-    const action = trackingWriteAction(
-      before?.exists ? before.data() : undefined,
-      after?.exists ? after.data() : undefined,
-    );
+    const action = actionOf(event.data);
 
     if (action === TrackingWriteAction.STAMP && after) {
       // Precondition: a later write to the doc gets its own event — never stamp over it
@@ -68,4 +73,5 @@ export const trackingSyncStamp = trackedOnDocumentWritten(
       });
     }
   },
+  (event) => actionOf(event.data) !== null,
 );

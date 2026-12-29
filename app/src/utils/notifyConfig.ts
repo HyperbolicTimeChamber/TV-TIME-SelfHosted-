@@ -72,15 +72,24 @@ export interface NotifyPrefs {
 	/** Only the titles in `solo` alert */
 	soloOnly: boolean;
 	solo: string[];
+	/** Quick setup's Custom switch: on, no preset is offered, also while the alert switches happen to match one */
+	customMix: boolean;
 }
 
 export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const WEEKDAYS_ALL = [0, 1, 2, 3, 4, 5, 6];
-export const LEAD_MINUTES = [0, 15, 30, 60];
+
+/** "Every Mon, Tue", or "Every day" */
+export const weekdaysLabel = (days: number[]) =>
+	days.length === DAY_NAMES.length
+		? "Every day"
+		: `Every ${[...days].sort((a, b) => a - b).map((day) => DAY_NAMES[day]).join(", ")}`;
+/** The "how long before it airs" slider stops every so many minutes, up to an hour */
+export const LEAD_STEP_MIN = 5;
 
 /**
- * Number settings: the slider runs `min`–`max`; a value typed beside it may go up to `custom` (never below `min`,
- * never negative). The parser clamps saved values to `min`–`custom`
+ * Number settings: the slider runs `min`–`max`. Older versions let a value up to `custom` be typed: one saved then
+ * is kept (the parser clamps to `min`–`custom`) until its slider is moved
  */
 export interface NumberLimit {
 	min: number;
@@ -88,6 +97,8 @@ export interface NumberLimit {
 	custom: number;
 }
 export const LIMITS = {
+	/** In steps of LEAD_STEP_MIN */
+	leadSteps: { min: 0, max: 12, custom: 12 },
 	snoozeDays: { min: 1, max: 14, custom: 365 },
 	awayDays: { min: 1, max: 14, custom: 365 },
 	remindDays: { min: 1, max: 14, custom: 365 },
@@ -126,6 +137,7 @@ export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
 	muted: {},
 	soloOnly: false,
 	solo: [],
+	customMix: false,
 };
 
 // ---- presets --------------------------------------------------------------------------------------
@@ -192,7 +204,7 @@ const PRESET_SLICES: Record<Exclude<NotifyPreset, NotifyPreset.CUSTOM>, PresetSl
 
 export const PRESET_LABELS: Record<NotifyPreset, { label: string; hint: string }> = {
 	[NotifyPreset.ESSENTIAL]: { label: "Essential", hint: "Premieres, movie releases and a weekly digest" },
-	[NotifyPreset.BALANCED]: { label: "Balanced", hint: "Plus every new episode and movie reminders (default)" },
+	[NotifyPreset.BALANCED]: { label: "Balanced", hint: "Essential, plus every new episode and movie reminders" },
 	[NotifyPreset.EVERYTHING]: { label: "Everything", hint: "All of it: finales, ended shows, daily digest, backlog" },
 	[NotifyPreset.CUSTOM]: { label: "Custom", hint: "Your own mix" },
 };
@@ -253,6 +265,26 @@ export function pausedForever(prefs: NotifyPrefs): boolean {
 /** Snoozed right now (a pause with an end that hasn't passed) */
 export function snoozedUntil(prefs: NotifyPrefs, now: number): number {
 	return prefs.pause.on && prefs.pause.until > now ? prefs.pause.until : 0;
+}
+
+/** The alerts' state in a word or two, for the Settings list */
+export function notifySummary(prefs: NotifyPrefs, now: number): string {
+	if (snoozedUntil(prefs, now)) return "Snoozed";
+	if (!anyAlertOn(prefs)) return "Off";
+	const today = localDate(now);
+	if (prefs.vacation.on && prefs.vacation.from <= today && today <= prefs.vacation.to) return "Away";
+	return PRESET_LABELS[presetOf(prefs)].label;
+}
+
+/** Which summaries and reminders are on, for their row: one by name, more by count */
+export function summariesSummary(prefs: NotifyPrefs): string {
+	const on = [
+		prefs.weeklyDigest.on && "Weekly digest",
+		prefs.dailyDigest.on && "Daily digest",
+		prefs.backlog.on && "Catch-up",
+		prefs.nudge.on && "Reopen",
+	].filter((name): name is string => !!name);
+	return on.length === 0 ? "Off" : on.length === 1 ? on[0] : `${on.length} on`;
 }
 
 /** Any alert type on (quiet hours and the look alone send nothing); a pause for good counts as none */
@@ -410,6 +442,7 @@ function parseNotifyObject(raw: Obj): NotifyPrefs {
 		},
 		muted,
 		soloOnly: bool(raw.soloOnly, false),
+		customMix: bool(raw.customMix, false),
 		solo: Array.isArray(raw.solo) ? raw.solo.filter((x): x is string => typeof x === "string") : [],
 	};
 }

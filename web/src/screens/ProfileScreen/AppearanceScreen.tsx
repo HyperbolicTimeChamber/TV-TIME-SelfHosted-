@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { ACCENT_OPTIONS, THEME_OPTIONS, type ThemePrefs } from "@app/theme";
 import { CircleBackButton, CircleButtonSpacer } from "../../components/CircleButton";
 import { setThemePrefs, useThemePrefs } from "../../theme/applyTheme";
+import { SettingsSection } from "./SettingsParts";
+import ThemePreview from "./ThemePreview";
 import styles from "./styles/SettingsPlaceholder.module.scss";
 
 /** Swipe right farther than this to go back (as on the app) */
@@ -41,8 +43,11 @@ export default function AppearanceScreen() {
 				<CircleButtonSpacer />
 			</div>
 
-			<section className={styles.section}>
-				<h2 className={styles.sectionTitle}>Theme</h2>
+			<SettingsSection title="Preview">
+				<ThemePreview />
+			</SettingsSection>
+
+			<SettingsSection title="Theme">
 				{THEME_OPTIONS.map((option) => (
 					<button
 						key={option.mode}
@@ -61,10 +66,9 @@ export default function AppearanceScreen() {
 						)}
 					</button>
 				))}
-			</section>
+			</SettingsSection>
 
-			<section className={styles.section}>
-				<h2 className={styles.sectionTitle}>Accent color</h2>
+			<SettingsSection title="Accent color">
 				<div className={styles.swatches}>
 					{ACCENT_OPTIONS.map((option) => (
 						<button
@@ -93,7 +97,7 @@ export default function AppearanceScreen() {
 						</button>
 					))}
 				</div>
-			</section>
+			</SettingsSection>
 		</motion.div>
 	);
 }

@@ -12,6 +12,15 @@
       android:exported="false"
       android:foregroundServiceType="dataSync" />
 
+    <!-- The new version is installed: its card and APK go, without waiting for the app to open -->
+    <receiver
+      android:name=".UpdateInstalledReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+
     <!-- Hands the downloaded APK (app cache) to Android's installer -->
     <provider
       android:name=".UpdateFileProvider"

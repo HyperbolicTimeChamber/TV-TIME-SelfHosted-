@@ -12,11 +12,13 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "rea
 import { MediaType, FreshTag, JUST_AIRED_WINDOW_DAYS, WatchStatus } from "../types";
 import { colors, spacing, typography, themedStyles } from "../theme";
 import { CARD_RADIUS } from "../enums";
+import { usePaneWidth } from "../hooks/useLayout";
 import SwipeableCard, { SwipeableCardRef } from "./SwipeableCard";
 import CheckmarkButton, { WATCHLIST_CHECK_CIRCLE, WATCHLIST_CHECK_TICK } from "./CheckmarkButton";
 
 import PosterImage from "./PosterImage";
 import CardInfo, { CARD_MAX_FONT_SCALE, cardStyles, CARD_POSTER_WIDTH } from "./CardInfo";
+import TagArrow from "./TagArrow";
 import { todayStr } from "../utils";
 import { requireOnline } from "../utils/requireOnline";
 
@@ -29,6 +31,9 @@ const TODAY_MS = new Date(TODAY).getTime();
  *  card with nothing next leaves the list instead (the watchlist shrinks its banner away) */
 const MARK_FLIP_MS = 520;
 const MARK_FLIP_EASING = Easing.inOut(Easing.cubic);
+
+/** Pages narrower than this set the episode line tighter */
+const TIGHT_PAGE_DP = 350;
 
 interface ShowCardItem {
 	tmdbId: number;
@@ -61,7 +66,7 @@ interface Props {
 	onLongPress?: (item: any) => void;
 	onPress: (tmdbId: number, mediaType: MediaType) => void;
 	onTitlePress?: (item: any) => void;
-	onCheckmark: (item: any) => Promise<void>;
+	onCheckmark: (item: any) => Promise<boolean | void>;
 	onCheckmarkLongPress?: () => void;
 }
 
@@ -79,6 +84,8 @@ export default memo(function ShowCard({
 	onCheckmarkLongPress,
 	onLongPress,
 }: Props) {
+	// Half a small foldable: the episode and its tag still fit one line
+	const tight = usePaneWidth() < TIGHT_PAGE_DP ? styles.tightEpisode : null;
 	const ep =
 		item.nextEpisode ?? (item.mediaType === MediaType.TV ? { season: 1, episode: 1 } : null);
 	const episodeLabel = ep
@@ -182,6 +189,7 @@ export default memo(function ShowCard({
 				resetKey={`${item.mediaType}_${item.tmdbId}`}
 				onSwipeLeft={handleSwipeLeft}
 				onSwipeRight={handleSwipeRight}
+				lockKey={String(wc)}
 				leftLabel="Rewatch"
 				rightLabel="Unwatch"
 				rightIcon={wc > 1 ? "−1" : undefined}
@@ -225,7 +233,7 @@ export default memo(function ShowCard({
 										</View>
 										{item.releaseDate && (
 											<>
-												<View style={[styles.slantArrow, styles.watchedFade]} />
+												<TagArrow style={styles.watchedFade} />
 												<View style={[styles.freshTag, styles.watchedFreshTag]}>
 													<Text
 														maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
@@ -261,7 +269,8 @@ export default memo(function ShowCard({
 							<View style={styles.episodeRow}>
 								<Text
 									maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-									style={[cardStyles.episode, styles.watchedMuted, styles.watchedFade]}
+									numberOfLines={1}
+									style={[cardStyles.episode, tight, styles.watchedMuted, styles.watchedFade]}
 								>
 									{episodeLabel}
 								</Text>
@@ -312,6 +321,8 @@ export default memo(function ShowCard({
 		<Animated.View style={flipStyle}>
 			<SwipeableCard
 				resetKey={`${item.mediaType}_${item.tmdbId}`}
+				// A swipe marks the episode it began on, or nothing
+				lockKey={`${item.nextEpisode?.season ?? 1}-${item.nextEpisode?.episode ?? 1}`}
 				ref={swipeRef}
 				onSwipeLeft={handleSwipeLeft}
 				onSwipeRight={onSwipeRight ? handleSwipeRight : undefined}
@@ -355,7 +366,7 @@ export default memo(function ShowCard({
 												MOVIE
 											</Text>
 										</View>
-										<View style={styles.slantArrow} />
+										<TagArrow />
 										<View style={styles.freshTag}>
 											<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={styles.freshTagText}>
 												{isJustAired
@@ -372,7 +383,11 @@ export default memo(function ShowCard({
 								    rest; LATEST already says nothing's left, so no +N beside it. A rewatch shows
 								    only FINALE here, and its +N (its REWATCH tag is the poster's corner tab) */}
 								<View style={styles.episodeRow}>
-									<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={cardStyles.episode}>
+									<Text
+										maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
+										numberOfLines={1}
+										style={[cardStyles.episode, tight]}
+									>
 										{episodeLabel}
 										{remainingLabel && (rewatching || !(isLatest && !isFinale && !isNewEpisode)) ? (
 											<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={styles.remaining}>
@@ -468,6 +483,7 @@ const styles = themedStyles(() => StyleSheet.create({
 		color: colors.text,
 		letterSpacing: 0.5,
 	},
+	tightEpisode: { fontSize: 15, letterSpacing: 0.2 },
 	remaining: {
 		color: colors.textMuted,
 		fontSize: 12,
@@ -498,16 +514,6 @@ const styles = themedStyles(() => StyleSheet.create({
 	updatingText: {
 		...typography.subtitle,
 		color: colors.text,
-	},
-	slantArrow: {
-		width: 0,
-		height: 0,
-		borderTopWidth: 9,
-		borderTopColor: colors.warningAmber,
-		borderBottomWidth: 9,
-		borderBottomColor: colors.warningAmber,
-		borderLeftWidth: 5,
-		borderLeftColor: colors.moviePurple,
 	},
 	freshTag: {
 		backgroundColor: colors.warningAmber,

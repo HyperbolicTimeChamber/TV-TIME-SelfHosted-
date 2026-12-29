@@ -23,7 +23,7 @@ export function renderWithProviders(ui_: ReactElement, opts: { user?: AuthUser |
 		preloadedState: { auth: { ...initialAuthState, loading: false, user: opts.user ?? null } },
 	});
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	return render(
+	const view = render(
 		<Provider store={store}>
 			<QueryClientProvider client={client}>
 				<AntApp>
@@ -32,4 +32,5 @@ export function renderWithProviders(ui_: ReactElement, opts: { user?: AuthUser |
 			</QueryClientProvider>
 		</Provider>,
 	);
+	return { ...view, store };
 }

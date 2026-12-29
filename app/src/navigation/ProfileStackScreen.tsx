@@ -1,12 +1,15 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { ProfileStackParamList, Route } from "../types";
+import { crashLayout } from "./crashLayout";
 import { stackScreenOptions, swipeBackScreenOptions } from "./screenOptions";
 import ProfileScreen from "../screens/ProfileScreen";
 import SettingsScreen from "../screens/ProfileScreen/SettingsScreen";
 import AppearanceScreen from "../screens/ProfileScreen/AppearanceScreen";
 import NotificationsScreen from "../screens/ProfileScreen/NotificationsScreen";
 import NotificationTitlesScreen from "../screens/ProfileScreen/NotificationTitlesScreen";
+import NotificationSummariesScreen from "../screens/ProfileScreen/NotificationSummariesScreen";
+import QuietHoursScreen from "../screens/ProfileScreen/QuietHoursScreen";
 import ProfilePrefsScreen from "../screens/ProfileScreen/ProfilePrefsScreen";
 import HomePrefsScreen from "../screens/ProfileScreen/HomePrefsScreen";
 import CalendarPrefsScreen from "../screens/ProfileScreen/CalendarPrefsScreen";
@@ -20,7 +23,7 @@ const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
 
 export default function ProfileStackScreen() {
 	return (
-		<ProfileStack.Navigator screenOptions={stackScreenOptions}>
+		<ProfileStack.Navigator screenOptions={stackScreenOptions} screenLayout={crashLayout}>
 			<ProfileStack.Screen
 				name={Route.PROFILE_MAIN}
 				component={ProfileScreen}
@@ -44,6 +47,16 @@ export default function ProfileStackScreen() {
 			<ProfileStack.Screen
 				name={Route.NOTIFICATION_TITLES}
 				component={NotificationTitlesScreen}
+				options={swipeBackScreenOptions}
+			/>
+			<ProfileStack.Screen
+				name={Route.NOTIFICATION_SUMMARIES}
+				component={NotificationSummariesScreen}
+				options={swipeBackScreenOptions}
+			/>
+			<ProfileStack.Screen
+				name={Route.QUIET_HOURS}
+				component={QuietHoursScreen}
 				options={swipeBackScreenOptions}
 			/>
 			<ProfileStack.Screen
@@ -79,7 +92,7 @@ export default function ProfileStackScreen() {
 			<ProfileStack.Screen
 				name={Route.IMPORT_DATA}
 				component={ImportDataScreen}
-				options={{ headerTitle: "Import Data" }}
+				options={{ headerShown: false }}
 			/>
 			<ProfileStack.Screen
 				name={Route.SHOW_DETAIL}

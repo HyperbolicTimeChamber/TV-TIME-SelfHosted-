@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
+// Lives in a sheet: React Native's Pressable loses a tap while the sheet is still sliding in (BottomSheet)
+import { Pressable } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
 import { colors, spacing, themedStyles } from "../theme";
 

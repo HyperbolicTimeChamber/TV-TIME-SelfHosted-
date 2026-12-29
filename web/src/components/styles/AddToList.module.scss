@@ -28,12 +28,33 @@ $badge: 30px;
 	font-weight: 600;
 }
 
+/* Under the logo: what lists are for on the left, New List on the right */
+.introRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding-bottom: 12px;
+}
+
+.intro {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 13px;
+	color: var(--text-secondary);
+}
+
 .newList {
+	flex-shrink: 0;
+	/* A 44px target around small text, without the row growing */
+	margin: -12px -8px -12px 0;
+	padding: 12px 8px;
 	background: none;
 	border: none;
-	padding: 4px 0;
 	color: $warning-amber;
-	font-size: 15px;
+	font-size: 14px;
 	font-weight: 600;
 	cursor: pointer;
 	transition: opacity 160ms ease;
@@ -172,6 +193,7 @@ $badge: 30px;
 }
 
 .searchField {
+	min-width: 0;
 	flex: 1;
 	display: flex;
 	align-items: center;

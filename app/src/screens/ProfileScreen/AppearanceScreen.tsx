@@ -1,15 +1,12 @@
 import React, { useState } from "react";
 import {
 	ActivityIndicator,
+	Pressable,
 	View,
 	Text,
-	ScrollView,
 	StyleSheet,
 	TouchableOpacity,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
 	colors,
 	spacing,
@@ -20,15 +17,13 @@ import {
 } from "../../theme";
 import { getActiveThemePrefs, setThemePrefs } from "../../theme/prefs";
 import type { ThemePrefs } from "../../theme";
-import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
-import { CircleBackButton, CIRCLE_BUTTON_SIZE } from "../../components/CircleButton";
-import { ProfileStackParamList } from "../../types";
+import { Section } from "./NotificationControls";
+import ThemePreview from "./ThemePreview";
+import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
+import SettingsScroll from "./SettingsScroll";
 
 /** Theme (dark / light / system) and accent color. Applies at once: the app remounts on the change */
 export default function AppearanceScreen() {
-	const { top } = useSafeAreaInsets();
-	const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
-	const swipeBack = useSwipeBackPop(navigation);
 	// This screen remounts with the rest of the tree, so reading the live prefs is enough
 	const prefs = getActiveThemePrefs();
 	// The option being applied: the whole app remounts on the change, which holds the JS thread
@@ -44,35 +39,35 @@ export default function AppearanceScreen() {
 	};
 
 	return (
-		<SwipeBackView onBack={() => navigation.goBack()} {...swipeBack} style={styles.container}>
-			<ScrollView style={{ paddingTop: top }}>
-				<View style={styles.headerRow}>
-					<CircleBackButton onPress={() => navigation.goBack()} />
-					<Text style={styles.headerTitle}>Appearance</Text>
-					<View style={styles.headerSpacer} />
-				</View>
+		<SettingsFrame style={styles.container}>
+			<SettingsScroll>
+				<SettingsHeader title="Appearance" />
 
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Theme</Text>
-					{THEME_OPTIONS.map((option) => (
-						<TouchableOpacity
+				<Section title="Preview">
+					<ThemePreview />
+				</Section>
+
+				<Section title="Theme">
+					{THEME_OPTIONS.map((option, i) => (
+						<Pressable
 							key={option.mode}
-							style={styles.row}
+							style={({ pressed }) => [styles.row, i > 0 && styles.rowDivider, pressed && styles.rowPressed]}
 							disabled={!!pending}
 							onPress={() => apply(option.mode, { ...prefs, mode: option.mode })}
 						>
 							<Text style={styles.rowText}>{option.label}</Text>
 							{pending === option.mode ? (
-								<ActivityIndicator size="small" color={colors.accent} style={styles.radioSpinner} />
+								<ActivityIndicator size="small" color={colors.primary} style={styles.radioSpinner} />
 							) : (
-								<View style={[styles.radio, option.mode === prefs.mode && styles.radioOn]} />
+								<View style={[styles.radio, option.mode === prefs.mode && styles.radioOn]}>
+									{option.mode === prefs.mode ? <View style={styles.radioDot} /> : null}
+								</View>
 							)}
-						</TouchableOpacity>
+						</Pressable>
 					))}
-				</View>
+				</Section>
 
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Accent color</Text>
+				<Section title="Accent color">
 					<View style={styles.swatches}>
 						{ACCENT_OPTIONS.map((option) => (
 							<TouchableOpacity
@@ -96,9 +91,9 @@ export default function AppearanceScreen() {
 							</TouchableOpacity>
 						))}
 					</View>
-				</View>
-			</ScrollView>
-		</SwipeBackView>
+				</Section>
+			</SettingsScroll>
+		</SettingsFrame>
 	);
 }
 
@@ -107,37 +102,15 @@ const SWATCH = 44;
 const styles = themedStyles(() =>
 	StyleSheet.create({
 		container: { flex: 1, backgroundColor: colors.background },
-		headerRow: {
-			flexDirection: "row",
-			alignItems: "center",
-			paddingHorizontal: spacing.sm,
-			paddingVertical: spacing.sm,
-		},
-		headerSpacer: { width: CIRCLE_BUTTON_SIZE },
-		headerTitle: { ...typography.title, flex: 1, textAlign: "center", fontSize: 18 },
-		section: {
-			marginTop: spacing.lg,
-			marginHorizontal: spacing.lg,
-			backgroundColor: colors.surface,
-			borderRadius: 8,
-			overflow: "hidden",
-		},
-		sectionTitle: {
-			...typography.caption,
-			color: colors.textMuted,
-			paddingHorizontal: spacing.md,
-			paddingTop: spacing.md,
-			paddingBottom: spacing.xs,
-		},
 		row: {
 			flexDirection: "row",
 			alignItems: "center",
 			justifyContent: "space-between",
 			paddingVertical: spacing.lg,
 			paddingHorizontal: spacing.md,
-			borderTopWidth: 1,
-			borderTopColor: colors.border,
 		},
+		rowPressed: { backgroundColor: colors.surfaceLight },
+		rowDivider: { borderTopWidth: 1, borderTopColor: colors.border },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },
 		radio: {
 			width: 20,
@@ -145,8 +118,11 @@ const styles = themedStyles(() =>
 			borderRadius: 10,
 			borderWidth: 2,
 			borderColor: colors.textMuted,
+			alignItems: "center",
+			justifyContent: "center",
 		},
-		radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
+		radioOn: { borderColor: colors.primary },
+		radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
 		// Same footprint as the radio it replaces: the row doesn't shift
 		radioSpinner: { width: 20, height: 20 },
 		swatches: {
@@ -154,8 +130,6 @@ const styles = themedStyles(() =>
 			flexWrap: "wrap",
 			gap: spacing.lg,
 			padding: spacing.md,
-			borderTopWidth: 1,
-			borderTopColor: colors.border,
 		},
 		swatchWrap: { alignItems: "center", gap: spacing.xs },
 		swatch: {

@@ -7,8 +7,6 @@ export {
 	removeFromTracking,
 	stopWatching,
 	markEpisodeWatched,
-	unmarkEpisodeWatched,
-	decrementEpisodeWatchCount,
 	unmarkSeasonWatched,
 	decrementSeasonWatchCount,
 	resetEpisodesToOnce,
@@ -20,19 +18,13 @@ export {
 	skipRewatchEpisode,
 	setRewatchCount,
 	markMovieWatched,
-	decrementMovieWatchCount,
-	unmarkMovieWatched,
 	writeMovieWatchCount,
 	writeEpisodeWatchCount,
-	setNextEpisode,
 	healRewatch,
 	addAndMarkMovieWatched,
 	markSeasonWatchedCF,
-	addToWatchlist,
-	removeFromWatchlist,
 	db,
 	trackingRef,
-	watchlistRef,
 	watchedEpisodesRef,
 	watchedMoviesRef,
 	userRef,
@@ -41,28 +33,13 @@ export {
 
 // tmdb
 export {
-	searchMulti,
 	searchSuggestions,
 	getTrending,
 	getShowDetails,
 	getSeasonDetails,
-	discoverTVByAirDate,
 	discoverMoviesByReleaseDate,
 	pooled,
 } from "./tmdb";
-
-// tvtimeImport
-export type {
-	ParsedShow,
-	ParsedEpisode,
-	ParsedMovie,
-	ParsedGdprData,
-	TMDBMatch,
-	AmbiguousMatch,
-	MatchResult,
-	ImportStats,
-} from "./tvtimeImport";
-export { parseGdprZip, searchTMDBPage, matchShowsAndMovies } from "./tvtimeImport";
 
 // analytics
 export { trackApi, logApiCall } from "./analytics";

@@ -8,12 +8,14 @@ const codes = (list: { code: string }[]) => list.map((e) => e.code);
 test("regionFlag: two capital letters become the flag, anything else is empty", () => {
 	assert.equal(regionFlag("IN"), "\u{1F1EE}\u{1F1F3}");
 	assert.equal(regionFlag("us"), "");
+	assert.equal(regionFlag("in"), "");
 	assert.equal(regionFlag("USA"), "");
 	assert.equal(regionFlag(""), "");
 });
 
 test("regionName: listed name, then the chip names, then the code", () => {
 	assert.equal(regionName("IN"), "India");
+	assert.equal(regionName("DE"), "Germany");
 	assert.equal(regionName("ZZ"), "ZZ");
 });
 

@@ -2,6 +2,7 @@ import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { CloudFunction, MediaType, RefreshReason } from "../enums";
 import type { CatalogShow } from "../types";
 import { showDocId } from "../utils";
+import { addShowRequest } from "./userRegion";
 import { trackApi } from "./analytics";
 import { backgroundCall } from "./callQueue";
 
@@ -64,7 +65,7 @@ export function requestCatalogCreate(
 			const res = await httpsCallable(
 				getFunctions(),
 				CloudFunction.ADD_SHOW,
-			)({ tmdbId, mediaType });
+			)(await addShowRequest(tmdbId, mediaType));
 			// facetDelta: what a tracked title's stamp changed in the filter choices — not catalog data
 			const { facetDelta: _facetDelta, ...catalog } = (res.data ?? {}) as CatalogShow & {
 				facetDelta?: unknown;

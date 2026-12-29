@@ -18,6 +18,8 @@ $warning-amber: var(--warning-amber);
 
 // Corner radius of list cards — watchlist rows match the calendar cards
 $card-radius: 16px;
+// Cards on the settings pages (app SETTINGS_RADIUS)
+$settings-radius: 22px;
 
 // Breakpoints
 $bp-tablet: 600px;

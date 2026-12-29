@@ -1,5 +1,11 @@
-import { memo, useEffect, useRef, useState } from "react";
-import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Gesture, GestureDetector, type GestureType } from "react-native-gesture-handler";
+import Reanimated, {
+	Easing,
+	useAnimatedStyle,
+	useSharedValue,
+	withTiming,
+} from "react-native-reanimated";
 import {
 	View,
 	Text,
@@ -7,15 +13,17 @@ import {
 	TouchableOpacity,
 	Animated,
 	ActivityIndicator,
+	StyleSheet,
 } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { useSharedShimmer } from "../../SkeletonLine";
-import { colors, spacing } from "../../../theme";
+import { colors } from "../../../theme";
 import { tmdbStillUri, tmdbBackdropUri, tmdbPosterUri } from "../../../hooks/useTmdbImage";
-import { CARD_WIDTH, POSTER_FALLBACK_DELAY_MS, formatDate } from "./constants";
+import { POSTER_FALLBACK_DELAY_MS, formatDate } from "./constants";
 import { styles } from "./styles";
+import type { CardLayer } from "./Card3DWrapper";
 import type { CarouselEpisode } from "../../../types/episodeCarousel";
 import { WhereToWatchCompact, WhereToWatchPlacement } from "../../WhereToWatch";
 import { MediaType } from "../../../enums";
@@ -23,6 +31,10 @@ import { MediaType } from "../../../enums";
 /** Cards growing / shrinking to a new shared height: an on-screen morph → ease-in-out */
 const HEIGHT_MS = 260;
 const HEIGHT_EASE = Easing.bezier(0.77, 0, 0.175, 1);
+/** A side card's picture where the whole card can't be blurred (iOS, older Android) */
+const PICTURE_BLUR = 12;
+/** A skeleton in the blurred copy holds still here: shimmering, it would be blurred again every frame */
+const COPY_SHIMMER = 0.45;
 
 export const EpisodeCard = memo(function EpisodeCard({
 	ep,
@@ -41,9 +53,15 @@ export const EpisodeCard = memo(function EpisodeCard({
 	onSkip,
 	onShowPress,
 	tmdbId,
+	cardW,
 	cardHeight,
 	onBottomLayout,
-}: {
+	closePan,
+	onDescriptionScroll,
+	copy,
+	pictureVeil,
+}: Partial<CardLayer> & {
+	cardW: number;
 	/** The carousel's shared card height (every card the same: fits the longest description) */
 	cardHeight: number;
 	/** Height of the "Watch on" row + buttons, for the carousel's card height */
@@ -68,7 +86,16 @@ export const EpisodeCard = memo(function EpisodeCard({
 	/** Rewatch only: move past this episode without watching it */
 	onSkip?: () => void;
 	onShowPress?: () => void;
+	/** The modal's pull-down-to-close drag: runs beside the description's scroll (a scroll view claims the touch) */
+	closePan?: RefObject<GestureType | undefined>;
+	/** How far the description is scrolled */
+	onDescriptionScroll?: (offset: number) => void;
 }) {
+	const descriptionScroll = useMemo(
+		() =>
+			closePan ? Gesture.Native().simultaneousWithExternalGesture(closePan) : Gesture.Native(),
+		[closePan],
+	);
 	const skipButton = onSkip ? (
 		<TouchableOpacity
 			style={[styles.skipButton, isMarking && { opacity: 0.6 }]}
@@ -78,7 +105,8 @@ export const EpisodeCard = memo(function EpisodeCard({
 			<Text style={[styles.actionButtonText, styles.skipButtonText]}>Skip</Text>
 		</TouchableOpacity>
 	) : null;
-	const shimmer = useSharedShimmer();
+	const liveShimmer = useSharedShimmer();
+	const shimmer = copy ? COPY_SHIMMER : liveShimmer;
 	const [imageLoaded, setImageLoaded] = useState(false);
 	// Poster fallback only after a wait, the shimmer showing meanwhile (was a flash of poster)
 	const [posterWaited, setPosterWaited] = useState(false);
@@ -86,6 +114,13 @@ export const EpisodeCard = memo(function EpisodeCard({
 		const t = setTimeout(() => setPosterWaited(true), POSTER_FALLBACK_DELAY_MS);
 		return () => clearTimeout(t);
 	}, []);
+	const picture = ep.stillPath
+		? tmdbStillUri(ep.stillPath, cardW)
+		: showBackdropPath
+			? tmdbBackdropUri(showBackdropPath, cardW)
+			: showPosterPath && posterWaited
+				? tmdbPosterUri(showPosterPath, cardW)
+				: null;
 	const label = `S${String(ep.season).padStart(2, "0")} | E${String(ep.episode).padStart(2, "0")}`;
 
 	// The carousel's shared height: when a longer description loads (another season), every card
@@ -105,7 +140,7 @@ export const EpisodeCard = memo(function EpisodeCard({
 
 	if (!isLoaded) {
 		return (
-			<View style={[styles.cardContent, { height: cardHeight }]}>
+			<View style={[styles.cardContent, { width: cardW, height: cardHeight }]}>
 				<Animated.View
 					style={[styles.imageContainer, { opacity: shimmer, backgroundColor: colors.border }]}
 				/>
@@ -119,29 +154,13 @@ export const EpisodeCard = memo(function EpisodeCard({
 	}
 
 	return (
-		<Reanimated.View style={[styles.cardContent, animatedHeight]}>
+		<Reanimated.View style={[styles.cardContent, { width: cardW }, animatedHeight]}>
 			{/* Image section */}
 			<View style={styles.imageContainer}>
 				{!imageLoaded && <Animated.View style={[styles.imageSkeleton, { opacity: shimmer }]} />}
-				{ep.stillPath ? (
+				{picture ? (
 					<Image
-						source={{ uri: tmdbStillUri(ep.stillPath, CARD_WIDTH) }}
-						style={styles.still}
-						contentFit="cover"
-						transition={300}
-						onLoad={() => setImageLoaded(true)}
-					/>
-				) : showBackdropPath ? (
-					<Image
-						source={{ uri: tmdbBackdropUri(showBackdropPath, CARD_WIDTH) }}
-						style={styles.still}
-						contentFit="cover"
-						transition={300}
-						onLoad={() => setImageLoaded(true)}
-					/>
-				) : showPosterPath && posterWaited ? (
-					<Image
-						source={{ uri: tmdbPosterUri(showPosterPath, CARD_WIDTH) }}
+						source={{ uri: picture }}
 						style={styles.still}
 						contentFit="cover"
 						transition={300}
@@ -151,6 +170,16 @@ export const EpisodeCard = memo(function EpisodeCard({
 					<View style={styles.stillPlaceholder}>
 						<Text style={styles.stillPlaceholderText}>E{String(ep.episode).padStart(2, "0")}</Text>
 					</View>
+				)}
+				{pictureVeil && picture && imageLoaded && (
+					<Animated.View style={[StyleSheet.absoluteFill, { opacity: pictureVeil }]}>
+						<Image
+							source={{ uri: picture }}
+							style={styles.still}
+							contentFit="cover"
+							blurRadius={PICTURE_BLUR}
+						/>
+					</Animated.View>
 				)}
 				<LinearGradient colors={["transparent", colors.background]} style={styles.imageGradient} />
 			</View>
@@ -166,24 +195,33 @@ export const EpisodeCard = memo(function EpisodeCard({
 				<Text style={styles.label}>{label}</Text>
 			</View>
 			<View style={styles.overviewContainer}>
-				<ScrollView showsVerticalScrollIndicator={false}>
-					<View style={styles.metaRow}>
-						{ep.airDate ? <Text style={styles.meta}>{formatDate(ep.airDate)}</Text> : null}
-						{ep.runtime ? (
-							<Text style={styles.meta}>
-								{ep.airDate ? " · " : ""}
-								{ep.runtime} min
+				<GestureDetector gesture={descriptionScroll}>
+					<ScrollView
+						showsVerticalScrollIndicator={false}
+						// Pulling at the top closes the modal: no stretch on top of it
+						overScrollMode="never"
+						bounces={false}
+						scrollEventThrottle={16}
+						onScroll={(e) => onDescriptionScroll?.(e.nativeEvent.contentOffset.y)}
+					>
+						<View style={styles.metaRow}>
+							{ep.airDate ? <Text style={styles.meta}>{formatDate(ep.airDate)}</Text> : null}
+							{ep.runtime ? (
+								<Text style={styles.meta}>
+									{ep.airDate ? " · " : ""}
+									{ep.runtime} min
+								</Text>
+							) : null}
+						</View>
+						{ep.overview ? (
+							<Text style={styles.overview}>{ep.overview}</Text>
+						) : (
+							<Text style={[styles.overview, styles.overviewEmpty]}>
+								No description available yet.
 							</Text>
-						) : null}
-					</View>
-					{ep.overview ? (
-						<Text style={styles.overview}>{ep.overview}</Text>
-					) : (
-						<Text style={[styles.overview, styles.overviewEmpty]}>
-							No description available yet.
-						</Text>
-					)}
-				</ScrollView>
+						)}
+					</ScrollView>
+				</GestureDetector>
 			</View>
 
 			{/* "Watch on": the show's services, small, right under the description (nothing when none) */}

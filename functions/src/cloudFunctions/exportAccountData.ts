@@ -85,7 +85,7 @@ export const exportAccountData = trackedOnCall(
           uid,
           wholeAccount,
           titles.filter((t) => t.mediaType === MediaType.TV).map((t) => t.tmdbId),
-          titles.filter((t) => t.mediaType === MediaType.MOVIE).map((t) => t.id),
+          titles.filter((t) => t.mediaType === MediaType.MOVIE).map((t) => t.tmdbId),
           checkpoint,
         );
         watchedEpisodes = {};

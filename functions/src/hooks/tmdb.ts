@@ -5,6 +5,7 @@ import {
   MediaType,
   TMDB_BASE,
   ENDED_STATUSES,
+  TRAILER_LANGUAGES,
 } from "../shared/enums";
 import {
   applyAirStamps,
@@ -12,6 +13,8 @@ import {
   lookupTvmazeId,
   needsAirStamps,
 } from "./tvmaze";
+import { trailerFields } from "./titleExtras/trailers";
+import type { TmdbTitleBundle } from "./titleExtras/fetch";
 import {
   CatalogShow,
   CatalogSeason,
@@ -131,17 +134,20 @@ export function pickLogo(logos: TMDBLogo[] | undefined): string | null {
   );
 }
 
-export async function fetchShowStatus(
+/** A show's details alone (no seasons), with whatever else is needed appended: the weekly check of an ended one */
+export async function fetchShowDetails(
   apiKey: string,
   tmdbId: number,
-): Promise<string> {
-  const { data } = await axios.get<{ status: string }>(
-    `${TMDB_BASE}/tv/${tmdbId}`,
-    {
-      params: { api_key: apiKey },
+  append: string[],
+): Promise<TMDBShowDetail & TmdbTitleBundle> {
+  const { data } = await axios.get(`${TMDB_BASE}/tv/${tmdbId}`, {
+    params: {
+      api_key: apiKey,
+      ...(append.length ? { append_to_response: append.join(",") } : {}),
+      ...(append.includes("videos") ? { include_video_language: TRAILER_LANGUAGES } : {}),
     },
-  );
-  return data.status ?? "Unknown";
+  });
+  return data;
 }
 
 export async function fetchShowFromTMDB(
@@ -154,6 +160,9 @@ export async function fetchShowFromTMDB(
     tvmazeId?: number | null;
     reuseSeasons?: CatalogSeason[];
     refetchSeasons?: number[];
+    /** More to append to the title's one request; `onDetails` gets its raw answer */
+    append?: string[];
+    onDetails?: (details: TmdbTitleBundle) => void;
   } = {},
 ): Promise<CatalogShow> {
   const endpoint =
@@ -165,13 +174,21 @@ export async function fetchShowFromTMDB(
   const { data } = await axios.get<TMDBShowDetail>(endpoint, {
     params: {
       api_key: apiKey,
-      append_to_response:
-        mediaType === MediaType.MOVIE
-          ? "credits,images,keywords"
-          : "images,external_ids,keywords",
+      append_to_response: [
+        ...new Set([
+          ...(mediaType === MediaType.MOVIE ? ["credits"] : ["external_ids"]),
+          "images",
+          "keywords",
+          "videos",
+          ...(opts.append ?? []),
+        ]),
+      ].join(","),
       include_image_language: "en,null",
+      include_video_language: TRAILER_LANGUAGES,
     },
   });
+
+  opts.onDetails?.(data as unknown as TmdbTitleBundle);
 
   let seasons: CatalogSeason[] = [];
   let totalEpisodes = data.number_of_episodes ?? 0;
@@ -197,7 +214,8 @@ export async function fetchShowFromTMDB(
     const tasks = seasonNumbers.map((num) => async () => {
       const kept = reuse.get(num);
       return !fetchSet.has(num) && kept
-        ? kept
+        ? // A copy: air times are written into it below, and the caller compares with the stored one
+          structuredClone(kept)
         : fetchSeasonEpisodes(apiKey, tmdbId, num);
     });
     // Posters come from the show's season list, so seasons reused from the stored doc pick
@@ -265,6 +283,7 @@ export async function fetchShowFromTMDB(
     countries: countryCodes(data.origin_country),
     studios: studioNames(data.networks, data.production_companies),
     logoPath: pickLogo(data.images?.logos),
+    ...trailerFields(data.videos?.results, mediaType, data.original_language),
     ...(mediaType === MediaType.TV ? { tvmazeId } : {}),
     ...(mediaType === MediaType.MOVIE && data.credits?.crew
       ? {

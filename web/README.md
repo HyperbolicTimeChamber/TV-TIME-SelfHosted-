@@ -60,7 +60,7 @@ buttons). TMDB calls go through the `tmdbProxy` Cloud Function at
 
 ```bash
 npm run dev        # local dev (.env.local), /api/tmdb proxied to the live site
-npm test           # vitest
+npm test           # vitest (more: docs/claude/testing.md)
 npm run build      # typecheck + production build
 ```
 

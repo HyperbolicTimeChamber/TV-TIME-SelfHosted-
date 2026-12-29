@@ -6,14 +6,13 @@ import { spacing } from "../../theme";
 import { importStyles as styles } from "./styles";
 
 interface Props {
-	insetTop: number;
 	statusText: string;
 	progress: { done: number; total: number };
 }
 
-export default function ProgressPhase({ insetTop, statusText, progress }: Props) {
+export default function ProgressPhase({ statusText, progress }: Props) {
 	return (
-		<View style={[styles.centered, { paddingTop: insetTop }]}>
+		<View style={styles.centered}>
 			<Text style={styles.title}>{statusText}</Text>
 			<View style={{ marginTop: spacing.md }}>
 				<LoadingSpinner />

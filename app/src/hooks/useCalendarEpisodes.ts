@@ -448,7 +448,15 @@ export function useCalendarEpisodes(userId: string | undefined) {
 			const next = new Map(prev);
 			const existing = next.get(monthKey);
 			if (!existing) return prev; // month not cached, will be fetched when viewed
-			if (existing.some((e) => e.tmdbShowId === movie.tmdbShowId)) return prev;
+			// Per episode: one call per upcoming episode of a show (a film can share a show's TMDB number)
+			const known = existing.some(
+				(e) =>
+					e.tmdbShowId === movie.tmdbShowId &&
+					e.season === movie.season &&
+					e.episode === movie.episode &&
+					(e.mediaType === MediaType.MOVIE) === (movie.mediaType === MediaType.MOVIE),
+			);
+			if (known) return prev;
 			const updated = [...existing, movie].sort((a, b) => a.airDate.localeCompare(b.airDate));
 			next.set(monthKey, updated);
 			calendarCacheRef.current.months[monthKey] = updated;

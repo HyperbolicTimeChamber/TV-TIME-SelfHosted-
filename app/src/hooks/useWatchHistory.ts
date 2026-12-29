@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRetryOnReconnect } from "./useRetryOnReconnect";
 import { useAuthStore } from "../stores";
@@ -152,10 +152,13 @@ function useHistoryView(
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const current = view?.key === viewKey ? view : null;
+	// Newest request's number: an older view's slower answer would replace the current one
+	const latestRequest = useRef(0);
 
 	const fetchPage = useCallback(
 		async (after: HistoryEntry | null) => {
 			if (!userId) return;
+			const request = ++latestRequest.current;
 			setBusy(true);
 			try {
 				// Filters checked on this side can thin a page out: top it up with a few more
@@ -171,6 +174,7 @@ function useHistoryView(
 						facets,
 						cursor,
 					);
+					if (request !== latestRequest.current) return;
 					found.push(...page.entries);
 					cursor = page.cursor;
 					hasMore = page.hasMore;
@@ -189,9 +193,9 @@ function useHistoryView(
 				setError(null);
 			} catch (err) {
 				console.error("[watchHistory] view page failed:", err);
-				setError("Couldn't load your watch history");
+				if (request === latestRequest.current) setError("Couldn't load your watch history");
 			} finally {
-				setBusy(false);
+				if (request === latestRequest.current) setBusy(false);
 			}
 		},
 		// statuses / facets are derived from viewKey

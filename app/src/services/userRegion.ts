@@ -4,6 +4,7 @@ import {
 	COUNTRY_LOOKUP_TIMEOUT_MS,
 	COUNTRY_LOOKUP_URL,
 	USER_REGION_TTL_MS,
+	type MediaType,
 } from "../enums";
 
 const ISO_COUNTRY = /^[A-Z]{2}$/;
@@ -35,11 +36,8 @@ async function lookupCountry(): Promise<string | null> {
 	}
 }
 
-/**
- * The viewer's country (ISO 3166-1, e.g. "IN"): from their IP — no permission prompt — kept a
- * day; the device locale's region when the lookup fails (offline, blocked)
- */
-export async function getUserRegion(): Promise<string> {
+/** The country looked up within the last day; null when there's none (no lookup) */
+async function savedRegion(): Promise<string | null> {
 	try {
 		const saved = await AsyncStorage.getItem(CacheKey.USER_REGION);
 		if (saved) {
@@ -47,8 +45,25 @@ export async function getUserRegion(): Promise<string> {
 			if (ISO_COUNTRY.test(region) && Date.now() - at < USER_REGION_TTL_MS) return region;
 		}
 	} catch {
-		// Re-look it up
+		// As good as none
 	}
+	return null;
+}
+
+/** What addShow is sent: with the viewer's country (when known without a lookup) it brings the info page's extras
+ *  along in the same TMDB request */
+export async function addShowRequest(tmdbId: number, mediaType: MediaType) {
+	const region = await savedRegion();
+	return { tmdbId, mediaType, ...(region ? { region } : {}) };
+}
+
+/**
+ * The viewer's country (ISO 3166-1, e.g. "IN"): from their IP — no permission prompt — kept a
+ * day; the device locale's region when the lookup fails (offline, blocked)
+ */
+export async function getUserRegion(): Promise<string> {
+	const saved = await savedRegion();
+	if (saved) return saved;
 	const looked = await lookupCountry();
 	if (!looked) return localeRegion();
 	AsyncStorage.setItem(CacheKey.USER_REGION, JSON.stringify({ region: looked, at: Date.now() })).catch(

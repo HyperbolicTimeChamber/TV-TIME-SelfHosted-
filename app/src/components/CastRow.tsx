@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Reanimated, { Easing, FadeIn } from "react-native-reanimated";
 import { Image } from "expo-image";
@@ -10,6 +10,7 @@ import PhotoTrigger from "./PhotoViewer";
 import { tmdbPosterUri } from "../hooks/useTmdbImage";
 import { useSharedShimmer } from "./SkeletonLine";
 import { colors, spacing, typography, themedStyles } from "../theme";
+import { fillRows } from "../utils/layout";
 import { personSubject } from "../utils/subjectLink";
 import { FEATURED_CAST_MAX, type MediaType } from "../enums";
 
@@ -17,6 +18,8 @@ import { FEATURED_CAST_MAX, type MediaType } from "../enums";
 const CARD_W = 104;
 const CARD_H = 156;
 const CARD_RADIUS = 14;
+const GAP = spacing.sm + 2;
+const GRID_COLUMNS = 3;
 const SKELETONS = [0, 1, 2, 3, 4];
 /** Lines the section up with the page's text, which sits this far inside its padding */
 const TEXT_INSET = spacing.sm;
@@ -37,6 +40,42 @@ interface Props {
 	title: string;
 	/** Cancels the info page's side padding so the row scrolls off the screen edge */
 	bleed: number;
+	/** Rows of three instead of one long row (an open foldable's right-hand page) */
+	grid?: boolean;
+}
+
+/** What the cards sit in: a row scrolling off the page's edges, or a grid that fits its width */
+function Frame({
+	grid,
+	bleed,
+	scrollable,
+	onWidth,
+	children,
+}: Readonly<{
+	grid: boolean;
+	bleed: number;
+	scrollable: boolean;
+	onWidth: (width: number) => void;
+	children: ReactNode;
+}>) {
+	if (grid) {
+		return (
+			<View style={styles.grid} onLayout={(e) => onWidth(e.nativeEvent.layout.width)}>
+				{children}
+			</View>
+		);
+	}
+	return (
+		<ScrollView
+			horizontal
+			showsHorizontalScrollIndicator={false}
+			style={{ marginHorizontal: -bleed }}
+			contentContainerStyle={[styles.row, { paddingHorizontal: bleed }]}
+			scrollEnabled={scrollable}
+		>
+			{children}
+		</ScrollView>
+	);
 }
 
 /**
@@ -44,10 +83,22 @@ interface Props {
  * fade at the foot, in a row that scrolls off the screen edge, ending in View All (the whole
  * cast, paged, in a sheet). Stored with the title's extras (titleExtras CF). No cast → no section
  */
-export default function CastRow({ tmdbId, mediaType, title, bleed }: Readonly<Props>) {
+export default function CastRow({
+	tmdbId,
+	mediaType,
+	title,
+	bleed,
+	grid = false,
+}: Readonly<Props>) {
 	const { data: extras, isPending, isError } = useTitleExtras(tmdbId, mediaType);
 	// At most FEATURED_CAST_MAX before View All (casts stored before the cap was lowered too)
-	const data = extras?.cast.slice(0, FEATURED_CAST_MAX);
+	const featured = extras?.cast.slice(0, FEATURED_CAST_MAX);
+	// The grid ends on a full row, View All in its last place
+	const data = grid ? featured?.slice(0, fillRows(featured.length, GRID_COLUMNS)) : featured;
+	const [gridW, setGridW] = useState(0);
+	const cardW =
+		grid && gridW > 0 ? Math.floor((gridW - GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS) : CARD_W;
+	const size = grid ? { width: cardW, height: Math.round(cardW * (CARD_H / CARD_W)) } : null;
 	const shimmer = useSharedShimmer();
 	const [sheetOpen, setSheetOpen] = useState(false);
 	if (isError || (data && data.length === 0)) return null;
@@ -55,34 +106,33 @@ export default function CastRow({ tmdbId, mediaType, title, bleed }: Readonly<Pr
 	return (
 		<View style={styles.section}>
 			<Text style={styles.title}>Cast</Text>
-			<ScrollView
-				horizontal
-				showsHorizontalScrollIndicator={false}
-				style={{ marginHorizontal: -(bleed + TEXT_INSET) }}
-				contentContainerStyle={[styles.row, { paddingHorizontal: bleed + TEXT_INSET }]}
-				scrollEnabled={!isPending}
-			>
+			<Frame bleed={bleed + TEXT_INSET} grid={grid} scrollable={!isPending} onWidth={setGridW}>
 				{isPending || !data
 					? SKELETONS.map((i) => (
-							<Animated.View key={i} style={[styles.card, styles.skeleton, { opacity: shimmer }]} />
+							<Animated.View
+								key={i}
+								style={[styles.card, size, styles.skeleton, { opacity: shimmer }]}
+							/>
 						))
 					: data.map((m, i) => (
 							<Reanimated.View
 								key={m.id}
-								entering={FadeIn.delay(Math.min(i, STAGGER_CAP) * STAGGER_MS).duration(ENTER_MS).easing(EASE_OUT)}
-								style={styles.card}
+								entering={FadeIn.delay(Math.min(i, STAGGER_CAP) * STAGGER_MS)
+									.duration(ENTER_MS)
+									.easing(EASE_OUT)}
+								style={[styles.card, size]}
 								accessible={!m.profile}
 								accessibilityLabel={m.character ? `${m.name} as ${m.character}` : m.name}
 							>
 								<PhotoTrigger
 									subject={m.profile ? personSubject(m, { tmdbId, mediaType }) : null}
 									radius={CARD_RADIUS}
-									thumbWidth={CARD_W}
+									thumbWidth={cardW}
 									style={StyleSheet.absoluteFill}
 								>
 									{m.profile ? (
 										<Image
-											source={{ uri: tmdbPosterUri(m.profile, CARD_W) }}
+											source={{ uri: tmdbPosterUri(m.profile, cardW) }}
 											style={StyleSheet.absoluteFill}
 											contentFit="cover"
 											transition={ENTER_MS}
@@ -107,10 +157,17 @@ export default function CastRow({ tmdbId, mediaType, title, bleed }: Readonly<Pr
 						))}
 				{data && (extras?.castTotal ?? 0) > 0 ? (
 					<Reanimated.View
-						entering={FadeIn.delay(Math.min(data.length, STAGGER_CAP) * STAGGER_MS).duration(ENTER_MS).easing(EASE_OUT)}
+						entering={FadeIn.delay(Math.min(data.length, STAGGER_CAP) * STAGGER_MS)
+							.duration(ENTER_MS)
+							.easing(EASE_OUT)}
 					>
 						<Pressable
-							style={({ pressed }) => [styles.card, styles.viewAll, pressed && styles.pressed]}
+							style={({ pressed }) => [
+								styles.card,
+								size,
+								styles.viewAll,
+								pressed && styles.pressed,
+							]}
 							onPress={() => setSheetOpen(true)}
 							accessibilityRole="button"
 							accessibilityLabel={`View all ${extras?.castTotal} cast`}
@@ -123,7 +180,7 @@ export default function CastRow({ tmdbId, mediaType, title, bleed }: Readonly<Pr
 						</Pressable>
 					</Reanimated.View>
 				) : null}
-			</ScrollView>
+			</Frame>
 			<CastSheet
 				visible={sheetOpen}
 				onClose={() => setSheetOpen(false)}
@@ -140,7 +197,8 @@ const styles = themedStyles(() => StyleSheet.create({
 	section: { marginTop: spacing.xl, paddingHorizontal: TEXT_INSET },
 	// The credits' red label (Director)
 	title: { ...typography.subtitle, fontSize: 14, color: colors.primary, marginBottom: spacing.sm },
-	row: { flexDirection: "row", gap: spacing.sm + 2 },
+	row: { flexDirection: "row", gap: GAP },
+	grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
 	card: {
 		width: CARD_W,
 		height: CARD_H,

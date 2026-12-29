@@ -1,4 +1,4 @@
-import { AlertAction, MediaType, WatchStatus } from "../enums";
+import { AlertAction, AlertMarkResult, MediaType, WatchStatus } from "../enums";
 import { findNextEpisodeInCatalog } from "./nextEpisode";
 
 /**
@@ -41,6 +41,14 @@ export function parseAlertMark(
 	// Specials are season 0
 	if (data.markSeason == null || !Number.isInteger(season) || season < 0 || !isCount(episode)) return null;
 	return { ...base, season, episode };
+}
+
+/** What the alert says once the tap is dealt with */
+export function markedText(result: AlertMarkResult, target: Pick<AlertMarkTarget, "season" | "episode">): string {
+	if (result === AlertMarkResult.NOT_TRACKED) return "Not on your watch list any more";
+	const what = target.season === null || target.episode === null ? "" : `S${target.season} E${target.episode} `;
+	const text = `${what}${result === AlertMarkResult.ALREADY ? "already watched" : "marked as watched"}`;
+	return `✓ ${text[0].toUpperCase()}${text.slice(1)}`;
 }
 
 interface Ref {

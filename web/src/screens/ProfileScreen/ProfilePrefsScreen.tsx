@@ -1,5 +1,4 @@
 import { motion } from "motion/react";
-import { Switch } from "antd";
 import { IoAdd, IoRemove } from "react-icons/io5";
 import { useNavigate } from "react-router-dom";
 import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN } from "@app/enums";
@@ -9,6 +8,7 @@ import { CircleBackButton, CircleButtonSpacer } from "../../components/CircleBut
 import { useAppDispatch, useAppSelector } from "../../store";
 import { saveProfilePrefs } from "../../store/authSlice";
 import NameSection from "./NameSection";
+import { SettingsSection, SettingsSwitch } from "./SettingsParts";
 import styles from "./styles/SettingsPlaceholder.module.scss";
 
 /** Swipe right farther than this to go back (as on the app) */
@@ -48,8 +48,7 @@ export default function ProfilePrefsScreen() {
 
 			<NameSection />
 
-			<section className={styles.section}>
-				<h2 className={styles.sectionTitle}>Lists</h2>
+			<SettingsSection title="On your profile">
 				<div className={styles.row}>
 					<span className={styles.rowText}>
 						Lists on Profile
@@ -79,22 +78,13 @@ export default function ProfilePrefsScreen() {
 						</button>
 					</div>
 				</div>
-			</section>
-
-			<section className={styles.section}>
-				<h2 className={styles.sectionTitle}>Rows</h2>
-				<div className={styles.row}>
-					<span className={styles.rowText}>
-						Show Completed Rows
-						<span className={styles.rowHint}>Movies Watched and TV Shows Completed.</span>
-					</span>
-					<Switch
-						checked={prefs.showCompleted}
-						onChange={(checked) => change({ showCompleted: checked })}
-						aria-label="Show completed rows"
-					/>
-				</div>
-			</section>
+				<SettingsSwitch
+					label="Show Completed Rows"
+					hint="Movies Watched and TV Shows Completed."
+					checked={prefs.showCompleted}
+					onChange={(showCompleted) => change({ showCompleted })}
+				/>
+			</SettingsSection>
 		</motion.div>
 	);
 }

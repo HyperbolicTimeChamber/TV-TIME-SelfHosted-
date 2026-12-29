@@ -80,11 +80,12 @@ export function buildPreviewHtml(template: string, meta: PreviewMeta): string {
     `<meta name="twitter:description" content="${e.description}" />`,
     `<meta name="twitter:image" content="${e.image}" />`,
   ].join("\n\t\t");
+  // Functions, not strings: "$&" and the like in a title are replacement codes in a string
   return template
-    .replace(/<title>[^<]*<\/title>/, `<title>${e.title}</title>`)
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${e.title}</title>`)
     .replace(
       /<meta name="description"[^>]*>/,
-      `<meta name="description" content="${e.description}" />`,
+      () => `<meta name="description" content="${e.description}" />`,
     )
-    .replace("</head>", `\t${tags}\n\t</head>`);
+    .replace("</head>", () => `\t${tags}\n\t</head>`);
 }

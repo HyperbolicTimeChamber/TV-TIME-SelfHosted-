@@ -206,6 +206,26 @@ export function needsServerRefresh(
 	return !isFinaleEpisode(last);
 }
 
+/**
+ * An ended show's season when its stored copy has everything TMDB would add (title, date, runtime,
+ * description and picture of every episode) — null → worth asking. Running shows always ask: that's
+ * how the app sees new or renamed episodes before the weekly sync.
+ */
+export function finalStoredSeason(
+	catalog: CatalogShow | null | undefined,
+	seasonNumber: number,
+): CatalogShow["seasons"][number] | null {
+	if (!catalog || isIncompleteCatalog(catalog) || !ENDED_STATUSES.includes(catalog.status))
+		return null;
+	const season = catalog.seasons?.find((s) => s.seasonNumber === seasonNumber);
+	if (!season?.episodes?.length) return null;
+	const full = season.episodes.every(
+		(e) =>
+			!isGenericEpisodeTitle(e.title) && e.airDate && e.runtime && e.overview && e.stillPath,
+	);
+	return full ? season : null;
+}
+
 /** A fresh TMDB season lists episodes the cached catalog doesn't have (or the season itself) */
 export function freshSeasonAddsEpisodes(
 	catalog: Pick<CatalogShow, "seasons">,

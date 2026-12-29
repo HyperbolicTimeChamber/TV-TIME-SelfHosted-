@@ -71,6 +71,7 @@ test("missingExtras / extrasFromBundle", () => {
     studios: true,
     providers: true,
     release: true,
+    trailers: true,
   });
   const out = extrasFromBundle(
     {
@@ -78,6 +79,7 @@ test("missingExtras / extrasFromBundle", () => {
       credits: { cast: [actor(1, 0, { character: "X" })], crew: [] },
       "watch/providers": { results: {} },
       release_dates: { results: [] },
+      videos: { results: [] },
     },
     MediaType.MOVIE,
     "DE",
@@ -86,7 +88,7 @@ test("missingExtras / extrasFromBundle", () => {
   assert.deepEqual(out.fields.watchProviders?.DE?.providers, []);
   assert.deepEqual(
     missingExtras(out.fields, MediaType.MOVIE, "DE"),
-    { credits: false, studios: false, providers: false, release: false },
+    { credits: false, studios: false, providers: false, release: false, trailers: false },
   );
 });
 

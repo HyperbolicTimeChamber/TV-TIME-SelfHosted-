@@ -2,6 +2,7 @@ import { upcomingFromDate } from "./upcomingFromDate";
 import { WatchStatus, MediaType, ENDED_STATUSES } from "../../shared/enums";
 import { parseTmdbId } from "../../shared/docId";
 import { CatalogShow } from "../../shared/types";
+import { sameData } from "../../shared/stableStringify";
 import { cleanOrphanedEpisodes } from "./cleanOrphanedEpisodes";
 import { reconcileTracking } from "./reconcileTracking";
 
@@ -114,14 +115,13 @@ export async function rebuildUserUpcoming(
   }
 
   // Write new docs first (safe: if this fails, old docs still exist)
-  const newDocIds = new Set<string>();
-  for (let i = 0; i < upcomingDocs.length; i += 400) {
+  const newDocIds = new Set(upcomingDocs.map((d) => d.id));
+  // Only what differs from the docs just read: most weeks that's a few episodes, not all of them
+  const stored = new Map(oldDocs.docs.map((d) => [d.id, d.data()]));
+  const changedDocs = upcomingDocs.filter((d) => !sameData(stored.get(d.id), d.data));
+  for (let i = 0; i < changedDocs.length; i += 400) {
     const batch = db.batch();
-    const chunk = upcomingDocs.slice(i, i + 400);
-    for (const d of chunk) {
-      batch.set(upcomingCol.doc(d.id), d.data);
-      newDocIds.add(d.id);
-    }
+    for (const d of changedDocs.slice(i, i + 400)) batch.set(upcomingCol.doc(d.id), d.data);
     await batch.commit();
   }
 
@@ -135,7 +135,7 @@ export async function rebuildUserUpcoming(
   }
 
   console.log(
-    `Rebuilt ${upcomingDocs.length} upcoming episodes for user ${uid} (removed ${staleIds.length} stale)`,
+    `Rebuilt ${upcomingDocs.length} upcoming episodes for user ${uid} (wrote ${changedDocs.length}, removed ${staleIds.length} stale)`,
   );
 
   // Clean orphaned watchedEpisode docs only for shows whose episodes were removed from catalog

@@ -1,7 +1,7 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getTmdbApiKey } from "../hooks/apiKey";
 import { rebuildAllUsersUpcoming } from "../hooks/upcoming";
-import { fetchCatalogUpdates, batchWriteCatalog } from "../hooks/syncCatalog";
+import { fetchCatalogUpdates, batchWriteCatalog, needsCatalogWrite } from "../hooks/syncCatalog";
 import { fetchShowFromTMDB, pooled } from "../hooks/tmdb";
 import { getAllTrackerUids } from "../hooks/trackedBy";
 import { healUserShowRuntimes } from "../hooks/runtimeHeal/healRuntimes";
@@ -10,8 +10,20 @@ import { trackedOnSchedule } from "../hooks/trackedTriggers";
 import { movieCatalogFields } from "../hooks/catalogFields";
 import { propagateTitleFacets } from "../hooks/titleFacets";
 import { sameFacets, titleFacets } from "../shared/titleFacets";
-import { syncWatchProviders } from "../hooks/watchProviders";
-import { moveLooseExtras, syncTitleExtras } from "../hooks/titleExtras";
+import {
+  moveLegacyProviders,
+  regionAppends,
+  regionUpdates,
+  syncLooseProviders,
+} from "../hooks/watchProviders";
+import { moveLooseExtras, type TmdbTitleBundle } from "../hooks/titleExtras";
+
+/** Its own call so the raw snapshot, the run's largest object, is freed before the later phases */
+async function fetchTvUpdates(db: FirebaseFirestore.Firestore, apiKey: string) {
+  const showsSnap = await db.collection("shows").where("mediaType", "==", MediaType.TV).get();
+  console.log(`Syncing ${showsSnap.size} TV shows`);
+  return fetchCatalogUpdates(apiKey, showsSnap);
+}
 
 export const syncCatalog = trackedOnSchedule(
   FunctionName.SYNC_CATALOG,
@@ -32,14 +44,12 @@ export const syncCatalog = trackedOnSchedule(
       return;
     }
 
-    // Phase 1: Read all TV shows
-    const showsSnap = await db
-      .collection("shows")
-      .where("mediaType", "==", MediaType.TV)
-      .get();
-    console.log(`Syncing ${showsSnap.size} TV shows`);
+    // Phase 0: extras of titles tracked since (titleExtras/ → their catalog doc), before the catalog is
+    // read: each title's one request below then covers them
+    await moveLegacyProviders(db).catch((err) => console.error("Moving old Where to Watch failed:", err));
+    await moveLooseExtras(db).catch((err) => console.error("Moving loose extras failed:", err));
 
-    // Phase 2: Fetch updates from TMDB
+    // Phases 1 + 2: Read all TV shows, fetch updates from TMDB
     const {
       freshCatalogMap,
       pendingWrites,
@@ -48,7 +58,7 @@ export const syncCatalog = trackedOnSchedule(
       changedShowIds,
       runtimeFills,
       facetChanges,
-    } = await fetchCatalogUpdates(apiKey, showsSnap);
+    } = await fetchTvUpdates(db, apiKey);
     console.log(`${changedShowIds.length} shows changed`);
     console.log(`Skipped ${skippedEnded} ended/canceled shows`);
 
@@ -78,25 +88,29 @@ export const syncCatalog = trackedOnSchedule(
     // Reactivation of caught-up/completed users happens per user in Phase 6
     // (rebuildUserUpcoming → reconcileTracking).
 
-    // Phase 4b: Sync movie metadata (credits, genres, poster, etc.)
+    // Phase 4b: Sync movie metadata (credits, genres, poster, Where to Watch, release dates…)
     const moviesSnap = await db
       .collection("shows")
       .where("mediaType", "==", MediaType.MOVIE)
       .get();
     if (moviesSnap.size > 0) {
       console.log(`Syncing ${moviesSnap.size} movies`);
+      let moviesWritten = 0;
       const movieTasks = moviesSnap.docs.map((movieDoc) => async () => {
         const oldData = movieDoc.data();
         try {
-          const fresh = await fetchShowFromTMDB(
-            apiKey,
-            oldData.tmdbId,
-            MediaType.MOVIE,
-          );
-          await movieDoc.ref.set(
-            movieCatalogFields(fresh),
-            { merge: true },
-          );
+          let bundle: TmdbTitleBundle = {};
+          const fresh = await fetchShowFromTMDB(apiKey, oldData.tmdbId, MediaType.MOVIE, {
+            append: regionAppends(oldData, MediaType.MOVIE),
+            onDetails: (d) => {
+              bundle = d;
+            },
+          });
+          const fields = { ...movieCatalogFields(fresh), ...regionUpdates(oldData, bundle) };
+          if (needsCatalogWrite(oldData, fields)) {
+            await movieDoc.ref.set(fields, { merge: true });
+            moviesWritten++;
+          }
           if (!sameFacets(oldData, titleFacets(fresh))) {
             facetChanges.push({ showId: movieDoc.id, old: oldData, fresh: titleFacets(fresh) });
           }
@@ -108,7 +122,7 @@ export const syncCatalog = trackedOnSchedule(
         }
       });
       await pooled(movieTasks, 5);
-      console.log(`Movie sync complete: ${moviesSnap.size} movies`);
+      console.log(`Movie sync complete: ${moviesWritten} of ${moviesSnap.size} movies changed`);
     }
 
     // Phase 4c: Genres / keywords that changed (TV + movies) → every tracker's tracking doc and
@@ -127,17 +141,9 @@ export const syncCatalog = trackedOnSchedule(
       console.log(`Genres / keywords changed on ${facetChanges.length} titles; ${facetTrackers} trackers updated`);
     }
 
-    // Phase 4c2: extras of titles tracked since (titleExtras/ → their catalog doc)
-    await moveLooseExtras(db).catch((err) => console.error("Moving loose extras failed:", err));
-
-    // Phase 4d: Where to Watch — only the countries already stored on each title
-    await syncWatchProviders(db, apiKey).catch((err) =>
+    // Phase 4d: Where to Watch of titles nobody tracks (tracked ones got theirs above)
+    await syncLooseProviders(db, apiKey).catch((err) =>
       console.error("Where to Watch sync failed:", err),
-    );
-
-    // Phase 4e: Cast + studios of the shows that changed (only ones with them stored)
-    await syncTitleExtras(db, apiKey, changedShowIds).catch((err) =>
-      console.error("Info page extras sync failed:", err),
     );
 
     // Phase 5: Build active shows index

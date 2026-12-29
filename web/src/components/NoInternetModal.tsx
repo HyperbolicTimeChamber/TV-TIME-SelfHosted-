@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { useAppDispatch, useAppSelector } from "../store";
 import { setConnected, setNoInternetVisible } from "../store/uiSlice";
 import { OFFLINE_DELAY_MS } from "@app/enums";
 import { createConnectivityGate } from "@app/utils/connectivityGate";
 import { onReconnect, reportConnectivity, retryFailedQueries } from "@app/utils/reconnectRetry";
 import { queryClient } from "../queryClient";
-import ConfirmModal from "./ConfirmModal";
-import { ModalArt, NO_INTERNET_ART } from "./ModalArt";
+import type { PopupProps } from "./NoInternetPopup";
+
+/** No Internet — Zoro, lost again */
+const NO_INTERNET_ART = "/not-found.webp";
+const POPUP_PRELOAD_DELAY_MS = 3000;
 
 /**
  * Connectivity + the "No Internet Connection" popup (app NoInternetModal). Offline, cached pages
@@ -36,6 +39,25 @@ export default function NoInternetModal() {
 		};
 	}, []);
 
+	// The popup's code (bottom sheet, animations, the data layer behind them) stays out of the first
+	// load: fetched once the first screen is up (offline it couldn't be), or as soon as it's needed
+	const [Popup, setPopup] = useState<ComponentType<PopupProps> | null>(null);
+	useEffect(() => {
+		if (Popup) return;
+		let live = true;
+		const t = window.setTimeout(
+			() =>
+				import("./NoInternetPopup")
+					.then((m) => live && setPopup(() => m.default))
+					.catch(() => {}),
+			visible ? 0 : POPUP_PRELOAD_DELAY_MS,
+		);
+		return () => {
+			live = false;
+			window.clearTimeout(t);
+		};
+	}, [Popup, visible]);
+
 	useEffect(() => {
 		// Offline only after OFFLINE_DELAY_MS without a break (a network handover drops for a
 		// moment), online at once — same as the app
@@ -61,16 +83,5 @@ export default function NoInternetModal() {
 	}, [dispatch]);
 
 	const close = () => dispatch(setNoInternetVisible(false));
-	return (
-		<ConfirmModal
-			visible={visible}
-			title="No Internet Connection"
-			image={<ModalArt src={art} />}
-			hint="This needs a connection. You can still browse what's saved — try again once you're back online."
-			confirmLabel="OK"
-			hideCancel
-			onConfirm={close}
-			onClose={close}
-		/>
-	);
+	return Popup && <Popup visible={visible} art={art} onClose={close} />;
 }

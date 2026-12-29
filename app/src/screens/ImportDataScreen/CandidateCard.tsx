@@ -14,9 +14,11 @@ interface Props {
 	item: TMDBMatch;
 	apiKey: string;
 	onPress: () => void;
+	/** Shown beside the list (open foldable) */
+	picked?: boolean;
 }
 
-export default function CandidateCard({ item, apiKey, onPress }: Props) {
+export default function CandidateCard({ item, apiKey, onPress, picked = false }: Props) {
 	const [drawerVisible, setDrawerVisible] = useState(false);
 	const [drawerData, setDrawerData] = useState<ShowDrawerData | null>(null);
 	const [drawerLoading, setDrawerLoading] = useState(false);
@@ -64,7 +66,7 @@ export default function CandidateCard({ item, apiKey, onPress }: Props) {
 	return (
 		<>
 			<TouchableOpacity
-				style={styles.candidateRow}
+				style={[styles.candidateRow, picked && styles.candidatePicked]}
 				onPress={onPress}
 				onLongPress={withHaptic(handleLongPress)}
 			>

@@ -1,5 +1,6 @@
 // Web stand-in for mixpanel-react-native, backed by mixpanel-browser. Off in tests.
-import mixpanel from "mixpanel-browser";
+// Core build: the default one brings the session recorder along (~100 kB gzipped), which is never used
+import mixpanel from "mixpanel-browser/src/loaders/loader-module-core";
 
 const enabled = import.meta.env.MODE !== "test";
 

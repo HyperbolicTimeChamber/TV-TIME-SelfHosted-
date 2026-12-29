@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HistoryPill, HistoryProgress, ListTagKind } from "../src/enums";
+import { deriveListTags } from "../src/utils/listCardTags";
 import type { HistoryCard } from "../src/utils/historyCard";
 
 const card = (over: Partial<HistoryCard>): HistoryCard =>
@@ -13,13 +14,11 @@ const card = (over: Partial<HistoryCard>): HistoryCard =>
 		...over,
 	}) as HistoryCard;
 
-test("deriveListTags: not on the watchlist → no tags", async () => {
-	const { deriveListTags } = await import("../src/utils/listCardTags");
+test("deriveListTags: not on the watchlist → no tags", () => {
 	assert.deepEqual(deriveListTags(null), []);
 });
 
-test("deriveListTags: Rewatching shows with its run number", async () => {
-	const { deriveListTags } = await import("../src/utils/listCardTags");
+test("deriveListTags: Rewatching shows with its run number", () => {
 	const tags = deriveListTags(
 		card({
 			pill: HistoryPill.REWATCHING,
@@ -39,8 +38,7 @@ test("deriveListTags: Rewatching shows with its run number", async () => {
 	]);
 });
 
-test("deriveListTags: Paused, Currently Watching and the watch count", async () => {
-	const { deriveListTags } = await import("../src/utils/listCardTags");
+test("deriveListTags: Paused, Currently Watching and the watch count", () => {
 	assert.deepEqual(
 		deriveListTags(card({ progress: { kind: HistoryProgress.PAUSED } })).map((t) => t.kind),
 		[ListTagKind.PAUSED],
@@ -64,8 +62,7 @@ test("deriveListTags: Paused, Currently Watching and the watch count", async () 
 	);
 });
 
-test("deriveListTags: tracked show with nothing watched → Not Started only", async () => {
-	const { deriveListTags } = await import("../src/utils/listCardTags");
+test("deriveListTags: tracked show with nothing watched → Not Started only", () => {
 	assert.deepEqual(
 		deriveListTags(
 			card({

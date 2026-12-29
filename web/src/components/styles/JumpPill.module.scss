@@ -1,0 +1,32 @@
+/* Just above the tab bar; only the pill itself takes clicks */
+.wrap {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 16px);
+	z-index: 20;
+	display: flex;
+	justify-content: center;
+	pointer-events: none;
+}
+
+.pill {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 40px;
+	padding: 0 16px;
+	border: none;
+	border-radius: 20px;
+	background: var(--primary);
+	color: var(--on-primary);
+	font-size: 13px;
+	font-weight: 600;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+	cursor: pointer;
+	pointer-events: auto;
+
+	&:active {
+		opacity: 0.8;
+	}
+}

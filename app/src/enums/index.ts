@@ -123,6 +123,8 @@ export enum CacheKey {
 	TRACKING_SYNC = "tracking_sync_v1:",
 	/** + uid + "_" + page index — one saved page of tracking docs (Firestore page order) */
 	TRACKING_PAGE = "tracking_page_v1:",
+	/** + uid — doc ids of every tracked title, kept current by a delta (useTrackedIds) */
+	TRACKED_IDS = "tracked_ids_v1:",
 	/** Last app_opened time (ms) — derives days_since_last_open */
 	LAST_APP_OPEN = "last_app_open_v1",
 	/** + uid — sign_up_completed already sent for this account */
@@ -328,6 +330,33 @@ export const COUNTRY_LOOKUP_TIMEOUT_MS = 3000;
 export const USER_REGION_TTL_MS = 24 * 60 * 60 * 1000;
 /** A title's extras change rarely: a CF answer is reused this long in a session */
 export const TITLE_EXTRAS_STALE_MS = 24 * 60 * 60 * 1000;
+/** An info page asks TMDB itself once the catalog hasn't answered for this long (a slow connection shouldn't wait for one, then the other) */
+export const CATALOG_HEAD_START_MS = 600;
+/** Info page trailer. "None" is asked again after this long (functions TRAILERS_EMPTY_RECHECK_MS) */
+export const TRAILERS_EMPTY_RECHECK_MS = 7 * 24 * 60 * 60 * 1000;
+/** A YouTube video id (functions TRAILER_KEY) */
+export const TRAILER_KEY = /^[\w-]{6,20}$/;
+/** Who the player's page is from: YouTube refuses a web view that doesn't say, and wants the app's id as the domain */
+export const TRAILER_PLAYER_ORIGIN = "https://com.tvtimerevived.app";
+export const YOUTUBE_EMBED_URL = "https://www.youtube.com/embed/";
+export const YOUTUBE_IFRAME_API_URL = "https://www.youtube.com/iframe_api";
+export const YOUTUBE_ANDROID_PACKAGE = "com.google.android.youtube";
+/** The player not up after this long → "Open in YouTube" */
+export const TRAILER_GIVE_UP_MS = 15000;
+export enum TrailerState {
+	IDLE = "idle",
+	PLAYING = "playing",
+	/** Nothing can play here: the card opens YouTube */
+	BLOCKED = "blocked",
+}
+/** What the player's page tells the app */
+export enum TrailerEvent {
+	READY = "ready",
+	ERROR = "error",
+	OFFLINE = "offline",
+	FULLSCREEN = "fullscreen",
+	INLINE = "inline",
+}
 /** A just-added movie's credits are fetched in the background; after this the info page stops showing credit placeholders */
 export const CREDITS_GIVE_UP_MS = 10000;
 /** An info page's extras still loading after this long: one "taking longer than usual" note appears (the call is never aborted) */
@@ -382,8 +411,6 @@ export const PROFILE_LIST_COUNT_MAX = 10;
 /** users/{uid} fields behind the Profile settings (mirrored in firestore.rules) */
 export const PROFILE_LIST_COUNT_FIELD = "profileListCount";
 export const PROFILE_SHOW_COMPLETED_FIELD = "profileShowCompleted";
-/** Posters in the profile's Recently Watched row */
-export const RECENTLY_WATCHED_COUNT = 15;
 /** The list every user starts with — a normal list, renamable and deletable */
 export const FAVORITES_LIST_NAME = "Favorites";
 /** Its fixed doc id: two devices seeding at once write the same doc, never two Favorites */
@@ -625,7 +652,6 @@ export enum Route {
 	// Stack screens
 	HOME_TABS = "HomeTabs",
 	SHOW_DETAIL = "ShowDetail",
-	SEASON_DETAIL = "SeasonDetail",
 	SEARCH_MAIN = "SearchMain",
 	SEARCH_INPUT = "SearchInput",
 	SEARCH_RESULTS = "SearchResults",
@@ -635,6 +661,8 @@ export enum Route {
 	APPEARANCE = "Appearance",
 	NOTIFICATIONS = "Notifications",
 	NOTIFICATION_TITLES = "NotificationTitles",
+	NOTIFICATION_SUMMARIES = "NotificationSummaries",
+	QUIET_HOURS = "QuietHours",
 	PROFILE_PREFS = "ProfilePrefs",
 	HOME_PREFS = "HomePrefs",
 	CALENDAR_PREFS = "CalendarPrefs",
@@ -653,8 +681,6 @@ export const TMDB_API_BASE = process.env.EXPO_PUBLIC_TMDB_API_BASE ?? "";
 export const TMDB_PROXY_BASE = process.env.EXPO_PUBLIC_TMDB_PROXY_BASE ?? "";
 /** Distribution channel this build was made for — CI writes it; unset locally (never force-updated) */
 export const RELEASE_CHANNEL = process.env.EXPO_PUBLIC_RELEASE_CHANNEL ?? "";
-/** Where testers on this channel get the latest build (App Distribution tester link) */
-export const UPDATE_URL = process.env.EXPO_PUBLIC_UPDATE_URL ?? "";
 
 export enum ReleaseChannel {
 	DEV = "dev",
@@ -724,18 +750,8 @@ export const AIRING_CHANNEL = "airings";
 export const AIRING_TASK = "airing-replan";
 /** The daily task's minimum interval, in minutes (WorkManager; a minimum, not a schedule) */
 export const AIRING_TASK_MINUTES = 24 * 60;
-/** Alerts are planned this many days ahead */
-export const AIRING_HORIZON_DAYS = 30;
 /** At most this many scheduled notifications (the reopen nudge included) */
 export const AIRING_CAP = 60;
-/** Quiet hours: alerts landing from this local hour … */
-export const AIRING_QUIET_START_HOUR = 22;
-/** … until this one wait for AIRING_MORNING_HOUR */
-export const AIRING_QUIET_END_HOUR = 8;
-/** Deferred, movie, reminder, digest and untimed-episode alerts fire at this local hour */
-export const AIRING_MORNING_HOUR = 9;
-/** Reopen nudge: this many days after the last app open */
-export const AIRING_NUDGE_DAYS = 25;
 /** Re-plan waits this long after the last change (a mark burst plans once) */
 export const AIRING_REPLAN_DEBOUNCE_MS = 3000;
 /** First plan of a launch waits this long (the launch is busy) */
@@ -785,6 +801,13 @@ export const ALERT_ID = {
 	EVENT: "evt-",
 } as const;
 
+/** Previously Watched: a local mark is replayed on page loads for this long */
+export const HISTORY_CHANGE_KEEP_MS = 10 * 60_000;
+/** A load begun this soon after a mark may still have read before its write (the row shows before it's saved) */
+export const HISTORY_WRITE_LEAD_MS = 30_000;
+/** A server-stamped watch may read this much older than the device's own time for it */
+export const HISTORY_CLOCK_SKEW_MS = 60_000;
+
 /** Buttons on an alert (notification action identifiers) */
 export enum AlertAction {
 	MARK_WATCHED = "mark_watched",
@@ -795,6 +818,13 @@ export const ALERT_ACTION_TASK = "alert-action";
 export const ALERT_MARK_CATEGORY = "alert_mark";
 /** A mark from an alert gives up after this long (a retry can't count twice, see onlyIfNext) */
 export const ALERT_MARK_TIMEOUT_MS = 20_000;
+/** Alert data: what a tapped "Mark watched" came to. Read by the patched Android builder (WatchloomMarkFeedback) */
+export enum AlertMarkState {
+	/** Shown without sound, gone by itself after a few seconds */
+	DONE = "done",
+}
+/** Android can hand one tap to two listeners: the second answer within this time isn't shown */
+export const ALERT_ANSWER_REPEAT_MS = 10_000;
 /** Headless start: how long the saved session may take to come back */
 export const ALERT_AUTH_WAIT_MS = 5_000;
 
@@ -828,8 +858,6 @@ export enum ReplanSource {
 export const UPDATE_APK_FILE = "watchloom-update.apk";
 /** Progress events are coalesced to this often (the notification can't redraw faster) */
 export const UPDATE_PROGRESS_INTERVAL_MS = 500;
-/** The release doc is re-read at most this often when the app comes back to the foreground */
-export const UPDATE_RECHECK_MS = 60 * 60 * 1000;
 /** Cards not out yet saved with the watchlist (soonest first), ready for a launch after they air */
 export const PENDING_CARD_LIMIT = 40;
 /** This many watchlist cards joining / leaving at once (a catch-up, launch or live) are applied as
@@ -852,6 +880,26 @@ export const CARD_ENTRY_RUN_MS = 800;
 /** Cards still waiting to come in after this long all come in at once — a queue that keeps being
  *  restarted (live updates) can't leave cards hidden */
 export const CARD_ENTRY_MAX_PENDING_MS = 20_000;
+/** What keeps the watchlist still while the user is busy with it (utils/listHold) */
+export enum HoldSource {
+	TOUCH = "touch",
+	SWIPE = "swipe",
+	SCROLL = "scroll",
+	FLING = "fling",
+	SAVING = "saving",
+}
+/** The watchlist takes held-back changes this long after the user's last touch / scroll / saved mark */
+export const LIST_QUIET_MS = 1000;
+/** A touch / scroll whose end never came stops holding the watchlist after this */
+export const LIST_HOLD_MAX_MS = 15_000;
+/** The Profile page's gear: turns this far when tapped, most of it at once, */
+export const GEAR_SPIN_DEG = 180;
+export const GEAR_SPIN_MS = 500;
+export const GEAR_SPIN_EASING = [0.23, 1, 0.32, 1] as const;
+/** and Settings opens this far into it: opened at once, the page slid over a gear that had barely moved */
+export const GEAR_OPEN_AFTER_MS = 200;
+/** How long a hold-to-confirm button (deleting the account) is held before it acts */
+export const HOLD_TO_CONFIRM_MS = 2000;
 /** After the app resumes, the swipe pager is compared with the tab state once this has passed */
 export const TAB_DESYNC_SETTLE_MS = 1000;
 /** Pager position (in tabs: 1 = one full page) the tab state may differ by before it counts */
@@ -899,7 +947,12 @@ export enum AnalyticsEvent {
 	NOTIFICATION_SCHEDULED = "notification_scheduled",
 	/** A local alert was tapped (category = AlertType) */
 	NOTIFICATION_OPENED = "notification_opened",
+	/** Something crashed and its error screen came up (area = screen / page) */
+	ERROR_SCREEN_SHOWN = "error_screen_shown",
 }
+
+/** error_screen_shown keeps this much of the error's message */
+export const ERROR_MESSAGE_MAX_CHARS = 200;
 
 /** update_drawer_action `action` */
 export enum UpdateDrawerAction {
@@ -971,6 +1024,8 @@ export const TRACKING_UPDATED_AT = "updatedAt";
 /** Deletion log entries expire (Firestore TTL on `expireAt`) after this; a device last synced
  *  longer ago than the daily full fetch can't miss one */
 export const TRACKING_DELETION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** The saved tracked ids are read again in full after this — well inside the deletion log's lifetime */
+export const TRACKED_IDS_FULL_MS = 21 * 24 * 60 * 60 * 1000;
 /** Delta listener starts this far before the last seen write (commit order vs timestamp order) */
 export const TRACKING_SYNC_OVERLAP_MS = 60 * 1000;
 
@@ -1398,6 +1453,8 @@ export const WATCH_REGION_NAMES: Record<string, string> = {
 
 /** Corner radius of list cards — watchlist rows match the calendar cards */
 export const CARD_RADIUS = 16;
+/** From this size in both directions two pages sit side by side (open foldable, tablet); also in plugins/withFoldableRotation.js */
+export const WIDE_MIN_DP = 600;
 
 
 /** Which tracked titles get episode alerts */
@@ -1444,3 +1501,11 @@ export enum NotifyPreset {
 	EVERYTHING = "everything",
 	CUSTOM = "custom",
 }
+
+/** Previously Watched, rows per fetch: the app scrolls back through them, the web only reads the newest */
+export const HISTORY_PAGE = { episodes: 20, movies: 10 } as const;
+export const HISTORY_PAGE_WEB = { episodes: 5, movies: 5 } as const;
+/** Kept on the phone for the day, newest first: scrolling back over these after a restart reads nothing */
+export const HISTORY_SAVED_ROWS = { episodes: 60, movies: 30 } as const;
+/** Previously Watched rows the Watch List opens with */
+export const PREV_WATCHED_CACHE_SIZE = 30;

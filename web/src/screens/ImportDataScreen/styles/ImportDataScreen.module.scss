@@ -1,7 +1,13 @@
 @use "../../../theme/tokens" as *;
 
+/* In the middle of what the tab bar leaves free */
 .centered {
-	min-height: 100dvh;
+	min-height: calc(100dvh - var(--tabbar-height) - env(safe-area-inset-bottom));
+
+	@include desktop {
+		min-height: 100dvh;
+	}
+
 	display: flex;
 	flex-direction: column;
 	align-items: center;

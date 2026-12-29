@@ -8,11 +8,13 @@
 }
 
 .withTabs .content {
+	--crash-bar: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
 	padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
 }
 
 @include desktop {
 	.withTabs .content {
+		--crash-bar: 0px;
 		padding-bottom: 0;
 		padding-left: 88px;
 		max-width: calc(1100px + 88px);

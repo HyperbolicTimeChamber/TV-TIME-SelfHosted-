@@ -57,25 +57,6 @@ function tmdb(apiKey: string) {
 	return instance;
 }
 
-export async function searchMulti(
-	apiKey: string,
-	query: string,
-	page: number = 1,
-	mediaType?: "all" | "tv" | "movie",
-) {
-	const endpoint =
-		mediaType === "tv" ? "/search/tv" : mediaType === "movie" ? "/search/movie" : "/search/multi";
-	const res = await tmdb(apiKey).get(endpoint, {
-		params: { query, page },
-	});
-	return {
-		results: res.data.results as TMDBShow[],
-		page: res.data.page as number,
-		totalPages: res.data.total_pages as number,
-		totalResults: res.data.total_results as number,
-	};
-}
-
 export async function getTrending(
 	apiKey: string,
 	mediaType: string = "tv",
@@ -173,33 +154,6 @@ export async function fetchEpisodeRuntime(
 		.catch(() => 0);
 	const timeout = new Promise<number>((resolve) => setTimeout(() => resolve(0), timeoutMs));
 	return Promise.race([lookup, timeout]);
-}
-
-export async function discoverTVByAirDate(
-	apiKey: string,
-	startDate: string,
-	endDate: string,
-): Promise<number[]> {
-	const ids: number[] = [];
-	let page = 1;
-	let totalPages = 1;
-
-	while (page <= totalPages && page <= 5) {
-		const res = await tmdb(apiKey).get("/discover/tv", {
-			params: {
-				"air_date.gte": startDate,
-				"air_date.lte": endDate,
-				page,
-			},
-		});
-		for (const show of res.data.results) {
-			ids.push(show.id);
-		}
-		totalPages = res.data.total_pages;
-		page++;
-	}
-
-	return ids;
 }
 
 export interface DiscoverMovie {

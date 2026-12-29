@@ -15,12 +15,12 @@ import type { CalendarEpisode } from "../useCalendarScreen";
 import {
 	groupCalendarDay,
 	episodeCountLabel,
-	seasonRangeLabel,
+	groupSubtitle,
 	CalendarRowKind,
 	type CalendarGroup,
 } from "../../utils/calendarGroups";
 import { formatAirTime } from "../../utils/airTime";
-import { CARD_WIDTH, listStyles as styles } from "./listStyles";
+import { CARD_LOGO_W, listStyles as styles } from "./listStyles";
 import EmptyDay from "./EmptyDay";
 import DayLoad, { type DayLoadState } from "./DayLoad";
 import { CalendarDayAction } from "../../utils/calendarRange";
@@ -164,7 +164,7 @@ export default function DayList({
 					{/* Title logo when TMDB has one, else the name */}
 					{item.logoPath ? (
 						<Image
-							source={{ uri: tmdbLogoUri(item.logoPath, CARD_WIDTH * 0.6) }}
+							source={{ uri: tmdbLogoUri(item.logoPath, CARD_LOGO_W) }}
 							style={styles.logo}
 							contentFit="contain"
 							contentPosition="left center"
@@ -186,13 +186,13 @@ export default function DayList({
 							</Text>
 						</View>
 					) : (
-						// Collapsed show: its season(s) where an episode name would be; count is in the square
+						// Collapsed show: its season + episodes (Exx–Exx) where an episode name would be; count is in the square
 						<Text
 							maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
 							style={styles.epTitle}
 							numberOfLines={2}
 						>
-							{isGroup ? seasonRangeLabel(groupEps) : item.episodeTitle}
+							{isGroup ? groupSubtitle(groupEps) : item.episodeTitle}
 						</Text>
 					)}
 				</View>

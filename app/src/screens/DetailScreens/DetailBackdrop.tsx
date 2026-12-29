@@ -1,13 +1,12 @@
 import React, { useState } from "react";
-import { View, Animated, StyleSheet, Dimensions } from "react-native";
+import { View, Animated, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSharedShimmer } from "../../components/SkeletonLine";
+import { usePaneWidth } from "../../hooks/useLayout";
 import { colors, spacing, themedStyles, tint } from "../../theme";
 import { tmdbBackdropUri, tmdbPosterUri } from "../../hooks/useTmdbImage";
-
-const SCREEN_WIDTH = Dimensions.get("window").width;
 
 const BACKDROP_HEIGHT = 350;
 /** How far the title island rides up over the image — also the fade's height */
@@ -27,6 +26,7 @@ export default function DetailBackdrop({
 	imageTranslateY,
 	children,
 }: Readonly<Props>) {
+	const width = usePaneWidth();
 	const shimmer = useSharedShimmer();
 	const [imageLoaded, setImageLoaded] = useState(false);
 	const parallax = useAnimatedStyle(() => ({ transform: [{ translateY: imageTranslateY.value }] }));
@@ -42,8 +42,8 @@ export default function DetailBackdrop({
 					<Image
 						source={{
 							uri: backdropPath
-								? tmdbBackdropUri(backdropPath, SCREEN_WIDTH)
-								: tmdbPosterUri(posterPath!, SCREEN_WIDTH),
+								? tmdbBackdropUri(backdropPath, width)
+								: tmdbPosterUri(posterPath!, width),
 						}}
 						style={StyleSheet.absoluteFill}
 						contentFit="cover"

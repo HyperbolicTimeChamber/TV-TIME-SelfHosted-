@@ -1,6 +1,6 @@
 import { defineBoolean } from "firebase-functions/params";
 import { applicationDefault } from "firebase-admin/app";
-import { logger } from "firebase-functions";
+import * as logger from "firebase-functions/logger";
 import axios from "axios";
 import { BILLING_BUDGET_TOPIC, FunctionName } from "../shared/enums";
 import {

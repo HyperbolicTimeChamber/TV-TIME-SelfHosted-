@@ -2,8 +2,10 @@ import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 
 import { Spin } from "antd";
 import AnimatedModal from "./AnimatedModal";
 import BottomSheet from "./BottomSheet";
+import HoldToConfirm from "./HoldToConfirm";
 import { ModalBackdrop } from "./ModalArt";
 import SlideToConfirm from "./SlideToConfirm";
+import { colors } from "../theme/index";
 import styles from "./styles/ui.module.scss";
 import { cssVars } from "../utils/cssVars";
 
@@ -36,7 +38,7 @@ interface Props {
 	imageAtTop?: boolean;
 	/** No title (the image / hint say it all) */
 	hideTitle?: boolean;
-	/** No Cancel button (tapping outside still closes) */
+	/** No Cancel (tapping outside still closes) */
 	hideCancel?: boolean;
 	/** A bottom drawer instead of a centred popup (the banner confirms: backdrop art on top) */
 	drawer?: boolean;
@@ -44,10 +46,16 @@ interface Props {
 	question?: string;
 	/** Drawer only: one slide-to-confirm bar replaces the buttons (pull the drawer down / tap outside to cancel) */
 	slideLabel?: string;
+	/** Popup only: the confirm answer has to be held ("Hold to Delete"), for what can't be undone */
+	holdLabel?: string;
 	onClose: () => void;
 }
 
-/** Every confirm / choice popup (app ConfirmModal): title, image, hint, one or two actions, outlined Cancel */
+/** Longest answer that still fits half the popup */
+const BESIDE_MAX_CHARS = 16;
+
+/** Every confirm / choice popup (app ConfirmModal): title, image, hint, then the answers along its bottom edge, split
+ *  by hairlines */
 export default function ConfirmModal({
 	visible,
 	title,
@@ -73,6 +81,7 @@ export default function ConfirmModal({
 	drawer = false,
 	question,
 	slideLabel,
+	holdLabel,
 	onClose,
 }: Props) {
 	// Photo art: up to the popup's top edge, the title on its own top shade
@@ -150,6 +159,21 @@ export default function ConfirmModal({
 			</BottomSheet>
 		);
 	}
+	// Two answers sit side by side; more of them (or a long one) go under each other
+	const choices = [secondaryLabel && onSecondary, tertiaryLabel && onTertiary].some(Boolean);
+	const beside =
+		!choices && !hideCancel && (holdLabel ?? confirmLabel).length <= BESIDE_MAX_CHARS;
+	const action = (label: string, onClick: () => void, color: string, busy = false) => (
+		<button
+			className={`${styles.action} ${busy ? styles.actionBusy : ""} text-(--answer)!`}
+			// As words the brand red reads as a warning: a harmless answer is plain (app parity)
+			style={cssVars({ "--answer": [colors.primary, "var(--primary)"].includes(color) ? "var(--text)" : color })}
+			onClick={onClick}
+			disabled={loading}
+		>
+			{busy ? <Spin size="small" /> : label}
+		</button>
+	);
 	return (
 		<AnimatedModal visible={visible} onClose={() => !loading && onClose()}>
 			{atTop ? (
@@ -169,12 +193,21 @@ export default function ConfirmModal({
 			)}
 			{hint && <p className={styles.modalHint}>{hint}</p>}
 			{error && <p className={styles.modalError}>{error}</p>}
-			{buttons}
-			{!loading && !hideCancel && (
-				<button className={`${styles.button} ${styles.cancelOutline}`} onClick={onClose}>
-					{cancelLabel}
-				</button>
-			)}
+			<div className={styles.actions}>
+				{leadLabel && onLead && action(leadLabel, onLead, leadColor ?? "var(--primary)")}
+				<div className={beside ? styles.actionsBeside : undefined}>
+					{holdLabel ? (
+						<HoldToConfirm label={holdLabel} onConfirm={onConfirm} loading={loading} />
+					) : (
+						action(confirmLabel, onConfirm, confirmColor ?? "var(--destructive-red)", loading)
+					)}
+					{secondaryLabel &&
+						onSecondary &&
+						action(secondaryLabel, onSecondary, secondaryColor ?? "var(--text)")}
+					{tertiaryLabel && onTertiary && action(tertiaryLabel, onTertiary, "var(--text)")}
+					{!hideCancel && action(cancelLabel, onClose, "var(--text)")}
+				</div>
+			</div>
 		</AnimatedModal>
 	);
 }

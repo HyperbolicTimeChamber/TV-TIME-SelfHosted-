@@ -17,7 +17,6 @@ vi.mock("@app/hooks/useWeeklyActivity", () => ({
 	}),
 }));
 vi.mock("@app/hooks/useWatchlist", () => ({ useWatchlist: () => ({ items: [] }) }));
-vi.mock("@app/hooks/useRecentlyWatched", () => ({ useRecentlyWatched: () => ({ items: [], loading: false }) }));
 vi.mock("@app/hooks/useProfileCardImages", () => ({
 	useProfileCardImages: () => ({ episodeBackdrop: null, movieBackdrop: null, trackingPosters: [], watchTimePosters: [] }),
 }));
@@ -34,7 +33,11 @@ import SettingsScreen from "../../../src/screens/ProfileScreen/SettingsScreen";
 describe("ProfileScreen", () => {
 	it("shows formatted stats, chart and recently completed", async () => {
 		// Reduced motion: the stats skip their count-up and land on the final figures
-		vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") }));
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query.includes("reduce"),
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		}));
 		renderWithProviders(<ProfileScreen />, { user: testUser });
 		expect(await screen.findByText("1.2K")).toBeInTheDocument();
 		expect(screen.getByText("56")).toBeInTheDocument();
@@ -45,7 +48,6 @@ describe("ProfileScreen", () => {
 		vi.unstubAllGlobals();
 		expect(screen.getByRole("button", { name: "Hall of Shame" })).toBeInTheDocument();
 		expect(screen.queryByText("Recently Completed")).not.toBeInTheDocument();
-		expect(screen.getByText("Drama")).toBeInTheDocument();
 		expect(screen.getByText("Drama")).toBeInTheDocument();
 		// Log Out lives in Settings now
 		expect(screen.queryByRole("button", { name: "Log Out" })).not.toBeInTheDocument();

@@ -1,6 +1,6 @@
 import { HiCheck } from "react-icons/hi";
-import { useEffect, useMemo, useState } from "react";
-import { Reorder, useDragControls } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Reorder, motion, useDragControls } from "motion/react";
 import { IoAdd, IoPlay, IoReorderThree } from "react-icons/io5";
 import { Spin } from "antd";
 import { MediaType } from "@app/enums";
@@ -18,6 +18,8 @@ import { deriveListTags } from "@app/utils/listCardTags";
 import { todayStr } from "@app/utils/todayStr";
 import { tmdbBackdropUri, tmdbLogoUri, tmdbPosterUri } from "@app/hooks/useTmdbImage";
 import { formatRuntime } from "@app/utils/customLists";
+import { SETTLE_MS, partBy } from "@app/utils/dragTilt";
+import { useDragLift } from "../../hooks/useDragLift";
 import { useLongPress } from "../../hooks/useLongPress";
 import PosterImage from "../../components/PosterImage";
 import SkeletonBlock from "../../components/SkeletonBlock";
@@ -342,33 +344,56 @@ export function ListRow({
 }
 
 /** Reorder mode: grab the handle to move the row (framer-motion Reorder item) */
-export function ReorderRow({ item }: { item: CustomListItem }) {
+export function ReorderRow({
+	item,
+	onLift,
+	onPutDown,
+	fromLifted,
+}: {
+	item: CustomListItem;
+	onLift: () => void;
+	onPutDown: () => void;
+	/** Places below (+) / above (-) the lifted row; 0 = none is up, or it's this one */
+	fromLifted: number;
+}) {
 	const controls = useDragControls();
+	const row = useRef<HTMLLIElement>(null);
+	const { pickUp, cardStyle, shadowStyle } = useDragLift({ onLift, onPutDown });
 	return (
 		<Reorder.Item
 			value={item}
 			dragListener={false}
 			dragControls={controls}
-			className={styles.reorderRow}
-			whileDrag={{ scale: 1.02, boxShadow: "0 8px 24px rgba(0,0,0,0.6)" }}
+			ref={row}
+			className={styles.reorderItem}
 		>
-			<PosterImage
-				posterPath={item.posterPath}
-				mediaType={item.mediaType}
-				className={styles.reorderPoster}
-				title={!item.posterPath ? item.title : undefined}
-				width={80}
-			/>
-			<span className={styles.reorderTitle}>{item.title}</span>
-			<TypeBadge mediaType={item.mediaType} />
-			<span
-				className={styles.dragHandle}
-				onPointerDown={(e) => controls.start(e)}
-				role="button"
-				aria-label={`Move ${item.title}`}
-			>
-				<IoReorderThree size={24} />
-			</span>
+			<motion.div animate={{ y: partBy(fromLifted) }} transition={{ duration: SETTLE_MS / 1000 }}>
+				<motion.div className={styles.lift} style={cardStyle}>
+					<motion.span className={styles.liftShadow} style={shadowStyle} />
+					<div className={styles.reorderRow}>
+						<PosterImage
+							posterPath={item.posterPath}
+							mediaType={item.mediaType}
+							className={styles.reorderPoster}
+							title={!item.posterPath ? item.title : undefined}
+							width={80}
+						/>
+						<span className={styles.reorderTitle}>{item.title}</span>
+						<TypeBadge mediaType={item.mediaType} />
+						<span
+							className={styles.dragHandle}
+							onPointerDown={(e) => {
+								if (row.current) pickUp(e, row.current);
+								controls.start(e);
+							}}
+							role="button"
+							aria-label={`Move ${item.title}`}
+						>
+							<IoReorderThree size={24} />
+						</span>
+					</div>
+				</motion.div>
+			</motion.div>
 		</Reorder.Item>
 	);
 }

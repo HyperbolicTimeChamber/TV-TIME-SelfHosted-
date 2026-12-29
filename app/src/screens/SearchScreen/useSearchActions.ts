@@ -357,7 +357,7 @@ export function useSearchActions() {
 		} finally {
 			setRemoving(false);
 		}
-	}, [user?.uid, removeModal, removing]);
+	}, [user?.uid, removeModal, removing, removeShowFromUpcoming]);
 
 	const handleMovieAddOnly = useCallback(async () => {
 		if (!requireOnline()) return;

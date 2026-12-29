@@ -17,6 +17,7 @@ import { getCachedCatalogShow, type EnrichedTrackingItem } from "@app/hooks/useW
 import { colors } from "../../theme/index";
 import LoadingScreen from "../../components/LoadingScreen";
 import { useInfiniteScroll } from "../../hooks/useInfiniteScroll";
+import { useHoldWhileTouched } from "../../hooks/useHoldWhileTouched";
 import { useVisibleCards } from "../../hooks/useVisibleCards";
 import { showPath } from "../../routes/paths";
 import styles from "./styles/HomeScreen.module.scss";
@@ -54,6 +55,7 @@ export default function WatchlistTab() {
 	// Heals (missing poster / episode name…) run only for cards kept on screen (app list)
 	const observeCard = useVisibleCards(w.onCardsVisible);
 	const reduceMotion = useReducedMotion();
+	const holdHandlers = useHoldWhileTouched();
 	// A mark lifting a card opens a short window where card moves glide; set during render so the
 	// reordering commit already has it (app WatchlistTab)
 	const [seenPromotions, setSeenPromotions] = useState(w.promotions);
@@ -166,7 +168,7 @@ export default function WatchlistTab() {
 
 	return (
 		<>
-			<div className={styles.list}>
+			<div className={styles.list} {...holdHandlers}>
 				{/* No wrapper per item: a sticky section header can only stick within its parent. Show
 				    cards get one: a card changing places (a mark lifts it to the top) glides there
 				    (app CARD_MOVE) */}

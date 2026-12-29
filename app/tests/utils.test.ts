@@ -398,6 +398,12 @@ test("groupCalendarDay: one card per show, episodes sorted; movies stay single",
 	const { seasonRangeLabel } = await import("../src/utils/calendarGroups");
 	assert.equal(seasonRangeLabel(groups[0].episodes), "Season 01");
 	assert.equal(seasonRangeLabel([ep(1, 1, 10), ep(1, 2, 2)]), "Season 01–02");
+	const { groupSubtitle } = await import("../src/utils/calendarGroups");
+	const day = (...eps: number[]) => eps.map((n) => ep(1, 1, n));
+	assert.equal(groupSubtitle(day(1, 2, 3, 4, 5, 6, 7, 8)), "Season 01 | E01–E08");
+	assert.equal(groupSubtitle(day(9, 10)), "Season 01 | E09–E10");
+	assert.equal(groupSubtitle(day(1, 2, 3, 5)), "Season 01 | E01–E03, E05");
+	assert.equal(groupSubtitle([ep(1, 1, 10), ep(1, 2, 1), ep(1, 2, 2)]), "S01 E10–S02 E02");
 });
 
 test("titleCase: capitalised words, short joining words kept lower-case unless first", async () => {

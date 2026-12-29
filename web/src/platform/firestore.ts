@@ -8,6 +8,19 @@ import { stampTrackingWrites } from "@app/utils/stampTrackingWrites";
 
 export * from "firebase/firestore";
 
+// Only the functions the wrappers need, one by one: spreading the namespace object keeps all of the
+// SDK in the bundle (pipelines and their regex engine included)
+const stamped = stampTrackingWrites({
+	doc: firestore.doc,
+	setDoc: firestore.setDoc,
+	updateDoc: firestore.updateDoc,
+	deleteDoc: firestore.deleteDoc,
+	writeBatch: firestore.writeBatch,
+	runTransaction: firestore.runTransaction,
+	serverTimestamp: firestore.serverTimestamp,
+	Timestamp: firestore.Timestamp,
+});
+
 export const {
 	getDoc,
 	getDocs,
@@ -21,4 +34,13 @@ export const {
 	deleteDoc,
 	writeBatch,
 	runTransaction,
-} = countFirestoreOps({ ...firestore, ...stampTrackingWrites(firestore) });
+} = countFirestoreOps({
+	getDoc: firestore.getDoc,
+	getDocs: firestore.getDocs,
+	getDocFromServer: firestore.getDocFromServer,
+	getDocsFromServer: firestore.getDocsFromServer,
+	getCountFromServer: firestore.getCountFromServer,
+	onSnapshot: firestore.onSnapshot,
+	addDoc: firestore.addDoc,
+	...stamped,
+});

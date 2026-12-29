@@ -4,12 +4,19 @@ import { useAuthStore } from "../../../stores";
 import { useUpcomingEpisodes, loadSeasonEpisodes } from "../../../hooks";
 import { getCachedCatalogShow } from "../../../hooks/useWatchlist";
 import { getCatalogShow, getShowDetails } from "../../../services";
+import type { CalendarEpisode } from "../../useCalendarScreen";
 import { UpcomingEpisode, MediaType, ShowDrawerData, CarouselEpisode } from "../../../types";
 import { todayStr } from "../../../utils";
 import { sortByAirTime } from "../../../utils/airTime";
+import { uniqueRows } from "../../../utils/uniqueRows";
 
 export type ListItem =
 	{ type: "header"; date: string } | { type: "episode"; episode: UpcomingEpisode };
+
+export const upcomingRowKey = (item: ListItem) =>
+	item.type === "header"
+		? `header_${item.date}`
+		: `ep_${item.episode.tmdbShowId}_S${item.episode.season}E${item.episode.episode}`;
 
 /**
  * Upcoming tab state + actions (past-days queue + upcoming list, episode modal,
@@ -34,6 +41,9 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 		watchedKeys: Map<string, number>;
 		currentNextEpisode: null;
 	} | null>(null);
+	// Aired episode: opened with its real watched state and buttons (TrackedEpisodeInfo, as the
+	// Calendar's). Unaired, or not loadable for marking: the read-only card above
+	const [trackedInfo, setTrackedInfo] = useState<CalendarEpisode | null>(null);
 
 	// Show drawer
 	const [drawerVisible, setDrawerVisible] = useState(false);
@@ -56,7 +66,8 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 				result.push({ type: "episode", episode: ep });
 			}
 		}
-		return result;
+		// The past-days queue and the live list can hold the same episode (its date moved): the live one stays
+		return uniqueRows(result, upcomingRowKey);
 	}, [episodes]);
 
 	// Open scrolled to today (past days sit above)
@@ -74,6 +85,7 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 			ep.mediaType === MediaType.MOVIE ? MediaType.MOVIE : MediaType.TV,
 		);
 		if (catalog) {
+			const catalogGenres = catalog.genres?.length ? catalog.genres.join(", ") : null;
 			setDrawerShow({
 				tmdbId: catalog.tmdbId,
 				title: catalog.title,
@@ -86,8 +98,11 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 				totalEpisodes: catalog.totalEpisodes,
 				runtime: catalog.runtime,
 				voteAverage: catalog.voteAverage,
+				...(catalogGenres ? { genres: catalogGenres } : {}),
 			});
 			setDrawerVisible(true);
+			// The catalog has all the drawer shows: no TMDB call
+			if (catalogGenres && catalog.overview) return;
 
 			const apiKey = useAuthStore.getState().appTmdbApiKey;
 			if (apiKey) {
@@ -150,25 +165,37 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 				watchedKeys: new Map(),
 				currentNextEpisode: null,
 			});
-			setEpModalVisible(true);
+			if (ep.airDate && ep.airDate <= todayStr()) {
+				setTrackedInfo({ ...ep, backdropPath: catalog?.backdropPath ?? null, logoPath: null });
+			} else setEpModalVisible(true);
 		},
 		[handleTitlePress],
 	);
 
-	const handleEpModalShowPress = useCallback(() => {
-		if (!epModalData || !epModalData.episodes[0]) return;
+	const closeEpModal = useCallback(() => {
+		setTrackedInfo(null);
 		setEpModalVisible(false);
 		setEpModalData(null);
+	}, []);
+	const handleTrackedUnavailable = useCallback(() => {
+		setTrackedInfo(null);
+		setEpModalVisible(true);
+	}, []);
+
+	const handleEpModalShowPress = useCallback(() => {
+		if (!epModalData || !epModalData.episodes[0]) return;
+		closeEpModal();
 		handleNavigateToShow(epModalData.tmdbId);
-	}, [epModalData, handleNavigateToShow]);
+	}, [epModalData, handleNavigateToShow, closeEpModal]);
 
 	return {
 		user,
 		episodes,
 		epModalVisible,
-		setEpModalVisible,
 		epModalData,
-		setEpModalData,
+		trackedInfo,
+		handleTrackedUnavailable,
+		closeEpModal,
 		drawerVisible,
 		setDrawerVisible,
 		drawerShow,

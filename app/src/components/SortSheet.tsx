@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetGroup, sheetStyles } from "./modals/BottomSheet";
 import SheetDoneFooter, { DONE_FOOTER_HEIGHT } from "./modals/SheetDoneFooter";
 import SegmentedControl from "./SegmentedControl";
+import { useSheetMargins } from "../hooks/useLayout";
 import { colors, spacing, themedStyles } from "../theme";
 import { HiCheck } from "./HiIcons";
 
@@ -72,6 +73,7 @@ export default function SortSheet<T>({
 	const insets = useSafeAreaInsets();
 	const { height: screenHeight } = useWindowDimensions();
 	const sheetRef = useRef<GorhomSheet>(null);
+	const margins = useSheetMargins(visible);
 	// Content's full scroll height: the sheet grows only as tall as it needs (never past the top)
 	const [contentHeight, setContentHeight] = useState(0);
 	const snapPoints = useMemo(() => {
@@ -128,6 +130,7 @@ export default function SortSheet<T>({
 				{visible && (
 					<GorhomSheet
 						ref={sheetRef}
+						style={margins}
 						snapPoints={snapPoints}
 						enableDynamicSizing={false}
 						topInset={insets.top}

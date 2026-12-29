@@ -127,17 +127,25 @@ export function trackedOnDocumentWritten(
       Record<string, string>
     >,
   ) => Promise<unknown>,
+  /** False → nothing to do for this write: ends at once, unreported */
+  relevant?: (
+    event: FirestoreEvent<
+      Change<DocumentSnapshot> | undefined,
+      Record<string, string>
+    >,
+  ) => boolean,
 ) {
-  return onDocumentWritten(opts, (event) =>
-    runWithMetrics(
+  return onDocumentWritten(opts, async (event) => {
+    if (relevant && !relevant(event)) return;
+    await runWithMetrics(
       {
         name,
         platform: ClientPlatform.CLOUD_FUNCTION,
         caller: ClientPlatform.SYSTEM,
       },
       () => handler(event),
-    ),
-  );
+    );
+  });
 }
 
 export function trackedOnMessagePublished<T = unknown>(

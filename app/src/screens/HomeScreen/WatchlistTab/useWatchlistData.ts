@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useCallback, useState, useRef } from "react";
 import { Alert } from "react-native";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Timestamp } from "@react-native-firebase/firestore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -13,6 +13,7 @@ import {
 	WATCHED_EPISODES_PAGE_SIZE,
 	WATCHED_MOVIES_PAGE_SIZE,
 	insertWatchedEpisodeCache,
+	showWatchedEpisodeRow,
 	insertWatchedMovieCache,
 	isShowVisible,
 	pendingRelease,
@@ -33,9 +34,11 @@ import {
 	skipRewatchEpisode,
 } from "../../../services";
 import { removeShowFromCalendarGlobal } from "../../../hooks/useCalendarEpisodes";
+import { stopHistoryLoad } from "../../../hooks/watchedHistoryCache";
 import {
 	emitShowCompleted,
 	emitShowRemoved,
+	onShowAdded,
 	todayStr,
 	pickEpisodeTitle,
 	isFinaleEpisode,
@@ -59,9 +62,12 @@ import {
 	CARD_ENTRY_MAX_PENDING_MS,
 	CARD_ENTRY_RUN_MS,
 	CardEntryMode,
+	HoldSource,
 	PENDING_CARD_LIMIT,
+	PREV_WATCHED_CACHE_SIZE,
 } from "../../../enums";
-import { coldStartHistory, safeHistory } from "../../../utils/watchedHistory";
+import { HISTORY_REVEAL_ROWS } from "../../../utils/historyScroll";
+import { coldStartHistory, historyToLoad, revealFrom, safeHistory } from "../../../utils/watchedHistory";
 import {
 	MediaType,
 	CacheKey,
@@ -76,6 +82,10 @@ import { fetchEpisodeRuntime } from "../../../services/tmdb";
 import { useAuthStore } from "../../../stores";
 import { requireOnline } from "../../../utils/requireOnline";
 import { batchEndOffsets, staggerFinishTimes } from "../../../utils/stagger";
+import { rowKey } from "../../../utils/watchlistList";
+import { uniqueRows } from "../../../utils/uniqueRows";
+import { watchlistHold } from "../../../utils/listHold";
+import { steadyList } from "../../../utils/steadyList";
 
 /** Only schedule the air-time re-check for episodes airing within a day */
 const AIR_RECHECK_MAX_MS = 86_400_000;
@@ -87,6 +97,9 @@ const AIR_ARM_LEAD_MS = 120;
 const CARD_RELEASE_QUIET_MS = 500;
 /** Longest it's held if the first load never reports finished */
 const CARD_RELEASE_MAX_HOLD_MS = 8000;
+/** A title the user changed (a mark, an unwatch, a pause): what follows for it this long after shows at once, even while
+ *  the list is held still */
+const OWN_CHANGE_MS = 15_000;
 /** Longest it then waits for the JS thread to go idle */
 const CARD_RELEASE_MAX_WAIT_MS = 2000;
 
@@ -153,13 +166,6 @@ const JUST_MARKED_MS = 20_000;
 
 /** A mark's client time vs the priority Firestore stores for it (a server timestamp may lag) */
 const PROMOTE_CLOCK_SKEW_MS = 5000;
-
-/** Puts a query's data back as it was before an optimistic insert. Empty before → the insert's
- *  seeded page is dropped (setQueryData(key, undefined) would be a no-op and leave it) */
-function restoreQuery(queryClient: QueryClient, key: readonly unknown[], before: unknown) {
-	if (before === undefined) queryClient.removeQueries({ queryKey: key, exact: true });
-	else queryClient.setQueryData(key, before);
-}
 
 export type CardItem = ReturnType<typeof buildCardItem>;
 /** A card saved with the watchlist before its episode was out */
@@ -324,11 +330,23 @@ export function useWatchlistData(userId: string | undefined) {
 	// Titles just paused / removed from the list (a long press): the card itself shrinks away,
 	// not a mark's green "Watched" banner
 	const justLeft = useRef(new Set<number>());
-	const noteListChange = useCallback((tmdbId: number) => {
+	/** A card about to join by itself (aired, synced) */
+	const noteCardJoin = useCallback((tmdbId: number) => {
 		justMarked.current.set(tmdbId, Date.now());
 		justLeft.current.delete(tmdbId);
 		setListChangeArm((n) => n + 1);
 	}, []);
+	const ownChanges = useRef(new Map<number, number>());
+	/** The user is changing this title */
+	const noteListChange = useCallback(
+		(tmdbId: number) => {
+			ownChanges.current.set(tmdbId, Date.now());
+			noteCardJoin(tmdbId);
+		},
+		[noteCardJoin],
+	);
+	/** Cards still drawn though they left the list (held still, see steadyList): nothing to mark on them */
+	const goneCards = useRef<ReadonlySet<number>>(new Set());
 	const wasJustMarked = useCallback(
 		(tmdbId: number) => Date.now() - (justMarked.current.get(tmdbId) ?? 0) < JUST_MARKED_MS,
 		[],
@@ -491,14 +509,6 @@ export function useWatchlistData(userId: string | undefined) {
 		[showMap],
 	);
 
-	const watchedCountByShow = useMemo(() => {
-		const map = new Map<number, number>();
-		for (const ep of watchedEps) {
-			map.set(ep.tmdbShowId, (map.get(ep.tmdbShowId) || 0) + 1);
-		}
-		return map;
-	}, [watchedEps]);
-
 	// Re-check visibility when the next not-yet-aired episode reaches its air time (within a day)
 	const [airClock, setAirClock] = useState(0);
 	// Cards that reached their air time together, waiting to come in one at a time (the entry
@@ -549,8 +559,6 @@ export function useWatchlistData(userId: string | undefined) {
 	// --- Build the display list with all fields baked in ---
 	const today = todayStr();
 
-	const PREV_WATCHED_CACHE_SIZE = 10;
-
 	type PrevItem =
 		| { kind: MediaType.TV; ep: WatchedEpisode; time: number }
 		| { kind: MediaType.MOVIE; movie: WatchedMovie; time: number };
@@ -574,48 +582,36 @@ export function useWatchlistData(userId: string | undefined) {
 		[epHistory, movieHistory, hasMoreEps, hasMoreMovies],
 	);
 
-	// Cached tier: newest PREV_WATCHED_CACHE_SIZE (persisted). Volatile tier: older pulled items
-	// (cleared on restart), capped so marks made outside this tab don't grow the list unbounded;
-	// the cap grows by VOLATILE_PAGE per pull-to-refresh. safePrevItems is ascending (tail = newest).
-	const VOLATILE_PAGE = 10;
-	const [volatileCap, setVolatileCap] = useState(VOLATILE_PAGE);
-	const MAX_VOLATILE = volatileCap;
-	const cachedPrevWatched = useMemo(
-		() => safePrevItems.slice(-PREV_WATCHED_CACHE_SIZE),
-		[safePrevItems],
-	);
-	const volatilePrevWatched = useMemo(() => {
-		if (safePrevItems.length <= PREV_WATCHED_CACHE_SIZE) return [];
-		const all = safePrevItems.slice(0, safePrevItems.length - PREV_WATCHED_CACHE_SIZE);
-		// Keep only the most recent MAX_VOLATILE volatile items (tail = newest)
-		return all.length > MAX_VOLATILE ? all.slice(-MAX_VOLATILE) : all;
-	}, [safePrevItems, MAX_VOLATILE]);
-	// Older rows already loaded but past the cap: a pull shows them without a fetch
-	const volatileOverflow = safePrevItems.length - PREV_WATCHED_CACHE_SIZE > volatileCap;
-
 	const allLoading = loading || watchedEpsLoading || watchedMoviesLoading;
 
-	// The oldest row shown stays the oldest: the section is a window of the newest rows, so
-	// an unwatched row used to pull the next-older one in at the top (and a mark pushed the top
-	// one out) — a row appearing / going above the view, which the list answered by scrolling.
-	// Rows newer than the boundary all show (marks just add at the bottom); it moves only when
-	// more are pulled in (pull to refresh → volatileCap)
-	const shownFrom = useRef<{ time: number; cap: number } | null>(null);
-	// A pull is waiting for its page: when the page lands the boundary moves up to take it in
-	// (it was set when the pull bumped the cap, before the page arrived — the older rows stayed
-	// hidden behind it and pull to refresh showed nothing)
-	const pullOpen = useRef(false);
-	// Already ascending — volatile (older) then cached (newer), newest at bottom
-	const prevWatchedItems = useMemo(() => {
-		const windowed = [...volatilePrevWatched, ...cachedPrevWatched];
-		if (allLoading || windowed.length === 0) return windowed;
-		const from = shownFrom.current;
-		if (!from || from.cap !== volatileCap || (pullOpen.current && windowed[0].time < from.time)) {
-			shownFrom.current = { time: windowed[0].time, cap: volatileCap };
-			return windowed;
-		}
-		return safePrevItems.filter((i) => i.time >= from.time);
-	}, [volatilePrevWatched, cachedPrevWatched, safePrevItems, allLoading, volatileCap]);
+	// The rows the list opens with: what a cold start has, as saved with it. More may be loaded (utils/historyScroll)
+	const openingRows = useMemo(
+		() =>
+			coldStartHistory(
+				epHistory,
+				movieHistory,
+				hasMoreEps,
+				hasMoreMovies,
+				WATCHED_EPISODES_PAGE_SIZE,
+				WATCHED_MOVIES_PAGE_SIZE,
+			).slice(-PREV_WATCHED_CACHE_SIZE),
+		[epHistory, movieHistory, hasMoreEps, hasMoreMovies],
+	);
+	// The oldest row shown stays the oldest: in a window of the newest rows an unwatched row pulled the next-older one
+	// in at the top (and a mark pushed the top one out) — a row appearing / going above the view, which the list
+	// answered by scrolling. Rows newer than this all show; it moves only when older ones are let in
+	const [shownFrom, setShownFrom] = useState<number | null>(null);
+	if (shownFrom === null && !allLoading && openingRows.length > 0) setShownFrom(openingRows[0].time);
+	// Already ascending: newest at the bottom
+	const prevWatchedItems = useMemo(
+		() => (shownFrom === null ? openingRows : safePrevItems.filter((i) => i.time >= shownFrom)),
+		[shownFrom, openingRows, safePrevItems],
+	);
+	const hiddenPrevWatched = shownFrom === null ? 0 : safePrevItems.length - prevWatchedItems.length;
+	const revealPrevWatched = useCallback(
+		() => setShownFrom((from) => (from === null ? from : revealFrom(safePrevItems, from, HISTORY_REVEAL_ROWS))),
+		[safePrevItems],
+	);
 
 	// Previously Watched rows of a title that's neither on a loaded watchlist page nor in the
 	// catalog cache drew a blank card (e.g. marked from its page, its tracking page not loaded).
@@ -814,6 +810,18 @@ export function useWatchlistData(userId: string | undefined) {
 	const shapeChangedAt = useRef(0);
 	/** Launch held cards wait for the first load before the first one comes in */
 	const launchStarted = useRef(false);
+	// Added by the user (Search, an info page, a list): theirs like a mark, so neither the still list nor the entry queue
+	// makes it wait. The add takes a moment to save: back on the list by then, scrolling it kept the card out
+	const [lastAdded, setLastAdded] = useState<{ tmdbId: number; at: number } | null>(null);
+	useEffect(
+		() =>
+			onShowAdded(({ tmdbId }) => {
+				noteListChange(tmdbId);
+				setReleasedCards((prev) => new Set(prev).add(tmdbId));
+				setLastAdded({ tmdbId, at: Date.now() });
+			}),
+		[noteListChange],
+	);
 	// Read in the effect below through a ref: the set is rebuilt on every live update, and as a
 	// dependency it restarted the wait each time
 	const heldRef = useRef(heldCards);
@@ -840,7 +848,13 @@ export function useWatchlistData(userId: string | undefined) {
 				: 0;
 		let idle: number | undefined;
 		let armed: ReturnType<typeof setTimeout> | undefined;
-		const start = setTimeout(() => {
+		const begin = () => {
+			// Not under the user's finger: once the list is left alone
+			const busyFor = watchlistHold.quietIn();
+			if (busyFor > 0) {
+				armed = setTimeout(begin, busyFor);
+				return;
+			}
 			launchStarted.current = true;
 			changedDuringRun.current = false;
 			// A catch-up: all at once, no animation (the list sees a bulk change)
@@ -849,7 +863,7 @@ export function useWatchlistData(userId: string | undefined) {
 				return;
 			}
 			const id = ids[0];
-			noteListChange(id);
+			noteCardJoin(id);
 			// Shown once the JS thread is free: on a busy one the card's view came about a second
 			// after the rows had moved, over a blank gap
 			const show = () => {
@@ -858,6 +872,10 @@ export function useWatchlistData(userId: string | undefined) {
 				const since = Date.now() - shapeChangedAt.current;
 				if (since < CARD_ENTRY_RUN_MS) {
 					armed = setTimeout(show, CARD_ENTRY_RUN_MS - since);
+					return;
+				}
+				if (watchlistHold.quietIn() > 0) {
+					begin();
 					return;
 				}
 				entryToken.current += 1;
@@ -869,13 +887,14 @@ export function useWatchlistData(userId: string | undefined) {
 					idle = requestIdleCallback(show, { timeout: CARD_RELEASE_MAX_WAIT_MS });
 				} else show();
 			}, AIR_ARM_LEAD_MS);
-		}, delay);
+		};
+		const start = setTimeout(begin, delay);
 		return () => {
 			clearTimeout(start);
 			if (armed !== undefined) clearTimeout(armed);
 			if (idle !== undefined) cancelIdleCallback(idle);
 		};
-	}, [entryKey, entryRun, firstLoadDone, noteListChange, letIn]);
+	}, [entryKey, entryRun, firstLoadDone, noteCardJoin, letIn]);
 	// Failsafe: nothing waits forever
 	useEffect(() => {
 		if (!entryKey) return;
@@ -905,7 +924,7 @@ export function useWatchlistData(userId: string | undefined) {
 	const effectiveLoading = reordering || (allLoading && !cachedList);
 
 	// Apply optimistic card patches (and hide cards a mark just took off — leftUpNext)
-	const displayList = useMemo(() => {
+	const latestList = useMemo(() => {
 		const shown =
 			leftUpNext.size === 0
 				? rawDisplayList
@@ -918,6 +937,37 @@ export function useWatchlistData(userId: string | undefined) {
 			return { ...item, card: { ...item.card, ...patch } };
 		});
 	}, [rawDisplayList, optimisticCards, leftUpNext]);
+
+	// Kept still while the user is busy with it: a sync's cards moving under the finger got the wrong one marked.
+	// Worked out here, when the data changes, so touching the list renders nothing
+	const saving = updatingShows.size > 0;
+	useEffect(() => {
+		if (saving) watchlistHold.start(HoldSource.SAVING);
+		else watchlistHold.end(HoldSource.SAVING);
+	}, [saving]);
+	useEffect(() => () => watchlistHold.end(HoldSource.SAVING), []);
+	const lastShown = useRef<{ userId?: string; list: typeof latestList }>({ list: [] });
+	const steadied = useRef({ from: latestList, list: latestList });
+	const holdStill =
+		!effectiveLoading && lastShown.current.userId === userId && watchlistHold.quietIn() > 0;
+	if (!holdStill) {
+		steadied.current = { from: latestList, list: latestList };
+		if (goneCards.current.size > 0) goneCards.current = new Set();
+	} else if (steadied.current.from !== latestList) {
+		const own = new Set<number>();
+		for (const [id, at] of ownChanges.current) if (Date.now() - at < OWN_CHANGE_MS) own.add(id);
+		const { list, gone } = steadyList(lastShown.current.list, latestList, own);
+		steadied.current = { from: latestList, list };
+		goneCards.current = gone;
+	}
+	const displayList = steadied.current.list;
+	const heldBack = displayList !== latestList;
+	const [holdCheck, setHoldCheck] = useState(0);
+	useEffect(() => {
+		if (!heldBack) return;
+		const t = setTimeout(() => setHoldCheck((n) => n + 1), Math.max(50, watchlistHold.quietIn()));
+		return () => clearTimeout(t);
+	}, [heldBack, holdCheck]);
 
 	// The list caught up (the card's gone from what it would draw) → stop hiding it, so a later
 	// unwatch brings it back. Checked against the drawn list, not the live one: a card still drawn
@@ -976,6 +1026,7 @@ export function useWatchlistData(userId: string | undefined) {
 		frozenRun.current = { token: entryRun, list: displayList, promotions };
 	}
 	const shownList = frozenRun.current?.list ?? displayList;
+	lastShown.current = { userId, list: shownList };
 	const shownPromotions = frozenRun.current?.promotions ?? promotions;
 	const latestDisplay = useRef({ list: displayList, promotions });
 	latestDisplay.current = { list: displayList, promotions };
@@ -997,12 +1048,11 @@ export function useWatchlistData(userId: string | undefined) {
 			setEntryRun(null);
 		}, CARD_ENTRY_RUN_MS);
 		return () => clearTimeout(t);
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- the run's own timer
 	}, [entryRun]);
 
 	// --- Convert to WatchlistListItem for renderItem ---
 	const listData: WatchlistListItem[] = useMemo(() => {
-		return shownList.map((item) => {
+		const rows = shownList.map((item): WatchlistListItem => {
 			if (item.type === "sectionHeader") return item;
 			if (item.type === "watchedMovie") {
 				const show =
@@ -1044,6 +1094,8 @@ export function useWatchlistData(userId: string | undefined) {
 				item: item.card as unknown as EnrichedTrackingItem,
 			};
 		});
+		// Whatever feeds the list, a repeated row must not reach it (it draws as a hole)
+		return uniqueRows(rows, rowKey, (row) => row.type === "show");
 	}, [shownList, showMap]);
 
 	// --- Auto-load more if fewer visible items than cached ---
@@ -1081,6 +1133,7 @@ export function useWatchlistData(userId: string | undefined) {
 		async (item: EnrichedTrackingItem) => {
 			if (!requireOnline()) return;
 			if (!userId) return;
+			if (goneCards.current.has(item.tmdbId)) return false;
 			noteListChange(item.tmdbId);
 			// One frame for the list to arm its glide before this mark moves the cards
 			await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -1092,13 +1145,9 @@ export function useWatchlistData(userId: string | undefined) {
 				setLeftUpNext((prev) => new Set(prev).add(item.tmdbId));
 				// Previously Watched row first (optimistic, like the watch count sheet), not after
 				// the write's server ack: the row used to land a round trip after the tap.
-				// Cancel an in-flight fetch only if data is already loaded — a first load
-				// includes this movie anyway.
-				const moviesKey = [QueryKey.WATCHED_MOVIES, userId];
-				const moviesBefore = queryClient.getQueryData(moviesKey);
-				if (moviesBefore) queryClient.cancelQueries({ queryKey: moviesKey });
+				await stopHistoryLoad(queryClient, [QueryKey.WATCHED_MOVIES, userId]);
 				const movieNow = Timestamp.now();
-				insertWatchedMovieCache(queryClient, userId, {
+				const undoRow = insertWatchedMovieCache(queryClient, userId, {
 					id: `${item.tmdbId}_watched`,
 					tmdbId: item.tmdbId,
 					watchedAt: movieNow,
@@ -1112,7 +1161,7 @@ export function useWatchlistData(userId: string | undefined) {
 					await markMovieWatched(userId, item.tmdbId, card.nextEpisodeRuntime ?? 0);
 				} catch (err: any) {
 					// Clear on failure so movie reappears in What's Up Next, and its row goes
-					restoreQuery(queryClient, moviesKey, moviesBefore);
+					undoRow();
 					keepInUpNext(item.tmdbId);
 					setUpdatingShows((prev) => {
 						const next = new Map(prev);
@@ -1186,14 +1235,10 @@ export function useWatchlistData(userId: string | undefined) {
 			else promote(item.tmdbId);
 			// Previously Watched row now, with the Upcoming removal above — not after the write's
 			// server ack (the card left Upcoming at once and its row landed a round trip later).
-			// A failed write restores both caches as they were.
-			const allEpsKey = [QueryKey.WATCHED_EPISODES, userId, undefined];
-			const showEpsKey = [QueryKey.WATCHED_EPISODES, userId, item.tmdbId];
-			const allEpsBefore = queryClient.getQueryData(allEpsKey);
-			const showEpsBefore = queryClient.getQueryData(showEpsKey);
-			if (allEpsBefore) queryClient.cancelQueries({ queryKey: allEpsKey });
+			// A failed write takes the row out again.
+			await stopHistoryLoad(queryClient, [QueryKey.WATCHED_EPISODES, userId, undefined]);
 			const epNow = Timestamp.now();
-			insertWatchedEpisodeCache(queryClient, userId, {
+			const undoRow = insertWatchedEpisodeCache(queryClient, userId, {
 				id: `${item.tmdbId}_S${String(currentEp.season).padStart(2, "0")}E${String(currentEp.episode).padStart(2, "0")}`,
 				tmdbShowId: item.tmdbId,
 				season: currentEp.season,
@@ -1205,6 +1250,7 @@ export function useWatchlistData(userId: string | undefined) {
 				watchCount: markedCount(item.tmdbId),
 			});
 			try {
+				let already: WatchedEpisode | null = null;
 				const counted = await markEpisodeWatched(
 					userId,
 					item.tmdbId,
@@ -1220,12 +1266,16 @@ export function useWatchlistData(userId: string | undefined) {
 					{
 						firstWatchOnly:
 							item.status !== WatchStatus.REWATCHING && item.status !== WatchStatus.PAUSED_REWATCH,
+						onAlreadyWatched: (record) => {
+							already = record;
+						},
 					},
 				);
-				// Already watched (a stale card): the pointer moved on, the row it has stays as it was
+				// Already watched (a stale card, or marked on another device): nothing counted, the pointer
+				// moved on. The row goes to that watch's place — taken out alone, the show left the page
 				if (!counted) {
-					restoreQuery(queryClient, allEpsKey, allEpsBefore);
-					restoreQuery(queryClient, showEpsKey, showEpsBefore);
+					undoRow();
+					if (already) showWatchedEpisodeRow(queryClient, userId, already);
 				}
 
 				// Optimistic UI: apply nextNext as new next immediately
@@ -1265,8 +1315,7 @@ export function useWatchlistData(userId: string | undefined) {
 			} catch (err: any) {
 				unpromote(item.tmdbId);
 				keepInUpNext(item.tmdbId);
-				restoreQuery(queryClient, allEpsKey, allEpsBefore);
-				restoreQuery(queryClient, showEpsKey, showEpsBefore);
+				undoRow();
 				setUpdatingShows((prev) => {
 					const next = new Map(prev);
 					next.delete(item.tmdbId);
@@ -1534,6 +1583,7 @@ export function useWatchlistData(userId: string | undefined) {
 				nextInCatalog?.airDate ?? null,
 			);
 
+			await stopHistoryLoad(queryClient, [QueryKey.WATCHED_EPISODES, userId, undefined]);
 			const now = Timestamp.now();
 			insertWatchedEpisodeCache(queryClient, userId, {
 				id: `${tmdbId}_S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`,
@@ -1662,28 +1712,13 @@ export function useWatchlistData(userId: string | undefined) {
 		[userId, removeItem, removeShowFromUpcoming, noteLeftList],
 	);
 
-	// Pull-to-refresh: load the next page of both lists
-	const hasMorePrevWatched = hasMoreEps || hasMoreMovies || volatileOverflow;
+	const hasMorePrevWatched = hasMoreEps || hasMoreMovies;
 	const loadingMorePrevWatched = loadingMoreEps || loadingMoreMovies;
-	// The pull's page is in (or there was none to fetch): the boundary holds again
-	useEffect(() => {
-		if (!loadingMorePrevWatched) pullOpen.current = false;
-	}, [loadingMorePrevWatched]);
 	const loadMorePrevWatched = useCallback(() => {
-		pullOpen.current = true;
-		if (volatilePrevWatched.length >= volatileCap) {
-			setVolatileCap((c) => c + VOLATILE_PAGE);
-		}
-		if (hasMoreEps) loadMoreEps();
-		if (hasMoreMovies) loadMoreMovies();
-	}, [
-		hasMoreEps,
-		loadMoreEps,
-		hasMoreMovies,
-		loadMoreMovies,
-		volatilePrevWatched.length,
-		volatileCap,
-	]);
+		const next = historyToLoad(epHistory, movieHistory, hasMoreEps, hasMoreMovies);
+		if (next.episodes) loadMoreEps();
+		if (next.movies) loadMoreMovies();
+	}, [epHistory, movieHistory, hasMoreEps, hasMoreMovies, loadMoreEps, loadMoreMovies]);
 
 	return {
 		removeItem,
@@ -1696,6 +1731,7 @@ export function useWatchlistData(userId: string | undefined) {
 		wasJustLeft,
 		noteListChange,
 		listChangeArm,
+		lastAdded,
 		cardsHeld: pendingEntry.size > 0 || entryRun !== null,
 		loading: effectiveLoading,
 		// Everything fetched (confirmed now, or by the last session while this one still loads):
@@ -1707,8 +1743,11 @@ export function useWatchlistData(userId: string | undefined) {
 		loadMorePrevWatched,
 		loadingMorePrevWatched,
 		hasMorePrevWatched,
+		/** Loaded rows older than the ones shown, letting some in, and how many rows are loaded in all */
+		hiddenPrevWatched,
+		revealPrevWatched,
+		loadedPrevWatched: epHistory.length + movieHistory.length,
 		prevWatchedOffset,
-		watchedCountByShow,
 		updatingShows,
 		handleMarkWatched,
 		handleStopWatching,

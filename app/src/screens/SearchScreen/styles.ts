@@ -1,6 +1,5 @@
 import { StyleSheet } from "react-native";
 import { colors, spacing, typography, themedStyles } from "../../theme";
-import { artHeight, NO_RESULTS_RATIO } from "../../components/NotFoundArt";
 
 /** Search bar clear button (IoIosCloseCircle) — results and suggestions pages */
 export const CLEAR_ICON_SIZE = 20;
@@ -109,6 +108,8 @@ export const styles = themedStyles(() => StyleSheet.create({
 		paddingHorizontal: spacing.sm,
 		marginBottom: spacing.xs,
 	},
+	// List view across two pages
+	listRow: { columnGap: spacing.md },
 	card: {
 		flex: 1,
 		overflow: "hidden" as const,
@@ -267,7 +268,6 @@ export const styles = themedStyles(() => StyleSheet.create({
 		alignItems: "center" as const,
 		justifyContent: "flex-end" as const,
 		paddingHorizontal: spacing.xxl,
-		paddingBottom: artHeight(NO_RESULTS_RATIO) + spacing.xl,
 	},
 	emptyText: {
 		...typography.subtitle,

@@ -36,6 +36,7 @@ import {
 	type RegionEntry,
 } from "../../utils/watchRegions";
 import { COUNTRY_SEARCH_MAX_LENGTH, PROVIDER_OPEN_GUARD_MS, type MediaType } from "../../enums";
+import { useSheetMargins } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
 const HIGH_SEAS_ART = require("../../../assets/high-seas.webp");
@@ -78,6 +79,7 @@ export default function CountrySheet({
 }: Readonly<Props>) {
 	const insets = useSafeAreaInsets();
 	const sheetRef = useRef<GorhomSheet>(null);
+	const margins = useSheetMargins(visible);
 	const { height } = useWindowDimensions();
 	// Fixed heights: nothing (results, an empty search, the keyboard) changes them
 	const snapPoints = useMemo(
@@ -157,6 +159,7 @@ export default function CountrySheet({
 			<GestureHandlerRootView style={styles.root}>
 				<GorhomSheet
 					ref={sheetRef}
+					style={margins}
 					snapPoints={snapPoints}
 					enableDynamicSizing={false}
 					topInset={insets.top}

@@ -16,8 +16,6 @@ export interface TrackingItem {
 	releaseDate?: string | null; // ISO date for movies
 }
 
-export type WatchlistItem = TrackingItem;
-
 export interface WatchedEpisode {
 	id: string; // Firestore doc ID = tmdbShowId_SxxExx
 	tmdbShowId: number;
@@ -43,14 +41,4 @@ export interface UserStats {
 	episodesWatched: number;
 	moviesWatched: number;
 	totalMinutes: number;
-}
-
-export interface UserProfile {
-	displayName: string;
-	email: string;
-	photoURL: string;
-	createdAt: any;
-	stats: UserStats;
-	hasCompletedImport: boolean;
-	fcmToken?: string;
 }

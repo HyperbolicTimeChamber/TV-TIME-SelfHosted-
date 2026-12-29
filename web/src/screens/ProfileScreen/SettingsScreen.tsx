@@ -47,7 +47,24 @@ import {
 import PoweredByTmdb from "../../components/PoweredByTmdb";
 import { APP_VERSION_LABEL } from "@app/utils/appVersion";
 import { requireOnline } from "@app/utils/requireOnline";
-import { useLocalProfileStore } from "@app/stores/localProfileStore";
+import { useLocalProfile, useLocalProfileStore } from "@app/stores/localProfileStore";
+import { useAppPrefsStore } from "@app/stores/appPrefsStore";
+import { calendarSummary, homeSummary } from "@app/utils/appPrefs";
+import { displayNameOf } from "@app/utils/localProfile";
+import { themeSummary } from "@app/theme";
+import {
+	IoCalendarOutline,
+	IoColorPaletteOutline,
+	IoDocumentOutline,
+	IoDownloadOutline,
+	IoHomeOutline,
+	IoKeyOutline,
+	IoNotificationsOutline,
+	IoPersonOutline,
+	IoSyncOutline,
+} from "react-icons/io5";
+import { useThemePrefs } from "../../theme/applyTheme";
+import { SettingsLink, SettingsSection } from "./SettingsParts";
 import styles from "./styles/SettingsScreen.module.scss";
 
 /** Swipe right farther than this to go back (as on the app) */
@@ -113,6 +130,10 @@ export default function SettingsScreen() {
 	const [importResult, setImportResult] = useState<{ text: string; fed: boolean } | null>(null);
 	const fileInput = useRef<HTMLInputElement>(null);
 	const { planImport, applyImport } = useCustomLists(user?.uid);
+	// What each page is set to, beside its name
+	const themePrefs = useThemePrefs();
+	const appPrefs = useAppPrefsStore((state) => state.prefs);
+	const localProfile = useLocalProfile(user?.uid);
 	const isEmailUser = user?.providerData.some((p) => p.providerId === "password") ?? false;
 
 	const changePassword = async () => {
@@ -241,6 +262,7 @@ export default function SettingsScreen() {
 		setImportCancelled(true);
 	};
 
+	const [passwordVisible, setPasswordVisible] = useState(false);
 	const [logoutVisible, setLogoutVisible] = useState(false);
 	const [deleteVisible, setDeleteVisible] = useState(false);
 	const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -279,44 +301,69 @@ export default function SettingsScreen() {
 				<CircleButtonSpacer />
 			</div>
 
-			<section className={styles.section}>
-				<h2 className={styles.sectionTitle}>Preferences</h2>
-				<button className={styles.row} onClick={() => navigate(Paths.APPEARANCE)}>
-					Appearance
-				</button>
-				<button className={styles.row} onClick={() => navigate(Paths.PROFILE_PREFS)}>
-					Profile
-				</button>
-				<button className={styles.row} onClick={() => navigate(Paths.HOME_PREFS)}>
-					Home
-				</button>
-				<button className={styles.row} onClick={() => navigate(Paths.CALENDAR_PREFS)}>
-					Calendar
-				</button>
-				<button className={styles.row} onClick={() => navigate(Paths.NOTIFICATIONS)}>
-					Notifications
-				</button>
-			</section>
+			<SettingsSection title="Preferences">
+				<SettingsLink
+					icon={IoColorPaletteOutline}
+					label="Appearance"
+					value={themeSummary(themePrefs)}
+					opens
+					onClick={() => navigate(Paths.APPEARANCE)}
+				/>
+				<SettingsLink
+					icon={IoNotificationsOutline}
+					label="Notifications"
+					value="Android app"
+					opens
+					onClick={() => navigate(Paths.NOTIFICATIONS)}
+				/>
+			</SettingsSection>
 
-			<section className={styles.section}>
-				<h2 className={styles.sectionTitle}>Data</h2>
-				<button className={styles.row} onClick={() => navigate(Paths.IMPORT)}>
-					{hasCompletedImport ? "Re-sync TV Time Data" : "Import TV Time Data"}
-				</button>
-				<button
-					className={styles.row}
-					onClick={() => requireOnline() && setExportSheetVisible(true)}
+			<SettingsSection title="Pages">
+				<SettingsLink
+					icon={IoHomeOutline}
+					label="Home"
+					value={homeSummary(appPrefs)}
+					opens
+					onClick={() => navigate(Paths.HOME_PREFS)}
+				/>
+				<SettingsLink
+					icon={IoCalendarOutline}
+					label="Calendar"
+					value={calendarSummary(appPrefs)}
+					opens
+					onClick={() => navigate(Paths.CALENDAR_PREFS)}
+				/>
+				<SettingsLink
+					icon={IoPersonOutline}
+					label="Profile"
+					value={displayNameOf(localProfile, user?.displayName)}
+					opens
+					onClick={() => navigate(Paths.PROFILE_PREFS)}
+				/>
+			</SettingsSection>
+
+			<SettingsSection title="Your data">
+				<SettingsLink
+					icon={IoSyncOutline}
+					label={hasCompletedImport ? "Re-sync TV Time Data" : "Import TV Time Data"}
+					hint="Bring in what you watched on TV Time"
+					opens
+					onClick={() => navigate(Paths.IMPORT)}
+				/>
+				<SettingsLink
+					icon={IoDownloadOutline}
+					label="Export My Data"
+					hint="Save your titles, history and lists to a file"
 					disabled={!!exporting}
-				>
-					Export My Data
-				</button>
-				<button
-					className={styles.row}
-					onClick={() => requireOnline() && fileInput.current?.click()}
+					onClick={() => requireOnline() && setExportSheetVisible(true)}
+				/>
+				<SettingsLink
+					icon={IoDocumentOutline}
+					label="Import Data"
+					hint="Add titles and lists from a Watchloom export"
 					disabled={importing}
-				>
-					Import Data
-				</button>
+					onClick={() => requireOnline() && fileInput.current?.click()}
+				/>
 				<input
 					ref={fileInput}
 					type="file"
@@ -329,23 +376,26 @@ export default function SettingsScreen() {
 						void onImportFileChosen(file);
 					}}
 				/>
-			</section>
+			</SettingsSection>
 
-			<section className={styles.section}>
-				<h2 className={styles.sectionTitle}>Account</h2>
-				{isEmailUser && (
-					<button className={styles.row} onClick={changePassword}>
-						Change Password
-					</button>
-				)}
-				<button
-					className={`${styles.row} ${styles.deleteText}`}
-					onClick={() => setLogoutVisible(true)}
-				>
+			{isEmailUser && (
+				<SettingsSection title="Account">
+					<SettingsLink
+						icon={IoKeyOutline}
+						label="Change Password"
+						hint={`Emails a reset link to ${user?.email}`}
+						onClick={() => requireOnline() && setPasswordVisible(true)}
+					/>
+				</SettingsSection>
+			)}
+
+			{/* Apart from the cards: what ends the session, and the account */}
+			<div className={styles.exits}>
+				<button className={styles.logoutButton} onClick={() => setLogoutVisible(true)}>
 					Log Out
 				</button>
 				<button
-					className={`${styles.row} ${styles.deleteText}`}
+					className={styles.deleteButton}
 					onClick={() => {
 						if (!requireOnline()) return;
 						setDeleteError(null);
@@ -354,13 +404,26 @@ export default function SettingsScreen() {
 				>
 					Delete Account & Data
 				</button>
-			</section>
+			</div>
 
 			<div className={styles.credit}>
 				<PoweredByTmdb />
 				{/* The very bottom, dim: which build this is (support / bug reports) */}
 				<p className={styles.version}>{APP_VERSION_LABEL}</p>
 			</div>
+
+			<ConfirmModal
+				visible={passwordVisible}
+				title="Change Your Password?"
+				hint={`We'll email a reset link to ${user?.email}. Your password stays the same until you use it.`}
+				confirmLabel="Send Email"
+				confirmColor="var(--primary)"
+				onConfirm={() => {
+					setPasswordVisible(false);
+					void changePassword();
+				}}
+				onClose={() => setPasswordVisible(false)}
+			/>
 
 			<ConfirmModal
 				visible={logoutVisible}
@@ -386,6 +449,7 @@ export default function SettingsScreen() {
 				hint="This will permanently delete your account and all data. This cannot be undone. Want a copy first?"
 				error={deleteError}
 				confirmLabel="Delete"
+				holdLabel="Hold to Delete"
 				loading={deleting}
 				onConfirm={deleteAccount}
 				leadLabel="Export My Data First"

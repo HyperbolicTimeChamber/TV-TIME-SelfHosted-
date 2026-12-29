@@ -1,5 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
-import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+	StyleSheet,
+	type LayoutChangeEvent,
+	type StyleProp,
+	type ViewStyle,
+} from "react-native";
 import Reanimated, {
 	FadeInUp,
 	FadeOutUp,
@@ -8,8 +13,10 @@ import Reanimated, {
 	useAnimatedStyle,
 	useSharedValue,
 	withDelay,
+	withSpring,
 	withTiming,
 } from "react-native-reanimated";
+import { ACCORDION_SPRING, accordionBox } from "../utils/accordionSpring";
 import IosArrowDown from "./IosArrowDown";
 
 /** Card dropdowns (Calendar's show groups, a show's seasons) open and close on one beat */
@@ -49,13 +56,22 @@ export function CascadeStrip({
 }
 
 /** Dropdown arrow that turns to point up while its card is open */
-export default function AccordionArrow({ open, size }: Readonly<{ open: boolean; size: number }>) {
+export default function AccordionArrow({
+	open,
+	size,
+	icon,
+}: Readonly<{
+	open: boolean;
+	size: number;
+	/** Another arrow, pointing down (default: the card dropdowns') */
+	icon?: ReactNode;
+}>) {
 	const style = useAnimatedStyle(() => ({
 		transform: [{ rotate: withTiming(open ? "180deg" : "0deg", { duration: ACCORDION_MS }) }],
 	}));
 	return (
 		<Reanimated.View style={style}>
-			<IosArrowDown size={size} />
+			{icon ?? <IosArrowDown size={size} />}
 		</Reanimated.View>
 	);
 }
@@ -84,16 +100,25 @@ export function useAccordion(
 	useEffect(() => {
 		if (open) setMounted(true);
 		closing.value = !open;
-		progress.value = withTiming(open ? 1 : 0, { duration: ACCORDION_MS }, (finished) => {
+		progress.value = withSpring(open ? 1 : 0, ACCORDION_SPRING, (finished) => {
 			if (finished && !open) runOnJS(setMounted)(false);
 		});
 	}, [open, closing, progress]);
 
-	const style = useAnimatedStyle(() => ({
-		height: progress.value * contentH.value,
-		// Opening, the strips fade in on their own; closing, they fade out together
-		opacity: closing.value ? progress.value : 1,
-		overflow: "hidden",
+	const style = useAnimatedStyle(() => {
+		const box = accordionBox(progress.value, contentH.value);
+		return {
+			height: box.height,
+			marginBottom: box.pull,
+			// Opening, the strips fade in on their own; closing, they fade out together
+			opacity: closing.value ? box.opacity : 1,
+			overflow: "hidden",
+		};
+	});
+	/** For the strips' stack: it stretches with the box at the end of the opening */
+	const contentStyle = useAnimatedStyle(() => ({
+		transformOrigin: "top",
+		transform: [{ scaleY: accordionBox(progress.value, contentH.value).stretch }],
 	}));
 	const onContentLayout =
 		knownHeight === undefined
@@ -101,5 +126,74 @@ export function useAccordion(
 					contentH.value = e.nativeEvent.layout.height;
 				}
 			: undefined;
-	return { mounted, style, onContentLayout };
+	return { mounted, style, contentStyle, onContentLayout, progress };
 }
+
+/**
+ * A part of a page that opens and closes on the accordion's spring, pushing what is below it. Its content mounts when
+ * it opens and is measured before anything moves: started at once, a slow first render swallowed half the animation.
+ * Closing, it keeps what it last showed: the change that closes it often empties it too
+ */
+export function Collapse({ open, children }: Readonly<{ open: boolean; children: ReactNode }>) {
+	const [mounted, setMounted] = useState(open);
+	// Open from the start: laid out as any view until it first closes, so the page doesn't jump on its first frame
+	const [untouched, setUntouched] = useState(open);
+	if (untouched && !open) setUntouched(false);
+	const [shown, setShown] = useState(children);
+	if (open && shown !== children) setShown(children);
+	const progress = useSharedValue(open ? 1 : 0);
+	const contentH = useSharedValue(0);
+	const measured = useRef(false);
+	const wantsOpen = useRef(open);
+	const unmount = useCallback(() => {
+		// Opened again just as it finished closing
+		if (wantsOpen.current) return;
+		measured.current = false;
+		setMounted(false);
+	}, []);
+	useEffect(() => {
+		wantsOpen.current = open;
+		if (open) {
+			setMounted(true);
+			if (measured.current) progress.value = withSpring(1, ACCORDION_SPRING);
+			return;
+		}
+		progress.value = withSpring(0, ACCORDION_SPRING, (finished) => {
+			if (finished) runOnJS(unmount)();
+		});
+	}, [open, progress, unmount]);
+	const box = useAnimatedStyle(() => {
+		const { height, pull, opacity } = accordionBox(progress.value, contentH.value);
+		return {
+			height: progress.value === 1 && contentH.value === 0 ? undefined : height,
+			marginBottom: pull,
+			opacity,
+			// Open and at rest it clips nothing: a slider's bubble sticks out over the top
+			overflow: progress.value === 1 ? ("visible" as const) : ("hidden" as const),
+		};
+	});
+	const stretch = useAnimatedStyle(() => ({
+		transformOrigin: "top",
+		transform: [{ scaleY: accordionBox(progress.value, contentH.value).stretch }],
+	}));
+	if (!mounted) return null;
+	return (
+		<Reanimated.View style={box}>
+			<Reanimated.View
+				style={[!untouched && collapse.content, stretch]}
+				onLayout={(e: LayoutChangeEvent) => {
+					contentH.value = e.nativeEvent.layout.height;
+					if (measured.current) return;
+					measured.current = true;
+					if (wantsOpen.current) progress.value = withSpring(1, ACCORDION_SPRING);
+				}}
+			>
+				{open ? children : shown}
+			</Reanimated.View>
+		</Reanimated.View>
+	);
+}
+
+const collapse = StyleSheet.create({
+	content: { position: "absolute", top: 0, left: 0, right: 0 },
+});

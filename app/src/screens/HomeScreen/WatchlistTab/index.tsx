@@ -7,13 +7,14 @@ import {
 	useState,
 	type ReactNode,
 } from "react";
-import { View, Animated, StyleSheet, RefreshControl, Dimensions } from "react-native";
+import { View, Animated, StyleSheet, useWindowDimensions } from "react-native";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import Reanimated, {
 	Easing,
 	LinearTransition,
 	runOnJS,
+	useAnimatedReaction,
 	useAnimatedStyle,
 	useSharedValue,
 	withTiming,
@@ -49,10 +50,16 @@ import SectionHeader from "./SectionHeader";
 import HomeEmpty, { CAUGHT_UP_ART, WELCOME_ART } from "../HomeEmpty";
 import { withCaughtUp } from "../../../utils";
 import { changedCardCount, isBulkCardChange } from "../../../utils/watchlistOrder";
-import { UP_NEXT_TITLE } from "../../../utils/watchlistList";
+import { holdsPlace, UP_NEXT_TITLE, rowKey } from "../../../utils/watchlistList";
+import { HISTORY_ROOM } from "../../../utils/historyScroll";
+import { useListGlide } from "../../../hooks/useListGlide";
+import JumpPill from "../../../components/JumpPill";
+import { useHoldWhileTouched } from "./useHoldWhileTouched";
+import { watchlistHold } from "../../../utils/listHold";
+import { useEndlessHistory } from "./useEndlessHistory";
+import HistorySpinner from "./HistorySpinner";
 import { rememberedRowSize, rowSizesReady, saveRowSizes } from "./rowSizes";
 
-const SCREEN_HEIGHT = Dimensions.get("window").height;
 /** Height of a pinned section header pill row */
 const SECTION_HEADER_H = 48;
 
@@ -122,6 +129,8 @@ type HeaderMove = { from: number; to: number; token: number };
  */
 const CARD_LAYOUT = LinearTransition.duration(CARD_MOVE_MS).easing(CARD_MOVE_EASING);
 const CARD_LAYOUT_INSTANT = LinearTransition.duration(0);
+/** A just-added card is brought into view at most this long after it was added */
+const SHOW_ADDED_MAX_MS = 15_000;
 /** How long a mark / unwatch keeps the glide on while its list change is on the way */
 const GLIDE_ARM_MS = 6000;
 /** When the pinned headers re-read the list's scroll after it may have moved (stickyScroll) */
@@ -139,8 +148,8 @@ type LeavingRow = {
 	/** Taken off by an unwatch swipe: its blue banner is what shrinks away */
 	swiped: boolean;
 };
-/** The list's top padding (styles.listContent): LegendList positions start under it */
-const LIST_PAD_TOP = spacing.sm;
+/** The list's top padding (with the spinner's room): LegendList positions start under it */
+const LIST_PAD_TOP = HISTORY_ROOM + spacing.sm;
 
 /** A card counts as seen once half of it is on screen */
 const CARD_VIEWABILITY = { itemVisiblePercentThreshold: 50 };
@@ -149,13 +158,7 @@ const CARD_VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 const cardIdsOf = (rows: readonly WatchlistListItem[]) =>
 	new Set(rows.flatMap((r) => (r.type === "show" ? [r.item.tmdbId] : [])));
 
-const keyOf = (item: WatchlistListItem) => {
-	if (item.type === "sectionHeader") return `section_${item.title}`;
-	if (item.type === "watchedMovie") return `movie_${item.movie.id}`;
-	if (item.type === "watchedEpisode") return `watched_${item.episode.id}`;
-	if (item.type === "caughtUp") return "caughtUp";
-	return `show_${item.item.id}`;
-};
+const keyOf = rowKey;
 
 const UP_NEXT_KEY = keyOf({ type: "sectionHeader", title: UP_NEXT_TITLE });
 
@@ -251,7 +254,7 @@ function listMotion(
 		// The next row already drawn: several can join together (episodes aired overnight)
 		const below = next.slice(next.indexOf(a) + 1).find((n) => prevKeys.has(keyOf(n)));
 		const belowPos = below ? state.positionByKey(keyOf(below)) : undefined;
-		const belowY = belowPos === undefined ? -1 : belowPos - state.scroll;
+		const belowY = belowPos === undefined ? -1 : belowPos + HISTORY_ROOM - state.scroll;
 		if (!(belowY > 0 && belowY < listH)) continue;
 		// A Previously Watched row zooms in in RowZoom instead
 		if (isWatchedRow(a)) continue;
@@ -304,7 +307,7 @@ const isWatchedRow = (item: WatchlistListItem) =>
 function upNextOnScreen(list: LegendListRef | null): boolean {
 	const state = list?.getState();
 	const top = state?.positionByKey(UP_NEXT_KEY);
-	return !!state && top !== undefined && state.scroll >= top - 1;
+	return !!state && top !== undefined && state.scroll >= top + HISTORY_ROOM - 1;
 }
 
 /** The top of "What's Up Next" (where a marked card goes) is on screen — scrolled no further
@@ -315,7 +318,7 @@ function upNextTopOnScreen(list: LegendListRef | null): boolean {
 	const top = state?.positionByKey(UP_NEXT_KEY);
 	// Up to a header's height past it: the list opens a few px past the header's own spot
 	// (content padding), and the first card is still in view right under the pinned header
-	return !!state && top !== undefined && state.scroll <= top + SECTION_HEADER_H;
+	return !!state && top !== undefined && state.scroll <= top + HISTORY_ROOM + SECTION_HEADER_H;
 }
 
 /**
@@ -447,6 +450,7 @@ const cardMotionKey = (item: ListRow) =>
 const fixedRowSize = (item: ListRow) => rememberedRowSize(item);
 
 export default function WatchlistTab() {
+	const { height: windowH } = useWindowDimensions();
 	const navigation = useNavigation<NavProp>();
 
 	const handleNavigateToShow = useCallback(
@@ -498,14 +502,17 @@ export default function WatchlistTab() {
 		wasJustMarked,
 		wasJustLeft,
 		listChangeArm,
+		lastAdded,
 		cardsHeld,
 		listSettled,
 		loadMoreTracking,
 		loadMorePrevWatched,
 		loadingMorePrevWatched,
 		hasMorePrevWatched,
+		hiddenPrevWatched,
+		revealPrevWatched,
+		loadedPrevWatched,
 		prevWatchedOffset,
-		watchedCountByShow,
 		updatingShows,
 		handleMarkWatched,
 		handleStopWatching,
@@ -655,7 +662,7 @@ export default function WatchlistTab() {
 	// rows (they drifted, then were pulled back — a shake). The view drifts with them and stays
 	const rowsMoving = opening !== null || leaving.length > 0;
 	const mvcp = useMemo(
-		() => ({ data: !noAnchor && !rowsMoving, size: !rowsMoving }),
+		() => ({ data: !noAnchor && !rowsMoving, size: !rowsMoving, shouldRestorePosition: holdsPlace }),
 		[noAnchor, rowsMoving],
 	);
 	if (seenPromotions !== promotions || seenList !== listKeys) {
@@ -864,6 +871,29 @@ export default function WatchlistTab() {
 		}
 	}, [upNextIndex]);
 
+	// A title the user just added, with the list scrolled past the top of "What's Up Next": its card landed above the
+	// view and seemed missing. Brought into view once the list is left alone. Up in the history the list stays put
+	const shownAdd = useRef(lastAdded);
+	useEffect(() => {
+		if (!lastAdded || shownAdd.current === lastAdded) return;
+		if (!listData.some((i) => i.type === "show" && i.item.tmdbId === lastAdded.tmdbId)) return;
+		let timer: ReturnType<typeof setTimeout>;
+		const show = () => {
+			const busyFor = watchlistHold.quietIn();
+			if (busyFor > 0) {
+				timer = setTimeout(show, busyFor);
+				return;
+			}
+			shownAdd.current = lastAdded;
+			// Too late to be what the user is looking for
+			if (Date.now() - lastAdded.at > SHOW_ADDED_MAX_MS) return;
+			if (upNextTopOnScreen(listRef.current)) return;
+			listRef.current?.scrollToIndex({ index: Math.max(0, upNextIndex), animated: false, viewOffset: 0 });
+		};
+		timer = setTimeout(show, CARD_MOVE_MS);
+		return () => clearTimeout(timer);
+	}, [lastAdded, listData, upNextIndex]);
+
 	// Re-scroll when the user comes back to the Home tab. Only after a blur: the tab's first focus
 	// lands seconds after launch (initialScrollIndex already placed the list) and yanked a list
 	// the user was already scrolling back to "What's Up Next"
@@ -985,11 +1015,11 @@ export default function WatchlistTab() {
 			);
 		},
 		[
+			handleNavigateToShow,
 			handleMarkWatched,
 			handleCardPress,
 			handleTitlePress,
 			handleWatchedRowPress,
-			watchedCountByShow,
 			updatingShows,
 			handleWatchedCheckmark,
 			handleWatchedSwipeLeft,
@@ -1008,9 +1038,9 @@ export default function WatchlistTab() {
 	const contentStyle = useMemo(
 		() => [
 			styles.listContent,
-			{ minHeight: (caughtUp && listH > 0 ? listH : SCREEN_HEIGHT) + prevWatchedOffset },
+			{ minHeight: (caughtUp && listH > 0 ? listH : windowH) + prevWatchedOffset + HISTORY_ROOM },
 		],
-		[prevWatchedOffset, caughtUp, listH],
+		[prevWatchedOffset, caughtUp, listH, windowH],
 	);
 
 	const stickyIndices = useMemo(
@@ -1021,6 +1051,51 @@ export default function WatchlistTab() {
 			}, []),
 		[listData],
 	);
+
+	const { jumpTo, cancel: cancelGlide } = useListGlide(listRef);
+	// Older rows in: the list moves its own scroll for them. A jump under way would put the old offset over it
+	const oldestRow = listData.find((i) => i.type !== "sectionHeader");
+	const oldestKey = oldestRow && keyOf(oldestRow);
+	useLayoutEffect(cancelGlide, [oldestKey, cancelGlide]);
+
+	// Scrolled more than a screen up into Previously Watched: a button back to "What's Up Next"
+	const upNextY = useSharedValue(0);
+	const [farUp, setFarUp] = useState(false);
+	const noteUpNext = useCallback(() => {
+		const top = listRef.current?.getState().positionByKey(UP_NEXT_KEY);
+		upNextY.value = top === undefined ? 0 : top + LIST_PAD_TOP;
+	}, [upNextY]);
+	useEffect(() => {
+		const timers = STICKY_SYNC_MS.map((ms) => setTimeout(noteUpNext, ms));
+		return () => timers.forEach(clearTimeout);
+	}, [listKeys, isLoading, listH, noteUpNext]);
+	useAnimatedReaction(
+		() => listH > 0 && upNextY.value > 0 && stickyScroll.value < upNextY.value - listH,
+		(far, was) => {
+			if (far !== was) runOnJS(setFarUp)(far);
+		},
+		[listH],
+	);
+	// Scrolling up through the history goes on for as long as there is any (utils/historyScroll)
+	const history = useEndlessHistory({
+		scroll: stickyScroll,
+		upNextY,
+		listH,
+		hidden: hiddenPrevWatched,
+		loaded: loadedPrevWatched,
+		hasMore: hasMorePrevWatched,
+		loading: loadingMorePrevWatched,
+		load: loadMorePrevWatched,
+		reveal: revealPrevWatched,
+		cancelGlide,
+	});
+	const listHandlers = useHoldWhileTouched(history.handlers);
+	const { pause: pauseHistory } = history;
+	const backToUpNext = useCallback(() => {
+		noteUpNext();
+		pauseHistory();
+		if (upNextY.value > 0) jumpTo(upNextY.value, scrollToUpNext);
+	}, [noteUpNext, pauseHistory, upNextY, jumpTo, scrollToUpNext]);
 
 	if (isLoading || !sizesReady) {
 		return (
@@ -1056,26 +1131,13 @@ export default function WatchlistTab() {
 				sharedValues={sharedValues}
 				getFixedItemSize={fixedRowSize}
 				itemLayoutAnimation={glideOn ? CARD_LAYOUT : CARD_LAYOUT_INSTANT}
-				drawDistance={SCREEN_HEIGHT * 2}
+				drawDistance={windowH * 2}
 				estimatedItemSize={110}
 				stickyHeaderIndices={stickyIndices}
 				// Heals (missing poster / episode name…) run only for cards kept on screen
 				onViewableItemsChanged={onViewableItemsChanged}
 				viewabilityConfig={CARD_VIEWABILITY}
-				// Always the same RefreshControl, switched off when there's nothing older to pull: on
-				// Android a RefreshControl wraps the native ScrollView, so adding / dropping it swapped
-				// the ScrollView for a new one — which opened at the list's initial offset ("What's Up
-				// Next", every poster reloading) while the user was scrolling elsewhere
-				refreshControl={
-					<RefreshControl
-						enabled={hasMorePrevWatched}
-						refreshing={loadingMorePrevWatched}
-						onRefresh={loadMorePrevWatched}
-						tintColor={colors.primary}
-						colors={[colors.primary]}
-						progressBackgroundColor={colors.surface}
-					/>
-				}
+				{...listHandlers}
 				// Caught up: nothing more to page in (scrolling the empty state kept refetching)
 				onEndReached={caughtUp ? undefined : () => loadMoreTracking()}
 				onEndReachedThreshold={1.5}
@@ -1134,6 +1196,10 @@ export default function WatchlistTab() {
 					)}
 				</LeavingGhost>
 			))}
+			{history.touched && history.near && (hasMorePrevWatched || hiddenPrevWatched > 0) && (
+				<HistorySpinner scroll={stickyScroll} />
+			)}
+			<JumpPill visible={farUp && history.touched} label={UP_NEXT_TITLE} onPress={backToUpNext} />
 			{/* Over the leaving rows: the header glides over a card shrinking under it */}
 			{headerGlide && <HeaderGlide glide={headerGlide} onDone={headerGlideDone} />}
 			<WatchCountSheet

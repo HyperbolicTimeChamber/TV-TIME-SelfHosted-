@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, useWindowDimensions, type ViewStyle } from "react-native";
+import { View, Text, StyleSheet, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
@@ -7,6 +7,7 @@ import { tmdbBackdropUri, tmdbLogoUri } from "../../hooks/useTmdbImage";
 import { useTitleLogo } from "../../hooks/useTitleLogo";
 import SkeletonLine from "../SkeletonLine";
 import type { MediaType } from "../../types";
+import { usePaneWidth } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
 /** Art for ConfirmModal's image slot (between the title and the hint) */
@@ -135,7 +136,7 @@ const badgeCorner: ViewStyle = {
 };
 
 /** Popup content width: AnimatedModal's dialog (80%, max 320) minus ConfirmModal's padding */
-const useContentWidth = () => Math.min(useWindowDimensions().width * 0.8, 320) - spacing.lg * 2;
+const useContentWidth = () => Math.min(usePaneWidth() * 0.8, 320) - spacing.lg * 2;
 
 /** Static character art: 140pt tall, or the popup's full width for wide art (no letterboxing) */
 export function ModalArt({ source, ratio }: { source: number; ratio: number }) {

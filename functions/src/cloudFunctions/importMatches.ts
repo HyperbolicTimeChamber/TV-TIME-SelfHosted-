@@ -12,14 +12,16 @@ import {
   recordImportJob,
   finishImportJob,
   rollbackImport,
+  olderMovieDocs,
+  createdTotals,
 } from "../hooks/importMatches";
 import { accountJobId, clearJobCancel, jobCancelled } from "../hooks/jobCancel";
 import { commitInBatches, createMissing } from "../hooks/batchWrites";
 import { ImportMatch, ImportRequest, ImportStats } from "../shared/types";
 import { trackedOnCall } from "../hooks/trackedTriggers";
-import { FunctionName, Callable, UserCollection, IMPORT_JOB_FIELD } from "../shared/enums";
+import { FunctionName, Callable, UserCollection, IMPORT_JOB_FIELD, MediaType } from "../shared/enums";
 import { requireCaller } from "../hooks/requireCaller";
-import { showDocId } from "../shared/docId";
+import { isTitleRef, showDocId } from "../shared/docId";
 
 export const importMatches = trackedOnCall(
   FunctionName.IMPORT_MATCHES,
@@ -38,9 +40,13 @@ export const importMatches = trackedOnCall(
         minutesImported: 0,
       };
 
-    const { matches, keepExisting } = request.data as ImportRequest;
+    const { matches: sent, keepExisting } = request.data as ImportRequest;
     const jobId = accountJobId((request.data as ImportRequest).jobId);
-    if (!matches?.length) {
+    // A file's malformed title is left out, not the whole import
+    const matches = (Array.isArray(sent) ? sent : []).filter((m) =>
+      isTitleRef(m?.tmdbId, m?.mediaType),
+    );
+    if (!matches.length) {
       throw new HttpsError("invalid-argument", "matches array required");
     }
 
@@ -117,6 +123,8 @@ async function runImport(
     matches,
     catalogMap,
     existingTrackingIds,
+    // An untracked movie can have one too (watched history outlives removal)
+    matches.some((m) => m.mediaType === MediaType.MOVIE) ? await olderMovieDocs(db, uid) : undefined,
   );
 
   // A cancellable import tags what it creates, so the rollback finds exactly that
@@ -149,11 +157,16 @@ async function runImport(
     })),
   );
   await facetsBatch.commit();
-  for (const w of created) {
-    if (w.ref.parent.id === "watchedMovies") stats.moviesImported++;
-    else stats.episodesImported++;
-    stats.minutesImported += w.data.runtime ?? 0;
-  }
+  const totals = createdTotals(created);
+  stats.episodesImported = totals.episodes;
+  stats.moviesImported = totals.movies;
+  stats.minutesImported = totals.minutesImported;
+  // Every watch, rewatches included: what the user's stats grow by (and a cancel takes back)
+  const watches = {
+    episodesImported: totals.episodesImported,
+    moviesImported: totals.moviesImported,
+    minutesImported: totals.minutesImported,
+  };
 
   // Phase 5: Update user stats
   const userRef = db.doc(`users/${uid}`);
@@ -163,16 +176,16 @@ async function runImport(
       // Client whose call errored (timeout / dropped connection) watches this to finish
       lastImportAt: FieldValue.serverTimestamp(),
       stats: {
-        episodesWatched: FieldValue.increment(stats.episodesImported),
-        moviesWatched: FieldValue.increment(stats.moviesImported),
-        totalMinutes: FieldValue.increment(stats.minutesImported),
+        episodesWatched: FieldValue.increment(watches.episodesImported),
+        moviesWatched: FieldValue.increment(watches.moviesImported),
+        totalMinutes: FieldValue.increment(watches.minutesImported),
       },
     },
     { merge: true },
   );
 
   if (jobId) {
-    await finishImportJob(db, uid, jobId, stats);
+    await finishImportJob(db, uid, jobId, { ...stats, ...watches });
     await checkpoint();
   }
 

@@ -23,7 +23,15 @@ import {
 import type { SearchTitle, SearchTitlesResponse } from "../../shared/types";
 import { keywordMatches, regionAlias, studioAlias } from "./keywordMatch";
 import { refineSearch, titleMatches } from "./refineSearch";
-import { readSearchIndex, writeSearchIndex } from "./searchIndex";
+import {
+  readKeywordIndex,
+  readPeople,
+  readSearchIndex,
+  writeCatalogueIndex,
+  writeKeywordIndex,
+  writePerson,
+  writeSearchIndex,
+} from "./searchIndex";
 
 const SEARCH_PATH: Record<SearchScope, string> = {
   [SearchScope.ALL]: "/search/multi",
@@ -189,7 +197,8 @@ async function fetchBatch(
   if (first === undefined) {
     return { results: [], batch, totalBatches: 0, totalResults: 0 };
   }
-  if (batch === 1) {
+  // Only these are ever filed whole: a plain one-word title search doesn't pay for the read
+  if (batch === 1 && (query.includes(" ") || regionAlias(query) || studioAlias(query))) {
     const indexed = await readSearchIndex(scope, query);
     if (indexed) return indexed;
   }
@@ -206,18 +215,21 @@ async function fetchBatch(
   if (named && named.length > 0) {
     const have = new Set(named.map((r) => `${r.media_type}_${r.id}`));
     const all = [...named, ...results.filter((r) => !have.has(`${r.media_type}_${r.id}`))];
-    return {
+    const answer = {
       results: all,
       batch,
       totalBatches: batchCount(head.total_pages),
       totalResults: head.total_results + named.length,
     };
+    await writeCatalogueIndex(scope, query, answer);
+    return answer;
   }
   // No title has all the words: they may also name a year or a person. Best effort
   if (batch === 1 && named === null && !results.some((r) => titleMatches(r, query))) {
     const refined = await refineSearch(scope, query, {
       tmdbGet,
       search: (s, q) => fetchSearchBatch(s, q, 1),
+      people: { read: readPeople, write: writePerson },
     }).catch(() => null);
     if (refined) {
       await writeSearchIndex(scope, query, refined);
@@ -227,7 +239,12 @@ async function fetchBatch(
   // A short list (one batch, few matches): titles tagged with the query's keywords go after it
   if (batch === 1 && named === null && results.length < SEARCH_KEYWORD_FALLBACK_BELOW) {
     const have = new Set(results.map((r) => `${r.media_type}_${r.id}`));
-    const extra = (await keywordTitles(scope, query)).filter(
+    let tagged = await readKeywordIndex(scope, query);
+    if (!tagged) {
+      tagged = await keywordTitles(scope, query);
+      if (tagged.length > 0) await writeKeywordIndex(scope, query, tagged);
+    }
+    const extra = tagged.filter(
       (r) => !have.has(`${r.media_type}_${r.id}`),
     );
     if (extra.length > 0) {

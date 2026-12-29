@@ -1,15 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { fractionToValue, parseTyped, touchToFraction, unitLabel, valueToFraction } from "../src/utils/sliderMath";
+import {
+	SLIDER_KNOB,
+	fractionToValue,
+	grabOffset,
+	tickFractions,
+	touchToFraction,
+	unitLabel,
+	valueToFraction,
+} from "../src/utils/sliderMath";
 import { LIMITS, parseNotifyPrefs } from "../src/utils/notifyConfig";
 
-const days = LIMITS.snoozeDays; // 1–14 on the slider, up to 365 typed
+const days = LIMITS.snoozeDays; // 1–14 on the slider, up to 365 saved
 
 test("track position ↔ value round trip, ends clamp", () => {
 	assert.equal(valueToFraction(1, days), 0);
 	assert.equal(valueToFraction(14, days), 1);
-	// Typed past the slider's end: the thumb sits at the end
+	// Saved past the slider's end: the knob sits at the end
 	assert.equal(valueToFraction(90, days), 1);
 	assert.equal(fractionToValue(0, days), 1);
 	assert.equal(fractionToValue(1, days), 14);
@@ -31,18 +39,6 @@ test("touch x → position keeps the thumb inside the track", () => {
 	assert.equal(touchToFraction(150, 300, 24), 0.5);
 	assert.equal(touchToFraction(999, 300, 24), 1);
 	assert.equal(touchToFraction(50, 10, 24), 0);
-});
-
-test("typed values: digits only, never negative, inside the limit", () => {
-	assert.equal(parseTyped("", days), null);
-	assert.equal(parseTyped("abc", days), null);
-	assert.equal(parseTyped("20", days), 20);
-	assert.equal(parseTyped("365", days), 365);
-	assert.equal(parseTyped("9999", days), 365);
-	assert.equal(parseTyped("-5", days), 5);
-	assert.equal(parseTyped("0", days), 1);
-	assert.equal(parseTyped("3.7", days), 37);
-	assert.equal(parseTyped("0", LIMITS.maxPerDay), 0);
 });
 
 test("unit labels", () => {
@@ -74,4 +70,18 @@ test("saved values beyond the slider keep their custom value, clamped to the lim
 	const low = parseNotifyPrefs(JSON.stringify({ nudge: { days: -4 }, timing: { maxPerDay: -2 } }));
 	assert.equal(low.nudge.days, 1);
 	assert.equal(low.timing.maxPerDay, 0);
+});
+
+test("one tick mark per value, and each sits where the slider stops", () => {
+	const marks = tickFractions(days);
+	assert.equal(marks.length, 14);
+	marks.forEach((f, i) => assert.equal(fractionToValue(f, days), i + 1));
+	assert.deepEqual(tickFractions({ min: 3, max: 3, custom: 3 }), []);
+});
+
+test("a press on the knob grabs it where it was pressed; one beside it doesn't", () => {
+	const width = 300 + SLIDER_KNOB;
+	assert.equal(grabOffset(SLIDER_KNOB / 2 + 150, 0.5, width), 0);
+	assert.equal(grabOffset(SLIDER_KNOB / 2 + 160, 0.5, width), 10);
+	assert.equal(grabOffset(SLIDER_KNOB / 2 + 200, 0.5, width), null);
 });

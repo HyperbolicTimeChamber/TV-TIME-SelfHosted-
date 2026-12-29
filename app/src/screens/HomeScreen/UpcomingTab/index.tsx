@@ -1,18 +1,20 @@
-import { useCallback, useMemo } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from "react-native";
-import { LegendList } from "@legendapp/list/react-native";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from "react-native";
+import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useNavigation, CompositeNavigationProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { LoadingSpinner, EpisodeDetailModal, ShowDrawer } from "../../../components";
 import { colors, spacing, typography, themedStyles } from "../../../theme";
 import { HomeStackParamList, MainStackParamList, Route, MediaType } from "../../../types";
 import DateHeader from "./DateHeader";
-import { useUpcomingScreen, type ListItem } from "./useUpcomingScreen";
+import { upcomingRowKey, useUpcomingScreen, type ListItem } from "./useUpcomingScreen";
 import UpcomingEpisodeRow from "./UpcomingEpisodeRow";
+import TrackedEpisodeInfo from "../../CalendarScreen/TrackedEpisodeInfo";
 import HomeEmpty, { UPCOMING_EMPTY_ART } from "../HomeEmpty";
 import { todayStr } from "../../../utils";
+import { useListGlide } from "../../../hooks/useListGlide";
+import JumpPill from "../../../components/JumpPill";
 
-const SCREEN_HEIGHT = Dimensions.get("window").height;
 /** A date header's and an episode card's height (card + its gap). Guessed at the one estimated size,
  *  the past days above today were re-measured after the list opened and its scroll corrected —
  *  hidden while Upcoming pre-mounts, a visible jump when it's opened right after launch. Cards stay
@@ -27,6 +29,7 @@ type NavProp = CompositeNavigationProp<
 >;
 
 export default function UpcomingTab() {
+	const { height: windowH } = useWindowDimensions();
 	const navigation = useNavigation<NavProp>();
 
 	const handleNavigateToShow = useCallback(
@@ -41,9 +44,10 @@ export default function UpcomingTab() {
 
 	const {
 		epModalVisible,
-		setEpModalVisible,
 		epModalData,
-		setEpModalData,
+		trackedInfo,
+		handleTrackedUnavailable,
+		closeEpModal,
 		drawerVisible,
 		setDrawerVisible,
 		drawerShow,
@@ -87,6 +91,23 @@ export default function UpcomingTab() {
 		[handleNavigateToShow, handleTitlePress, handleEpisodePress],
 	);
 
+	// Scrolled more than a screen up into past days: a button back to where the list opens
+	const listRef = useRef<LegendListRef | null>(null);
+	const [farUp, setFarUp] = useState(false);
+	const noteScroll = useCallback(() => {
+		const state = listRef.current?.getState();
+		const top = state?.positionAtIndex(firstUpcomingIndex);
+		setFarUp(!!state && top !== undefined && state.scroll < top - state.scrollLength);
+	}, [firstUpcomingIndex]);
+	const { jumpTo } = useListGlide(listRef);
+	const backToUpcoming = useCallback(() => {
+		const top = listRef.current?.getState().positionAtIndex(firstUpcomingIndex);
+		if (top === undefined) return;
+		jumpTo(top, () =>
+			listRef.current?.scrollToIndex({ index: firstUpcomingIndex, animated: false, viewOffset: 0 }),
+		);
+	}, [firstUpcomingIndex, jumpTo]);
+
 	if (isLoading) {
 		return (
 			<View style={styles.center}>
@@ -110,6 +131,8 @@ export default function UpcomingTab() {
 
 	// Nothing from today on: the empty state — alone, or under the already-aired days still unwatched
 	const nothingUpcoming = !listData.some((i) => i.type === "header" && i.date >= todayStr());
+	const opensOn = listData[firstUpcomingIndex];
+	const opensOnToday = opensOn?.type === "header" && opensOn.date === todayStr();
 	const emptyState = (
 		<HomeEmpty
 			art={UPCOMING_EMPTY_ART}
@@ -126,14 +149,12 @@ export default function UpcomingTab() {
 		<>
 			<LegendList
 				data={listData}
-				keyExtractor={(item) =>
-					item.type === "header"
-						? `header_${item.date}`
-						: `ep_${item.episode.tmdbShowId}_S${item.episode.season}E${item.episode.episode}`
-				}
+				ref={listRef}
+				keyExtractor={upcomingRowKey}
+				onScroll={noteScroll}
 				renderItem={renderItem}
 				recycleItems
-				drawDistance={SCREEN_HEIGHT * 2}
+				drawDistance={windowH * 2}
 				estimatedItemSize={EPISODE_ROW_H}
 				stickyHeaderIndices={stickyIndices}
 				initialScrollIndex={firstUpcomingIndex}
@@ -143,7 +164,17 @@ export default function UpcomingTab() {
 				contentContainerStyle={styles.listContent}
 			/>
 
-			{epModalData && (
+			<JumpPill visible={farUp} label={opensOnToday ? "Today" : "Upcoming"} onPress={backToUpcoming} />
+
+			{trackedInfo && (
+				<TrackedEpisodeInfo
+					episode={trackedInfo}
+					onUnavailable={handleTrackedUnavailable}
+					onShowPress={handleEpModalShowPress}
+					onClose={closeEpModal}
+				/>
+			)}
+			{epModalData && !trackedInfo && (
 				<EpisodeDetailModal
 					visible={epModalVisible}
 					tmdbId={epModalData.tmdbId}
@@ -154,15 +185,13 @@ export default function UpcomingTab() {
 					initialIndex={epModalData.initialIndex}
 					watchedKeys={epModalData.watchedKeys}
 					currentNextEpisode={epModalData.currentNextEpisode}
+					readOnly
 					onMarkWatched={noopMark}
 					onMarkWatchedThrough={noopMark}
 					onUnmarkWatched={noopMark}
 					onLoadEpisodeDetails={handleLoadEpisodeDetails}
 					onShowPress={handleEpModalShowPress}
-					onClose={() => {
-						setEpModalVisible(false);
-						setEpModalData(null);
-					}}
+					onClose={closeEpModal}
 				/>
 			)}
 

@@ -45,6 +45,7 @@ import {
 } from "../../enums";
 import type { CustomList, CustomListEntry } from "../../types";
 import { listCoverItem, listHasItem, sheetListOrder, titleCount } from "../../utils";
+import { useSheetMargins } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import PosterImage from "../PosterImage";
 import { SheetHeader } from "./BottomSheet";
@@ -95,13 +96,14 @@ const NAME_ERRORS = {
 /**
  * "Add to List": tap the lists a title belongs to (each tap saves at once), or make a new one with
  * it inside. A list is a bookmark — this never starts tracking the title. Laid out like a "save to
- * playlist" sheet: the title's logo on top, "In Lists" (the lists holding it when the sheet opened)
- * with New list, a Find list search + Sort, the other lists, a New list row and a Done button. Rows
+ * playlist" sheet: the title's logo on top, a New List link under it, "In Lists" (the lists holding it when the
+ * sheet opened), a Find list search + Sort, the other lists, a New list row and a Done button. Rows
  * stay where they are when ticked; the bookmark badge (not a plus) is the toggle.
  */
 export default function AddToListSheet({ entry, onClose, hideCounts = false }: Readonly<Props>) {
 	const insets = useSafeAreaInsets();
 	const sheetRef = useRef<GorhomSheet>(null);
+	const margins = useSheetMargins(!!entry);
 	const { height: screenHeight } = useWindowDimensions();
 	// Logo + divider, and the lists' full scroll height (nav-bar gap included) — the sheet grows
 	// only as tall as these need (never past the top), so it never shows empty space
@@ -113,7 +115,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 		if (!topHeight || !listHeight) return [partWay];
 		const full = Math.min(Math.ceil(HANDLE_HEIGHT + topHeight + listHeight), maxHeight);
 		return full > partWay ? [partWay, full] : [full];
-	}, [screenHeight, insets.top, insets.bottom, topHeight, listHeight]);
+	}, [screenHeight, insets.top, topHeight, listHeight]);
 	const animationConfigs = useBottomSheetSpringConfigs(SHEET_SPRING);
 	const renderBackdrop = useCallback(
 		(props: BottomSheetBackdropProps) => (
@@ -268,6 +270,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 					{entry && (
 						<GorhomSheet
 							ref={sheetRef}
+							style={margins}
 							snapPoints={snapPoints}
 							enableDynamicSizing={false}
 							topInset={insets.top}
@@ -287,11 +290,23 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 									<SheetHeader
 										title={entry.title}
 										heading={ADD_TO_LIST_HEADING}
-										subtitle={ADD_TO_LIST_SUBTITLE}
 										tmdbId={entry.tmdbId}
 										mediaType={entry.mediaType}
 										centered
 									/>
+									<View style={styles.introRow}>
+										<Text style={styles.intro} numberOfLines={1}>
+											{ADD_TO_LIST_SUBTITLE}
+										</Text>
+										<Pressable
+											onPress={() => startNaming()}
+											hitSlop={12}
+											accessibilityRole="button"
+											style={({ pressed }) => pressed && styles.newListPressed}
+										>
+											<Text style={styles.newList}>New List</Text>
+										</Pressable>
+									</View>
 								</View>
 								<View style={styles.divider} />
 							</View>
@@ -315,14 +330,6 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 											<>
 												<View style={styles.heading}>
 													<Text style={styles.headingText}>In Lists</Text>
-													<Pressable
-														onPress={() => startNaming()}
-														hitSlop={10}
-														accessibilityRole="button"
-														style={({ pressed }) => pressed && styles.newListPressed}
-													>
-														<Text style={styles.newList}>New List</Text>
-													</Pressable>
 												</View>
 												{saved.map(renderRow)}
 											</>
@@ -550,7 +557,16 @@ const styles = themedStyles(() => StyleSheet.create({
 		paddingBottom: spacing.sm,
 	},
 	headingText: { ...typography.subtitle, fontSize: 18 },
-	newList: { color: colors.warningAmber, fontSize: 15, fontWeight: "600" },
+	// Under the logo: what lists are for on the left, New List on the right
+	introRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		gap: spacing.md,
+		paddingBottom: spacing.md,
+	},
+	intro: { ...typography.caption, flex: 1, fontSize: 13, color: colors.textSecondary },
+	newList: { color: colors.warningAmber, fontSize: 14, fontWeight: "600" },
 	newListPressed: { opacity: 0.6 },
 	row: {
 		flexDirection: "row",

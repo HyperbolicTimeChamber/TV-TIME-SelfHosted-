@@ -112,6 +112,7 @@ export function useWatchlistScreen(
 		wasJustLeft,
 		noteListChange,
 		listChangeArm,
+		lastAdded,
 		cardsHeld,
 		loading,
 		listSettled,
@@ -120,8 +121,10 @@ export function useWatchlistScreen(
 		loadMorePrevWatched,
 		loadingMorePrevWatched,
 		hasMorePrevWatched,
+		hiddenPrevWatched,
+		revealPrevWatched,
+		loadedPrevWatched,
 		prevWatchedOffset,
-		watchedCountByShow,
 		updatingShows,
 		handleMarkWatched,
 		handleStopWatching,
@@ -368,7 +371,8 @@ export function useWatchlistScreen(
 		});
 		setDrawerVisible(true);
 
-		// Fetch genres from TMDB
+		// Genres from TMDB only when the catalog has none
+		if (catalogGenres) return;
 		const apiKey = useAuthStore.getState().appTmdbApiKey;
 		if (apiKey) {
 			try {
@@ -784,8 +788,10 @@ export function useWatchlistScreen(
 		loadMorePrevWatched,
 		loadingMorePrevWatched,
 		hasMorePrevWatched,
+		hiddenPrevWatched,
+		revealPrevWatched,
+		loadedPrevWatched,
 		prevWatchedOffset,
-		watchedCountByShow,
 		updatingShows,
 		handleMarkWatched,
 		handleStopWatching,
@@ -796,6 +802,7 @@ export function useWatchlistScreen(
 		handleSkipEpisode,
 		isSwipedOff,
 		listChangeArm,
+		lastAdded,
 		cardsHeld,
 	};
 }

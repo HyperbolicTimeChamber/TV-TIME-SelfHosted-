@@ -4,7 +4,7 @@ import { pickTitleLogo } from "../services/tmdb";
 import { getCachedCatalogShow } from "./useWatchlist";
 import { useAuthStore } from "../stores";
 import { TMDBShow, TMDBEpisode, CatalogShow, QueryKey, MediaType } from "../types";
-import { TMDB_PROXY_KEY } from "../enums";
+import { CATALOG_HEAD_START_MS, TMDB_PROXY_KEY } from "../enums";
 
 export interface ShowDetailsResult {
 	show: TMDBShow;
@@ -122,23 +122,33 @@ export function useShowDetails(tmdbId: number, mediaType: MediaType = MediaType.
 				return catalogShowToResult(cached);
 			}
 
-			// Catalog doc + TMDB in parallel — a catalog miss no longer waits out a Firestore
-			// round trip before TMDB even starts. Logged-out web visitors skip the catalog
-			// (rules require auth) and go straight to TMDB via the proxy
+			// The catalog doc first: most opened titles have one, and TMDB used to be asked alongside
+			// every time. Slow to answer → TMDB starts too, so a miss doesn't wait out both. Logged-out
+			// web visitors skip the catalog (rules require auth) and go straight to TMDB via the proxy
 			const isGuest = apiKey === TMDB_PROXY_KEY;
-			const tmdbRequest = apiKey ? getShowDetails(apiKey, tmdbId, mediaType) : null;
-			tmdbRequest?.catch(() => {});
-			const catalogShow = isGuest
-				? null
-				: await getCatalogShow(tmdbId, mediaType).catch(() => null);
+			let tmdbRequest: Promise<TMDBShow> | null = null;
+			const askTmdb = () => {
+				if (!tmdbRequest && apiKey) {
+					tmdbRequest = getShowDetails(apiKey, tmdbId, mediaType);
+					tmdbRequest.catch(() => {});
+				}
+				return tmdbRequest;
+			};
+			let catalogShow: CatalogShow | null = null;
+			if (!isGuest) {
+				const slow = setTimeout(askTmdb, CATALOG_HEAD_START_MS);
+				catalogShow = await getCatalogShow(tmdbId, mediaType).catch(() => null);
+				clearTimeout(slow);
+			}
 			if (catalogShow && hasSeasonsData(catalogShow)) {
-				if (mediaType === MediaType.MOVIE && !catalogShow.credits) patchCreditsLater(tmdbRequest);
+				if (mediaType === MediaType.MOVIE && !catalogShow.credits) patchCreditsLater(askTmdb());
 				return catalogShowToResult(catalogShow);
 			}
 
 			// Fallback to TMDB
-			if (!tmdbRequest) throw new Error("No TMDB API key available");
-			return { show: await tmdbRequest, episodesBySeason: new Map() };
+			const details = await askTmdb();
+			if (!details) throw new Error("No TMDB API key available");
+			return { show: details, episodesBySeason: new Map() };
 		},
 		staleTime: 24 * 60 * 60 * 1000,
 		// Default gcTime (5 min) dropped the page data soon after leaving → reopening re-ran

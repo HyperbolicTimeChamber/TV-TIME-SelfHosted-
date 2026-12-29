@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSeasonDetails, getCatalogShow } from "../services";
 import { useAuthStore } from "../stores";
 import { TMDBEpisode, QueryKey, MediaType } from "../types";
 import { TMDB_PROXY_KEY } from "../enums";
+import { heldFinalSeason } from "./useEpisodeInfoLoader";
 
 export function useSeasonDetails(
 	tmdbId: number,
@@ -10,6 +11,7 @@ export function useSeasonDetails(
 	enabled: boolean = true,
 	fetchImages: boolean = false,
 ) {
+	const queryClient = useQueryClient();
 	// Primary query: catalog data (fast, no images)
 	const catalogQuery = useQuery({
 		queryKey: [QueryKey.SEASON, tmdbId, seasonNumber],
@@ -48,18 +50,21 @@ export function useSeasonDetails(
 			return { ...data, fromCatalog: false };
 		},
 		staleTime: 24 * 60 * 60 * 1000,
+		gcTime: 24 * 60 * 60 * 1000,
 	});
 
-	// Secondary query: TMDB images — lazy, only when dropdown expanded
+	// Secondary query: TMDB images — lazy, only when dropdown expanded, and not for an ended
+	// show's season that already has them all
 	const imagesQuery = useQuery({
 		queryKey: [QueryKey.SEASON_IMAGES, tmdbId, seasonNumber],
-		enabled: fetchImages,
+		enabled: fetchImages && !heldFinalSeason(queryClient, tmdbId, seasonNumber),
 		queryFn: async () => {
 			const apiKey = useAuthStore.getState().appTmdbApiKey;
 			if (!apiKey) throw new Error("No TMDB API key available");
 			return getSeasonDetails(apiKey, tmdbId, seasonNumber);
 		},
 		staleTime: 24 * 60 * 60 * 1000,
+		gcTime: 24 * 60 * 60 * 1000,
 	});
 
 	// Merge: overlay TMDB still_path + overview onto catalog/preloaded data

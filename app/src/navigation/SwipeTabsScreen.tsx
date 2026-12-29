@@ -24,13 +24,14 @@ const SwipeTab = createMaterialTopTabNavigator<SwipeTabParamList>();
 
 const DETAIL_ROUTES = new Set([
 	Route.SHOW_DETAIL,
-	Route.SEASON_DETAIL,
 	Route.SEARCH_INPUT,
 	Route.SEARCH_RESULTS,
 	Route.SETTINGS,
 	Route.APPEARANCE,
 	Route.NOTIFICATIONS,
 	Route.NOTIFICATION_TITLES,
+	Route.NOTIFICATION_SUMMARIES,
+	Route.QUIET_HOURS,
 	Route.PROFILE_PREFS,
 	Route.HOME_PREFS,
 	Route.CALENDAR_PREFS,

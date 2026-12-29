@@ -1,12 +1,14 @@
-import { memo, useState } from "react";
+import { memo } from "react";
+import { motion, useMotionValue, useTransform } from "motion/react";
 import { Spin } from "antd";
-import { AnimatePresence, motion } from "motion/react";
 import { IoIosArrowDown } from "react-icons/io";
 import { useSeasonActions, type SeasonDropdownProps } from "@app/components/useSeasonActions";
+import { cornerAbove } from "@app/utils/accordionSpring";
 import { tmdbPosterUri, tmdbStillUri } from "@app/hooks/useTmdbImage";
 import type { TMDBEpisode } from "@app/types";
 import { colors } from "../theme/index";
 import { useLongPress } from "../hooks/useLongPress";
+import Collapse from "./Collapse";
 import CheckmarkButton from "./CheckmarkButton";
 import ConfirmModal from "./ConfirmModal";
 import { HIT_A_WALL_ART, ModalArt, ModalBackdrop, ModalLogo, SPEEDSTER_ART } from "./ModalArt";
@@ -35,8 +37,6 @@ type Props = SeasonDropdownProps & {
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
-// Calendar's show-card accordion beat
-const ACCORDION_S = 0.22;
 
 function EpisodeRow({
 	ep,
@@ -123,10 +123,14 @@ function reduceRewatchHint(
 	return `${what} of ${showTitle} cannot go below x${floor}. Going lower will also lower your watch count.`;
 }
 
+/** Corners of the seasons' list, as .groupTop / .groupBottom */
+const GROUP_RADIUS = 16;
+
 export default memo(function SeasonDropdown({ readOnly, isFirst, isLast, ...props }: Props) {
 	const s = useSeasonActions(props);
-	// While the episodes slide shut they still hang under the card, so it stays square till then
-	const [closing, setClosing] = useState(false);
+	// The last season rounds off the list, unless its episodes hang below it
+	const progress = useMotionValue(0);
+	const bottomRadius = useTransform(() => (isLast ? cornerAbove(progress.get(), GROUP_RADIUS) : 0));
 	const { season, showPosterPath } = props;
 	const showLogo = getCachedCatalogShow(props.tmdbId, MediaType.TV)?.logoPath ?? null;
 
@@ -136,21 +140,12 @@ export default memo(function SeasonDropdown({ readOnly, isFirst, isLast, ...prop
 		props.trackingItem?.status === WatchStatus.PAUSED_REWATCH;
 	return (
 		<div className={styles.season}>
-			<div
-				className={[
-					styles.seasonRow,
-					isFirst && styles.groupTop,
-					// The last season rounds off the list, unless its episodes hang below it
-					isLast && !s.expanded && !closing && styles.groupBottom,
-				]
-					.filter(Boolean)
-					.join(" ")}
+			<motion.div
+				className={[styles.seasonRow, isFirst && styles.groupTop].filter(Boolean).join(" ")}
+				style={{ borderBottomLeftRadius: bottomRadius, borderBottomRightRadius: bottomRadius }}
 				role="button"
 				tabIndex={0}
-				onClick={() => {
-					if (s.expanded) setClosing(true);
-					s.setExpanded(!s.expanded);
-				}}
+				onClick={() => s.setExpanded(!s.expanded)}
 			>
 				<img
 					src={tmdbPosterUri(season.poster_path || showPosterPath || "", 45)}
@@ -193,18 +188,11 @@ export default memo(function SeasonDropdown({ readOnly, isFirst, isLast, ...prop
 					size={24}
 					className={`${styles.arrow} ${s.expanded ? styles.arrowOpen : ""}`}
 				/>
-			</div>
+			</motion.div>
 
-			<AnimatePresence initial={false} onExitComplete={() => setClosing(false)}>
-				{s.expanded && (
-					// Same accordion as Calendar's show cards: strips slide open, seasons below follow
-					<motion.div
-						className={styles.episodeList}
-						initial={{ height: 0, opacity: 0 }}
-						animate={{ height: "auto", opacity: 1 }}
-						exit={{ height: 0, opacity: 0 }}
-						transition={{ duration: ACCORDION_S, ease: "easeInOut" }}
-					>
+			<Collapse open={s.expanded} onProgress={(at) => progress.set(at)}>
+				{() => (
+					<div className={styles.episodeList}>
 						{s.isLoading ? (
 							<div className={styles.loader}>
 								<Spin />
@@ -230,9 +218,9 @@ export default memo(function SeasonDropdown({ readOnly, isFirst, isLast, ...prop
 								);
 							})
 						)}
-					</motion.div>
+					</div>
 				)}
-			</AnimatePresence>
+			</Collapse>
 
 			{!readOnly && (
 				<>

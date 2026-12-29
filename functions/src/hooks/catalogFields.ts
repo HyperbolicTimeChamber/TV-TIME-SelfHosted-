@@ -2,6 +2,10 @@ import { FieldValue } from "firebase-admin/firestore";
 import { airDates14 } from "../shared/airDates";
 import { CatalogShow } from "../shared/types";
 
+/** Trailers came along with the refresh */
+const trailerUpdate = ({ trailers, trailersCheckedAt }: CatalogShow) =>
+  trailers ? { trailers, trailersCheckedAt } : {};
+
 /** Fields a TMDB refresh rewrites on a TV catalog doc (syncCatalog + refreshShow, merge) */
 export function tvCatalogFields(fresh: CatalogShow): Record<string, unknown> {
   return {
@@ -21,6 +25,7 @@ export function tvCatalogFields(fresh: CatalogShow): Record<string, unknown> {
     keywords: fresh.keywords ?? [],
     countries: fresh.countries ?? [],
     studios: fresh.studios ?? [],
+    ...trailerUpdate(fresh),
     logoPath: fresh.logoPath ?? null,
     tvmazeId: fresh.tvmazeId ?? null,
     airDates14: airDates14(fresh),
@@ -45,6 +50,7 @@ export function movieCatalogFields(fresh: CatalogShow): Record<string, unknown> 
     keywords: fresh.keywords ?? [],
     countries: fresh.countries ?? [],
     studios: fresh.studios ?? [],
+    ...trailerUpdate(fresh),
     ...(fresh.credits ? { credits: fresh.credits } : {}),
     lastSyncedAt: FieldValue.serverTimestamp(),
   };

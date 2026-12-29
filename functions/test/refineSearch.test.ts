@@ -36,8 +36,9 @@ const BATMAN_SHOW = tv(2022, "The Batman", "2006-09-11");
 const ids = (titles: SearchTitle[]) => titles.map((t) => t.id);
 
 test("a query files under its words, however it's typed", () => {
-  assert.equal(searchIndexId(SearchScope.ALL, "Batman  Christian-Bale"), "all_batman_christian_bale");
-  assert.equal(searchIndexId(SearchScope.TV, "batman 2006"), "tv_batman_2006");
+  assert.equal(searchIndexId(SearchScope.ALL, "Batman  Christian-Bale"), "all_bale_batman_christian");
+  assert.equal(searchIndexId(SearchScope.ALL, "bale batman christian"), "all_bale_batman_christian");
+  assert.equal(searchIndexId(SearchScope.TV, "batman 2006"), "tv_2006_batman");
   assert.equal(searchIndexId(SearchScope.ALL, "😀 😀"), null);
 });
 

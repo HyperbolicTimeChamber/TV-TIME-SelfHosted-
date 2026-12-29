@@ -4,7 +4,6 @@ import { App as AntApp } from "antd";
 import { Reorder } from "motion/react";
 import {
 	IoBookmarkOutline,
-	IoBookmarksOutline,
 	IoClose,
 	IoEllipsisVertical,
 	IoGrid,
@@ -29,7 +28,6 @@ import type { ShowDrawerAction } from "../../components/ShowDrawer";
 import { useHideTabBar } from "../../hooks/useHideTabBar";
 import SwipeBackPage from "../../components/SwipeBackPage";
 import { Paths, showPath } from "../../routes/paths";
-import { colors } from "../../theme";
 import { ListGridCard, ListItemPreview, ListRow, ReorderRow } from "./ListItemViews";
 import { useSearchActions } from "@app/screens/SearchScreen/useSearchActions";
 import SearchModals from "../SearchScreen/SearchModals";
@@ -74,6 +72,8 @@ export default function ListDetailScreen() {
 	const [reordering, setReordering] = useState(false);
 	const [draft, setDraft] = useState<CustomListItem[]>([]);
 	const [saving, setSaving] = useState(false);
+	const [liftedKey, setLiftedKey] = useState<string | null>(null);
+	const liftedAt = liftedKey ? draft.findIndex((i) => itemKey(i) === liftedKey) : -1;
 
 	// Opened directly (no history entry) → back goes to Profile
 	const goBack = () =>
@@ -211,15 +211,21 @@ export default function ListDetailScreen() {
 					onClick={() => navigate(Paths.SEARCH)}
 					aria-label="List is empty. Go to Search"
 				>
-					<img className={styles.emptyArt} src="/list-empty.png" alt="" />
+					<img className={styles.emptyArt} src="/list-empty.webp" alt="" />
 					<p className={styles.emptyText}>
 						Zero items... I haven't felt this empty since my last fight.
 					</p>
 				</button>
 			) : reordering ? (
 				<Reorder.Group axis="y" values={draft} onReorder={setDraft} className={styles.reorderList}>
-					{draft.map((item) => (
-						<ReorderRow key={itemKey(item)} item={item} />
+					{draft.map((item, index) => (
+						<ReorderRow
+							key={itemKey(item)}
+							item={item}
+							onLift={() => setLiftedKey(itemKey(item))}
+							onPutDown={() => setLiftedKey(null)}
+							fromLifted={liftedAt < 0 ? 0 : index - liftedAt}
+						/>
 					))}
 				</Reorder.Group>
 			) : view === CustomListView.GRID ? (

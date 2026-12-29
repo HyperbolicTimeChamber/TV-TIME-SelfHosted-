@@ -1,10 +1,19 @@
-import React, { useEffect, useRef, useState } from "react";
-import { View, Text, Switch, TouchableOpacity, StyleSheet, PanResponder, TextInput, type LayoutChangeEvent } from "react-native";
-import { colors, spacing, typography, themedStyles } from "../../theme";
-import { DAY_NAMES, type NumberLimit } from "../../utils/notifyConfig";
-import { fractionToValue, parseTyped, touchToFraction, unitLabel, valueToFraction } from "../../utils/sliderMath";
+import React, { useContext, useState, type ComponentProps } from "react";
+import { Pressable, View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import AccordionArrow, { Collapse } from "../../components/AccordionArrow";
+import HourWheel from "../../components/HourWheel";
+import SlidingTabs from "../../components/SlidingTabs";
+import SquashSwitch from "../../components/SquashSwitch";
+import TickSlider from "../../components/TickSlider";
+import { SETTINGS_RADIUS, colors, spacing, typography, themedStyles } from "../../theme";
+import { RowTouchContext } from "../../hooks/useStopDrift";
+import { DAY_NAMES, weekdaysLabel, type NumberLimit } from "../../utils/notifyConfig";
+import { unitLabel } from "../../utils/sliderMath";
 
-/** Building blocks of the settings pages: a card, switch rows, chip pickers, sliders, an hour stepper */
+/** Building blocks of the settings pages: a card, switch rows, one-line choices, sliders, a time scroller */
+
+const DAY_SIZE = 36;
 
 /** "9 am", "12 pm", "midnight" */
 export function hourLabel(hour: number): string {
@@ -13,16 +22,29 @@ export function hourLabel(hour: number): string {
 	return hour < 12 ? `${hour} am` : `${hour - 12} pm`;
 }
 
-export function Section({ title, children }: { title?: string; children: React.ReactNode }) {
+/** A group of settings: its title above, its rows in one card. `bare`: on the page itself, no card behind them */
+export function Section({
+	title,
+	bare,
+	children,
+}: {
+	title?: string;
+	bare?: boolean;
+	children: React.ReactNode;
+}) {
 	return (
-		<View style={styles.section}>
-			{title ? <Text style={styles.sectionTitle}>{title}</Text> : null}
-			{children}
+		<View style={styles.group}>
+			{title ? (
+				<Text style={styles.sectionTitle} accessibilityRole="header">
+					{title}
+				</Text>
+			) : null}
+			<View style={[styles.section, bare && styles.sectionBare]}>{children}</View>
 		</View>
 	);
 }
 
-/** A card row; `first` drops the divider above it */
+/** A card row, lit while pressed; `first` drops the divider above it */
 export function Row({
 	first,
 	children,
@@ -34,12 +56,90 @@ export function Row({
 	onPress?: () => void;
 	label?: string;
 }) {
-	const body = <View style={[styles.row, !first && styles.rowDivider]}>{children}</View>;
-	if (!onPress) return body;
+	const touched = useContext(RowTouchContext);
+	const row = [styles.row, !first && styles.rowDivider];
+	if (!onPress) return <View style={row}>{children}</View>;
 	return (
-		<TouchableOpacity activeOpacity={0.7} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
-			{body}
-		</TouchableOpacity>
+		<Pressable
+			style={({ pressed }) => [row, pressed && styles.rowPressed]}
+			onPress={onPress}
+			onTouchStart={() => touched?.(onPress)}
+			// A row around a switch: the switch is what a screen reader finds
+			accessible={!!label}
+			accessibilityRole="button"
+			accessibilityLabel={label}
+		>
+			{children}
+		</Pressable>
+	);
+}
+
+/**
+ * A row that does something: icon, name, a line on what it is, its current value. The chevron means it opens a page;
+ * `expanded` turns it into one that opens and closes more rows
+ */
+export function LinkRow({
+	icon,
+	label,
+	hint,
+	value,
+	onPress,
+	opens = false,
+	expanded,
+	picked,
+	disabled,
+	first,
+}: {
+	icon?: ComponentProps<typeof Ionicons>["name"];
+	label: string;
+	hint?: string;
+	value?: string;
+	onPress: () => void;
+	opens?: boolean;
+	expanded?: boolean;
+	/** Its page shows beside the list (two-page layout) */
+	picked?: boolean;
+	disabled?: boolean;
+	first?: boolean;
+}) {
+	const touched = useContext(RowTouchContext);
+	return (
+		<Pressable
+			style={({ pressed }) => [
+				styles.row,
+				styles.linkRow,
+				!first && styles.rowDivider,
+				(picked || pressed) && styles.rowPressed,
+				disabled && styles.rowOff,
+			]}
+			onPress={onPress}
+			onTouchStart={() => !disabled && touched?.(onPress)}
+			disabled={disabled}
+			accessibilityRole="button"
+			accessibilityLabel={[label, value].filter(Boolean).join(", ")}
+			accessibilityHint={hint}
+			accessibilityState={{ selected: picked, expanded, disabled }}
+		>
+			{icon ? <Ionicons name={icon} size={20} color={colors.primary} /> : null}
+			<View style={styles.textWrap}>
+				<Text style={styles.rowText}>{label}</Text>
+				{hint ? <Text style={styles.hint}>{hint}</Text> : null}
+			</View>
+			{value ? (
+				<Text style={styles.rowValue} numberOfLines={1}>
+					{value}
+				</Text>
+			) : null}
+			{expanded !== undefined ? (
+				<AccordionArrow
+					open={expanded}
+					size={18}
+					icon={<Ionicons name="chevron-down" size={18} color={colors.textMuted} />}
+				/>
+			) : opens ? (
+				<Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+			) : null}
+		</Pressable>
 	);
 }
 
@@ -57,326 +157,241 @@ export function SwitchRow({
 	first?: boolean;
 }) {
 	return (
-		<Row first={first}>
+		<Row first={first} onPress={() => onChange(!value)}>
 			<View style={styles.textWrap}>
 				<Text style={styles.rowText}>{label}</Text>
 				{hint ? <Text style={styles.hint}>{hint}</Text> : null}
 			</View>
-			<Switch
-				value={value}
-				onValueChange={onChange}
-				// The brand red (primary) when on; Android's default teal is off-palette
-				trackColor={{ true: colors.primary, false: colors.border }}
-				thumbColor={colors.onPrimary}
-				accessibilityLabel={label}
-			/>
+			<SquashSwitch value={value} onValueChange={onChange} accessibilityLabel={label} />
 		</Row>
 	);
 }
 
 /**
- * A detail under a switch: label on top, its control below, indented as a child of the row above.
- * `flush`: it stands on its own, in line with the card's title
+ * A setting with its control below. Under a switch it belongs to that row; `own`: a row of its own, with the divider
+ * above unless `first`. No `label` when the card's title already says it. `unit`: what its slider counts, after the
+ * label. `inline`: a small control beside the label
  */
 export function Detail({
 	label,
+	unit,
 	hint,
-	flush,
+	note,
+	own,
+	first,
+	inline,
 	children,
 }: {
-	label: string;
+	label?: string;
+	unit?: string;
 	hint?: string;
-	flush?: boolean;
+	/** Under the control: what the pick means */
+	note?: string;
+	own?: boolean;
+	first?: boolean;
+	inline?: boolean;
 	children: React.ReactNode;
 }) {
-	return (
-		<View style={[styles.detail, flush && styles.detailFlush]}>
-			<Text style={styles.detailLabel}>{label}</Text>
+	const words = (
+		<>
+			{label ? (
+				<Text style={own ? styles.rowText : styles.detailLabel}>
+					{label}
+					{unit ? <Text style={styles.detailUnit}> ({unit})</Text> : null}
+				</Text>
+			) : null}
 			{hint ? <Text style={styles.hint}>{hint}</Text> : null}
-			<View style={styles.detailControl}>{children}</View>
+		</>
+	);
+	return (
+		<View style={[styles.detail, own && styles.detailOwn, own && !first && styles.rowDivider, inline && styles.detailInline]}>
+			{inline ? <View style={styles.textWrap}>{words}</View> : words}
+			<View style={!inline && (label || hint) ? styles.detailControl : null}>{children}</View>
+			{note ? <Text style={[styles.hint, styles.note]}>{note}</Text> : null}
 		</View>
 	);
 }
 
-function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-	return (
-		<TouchableOpacity
-			style={[styles.chip, selected && styles.chipOn]}
-			onPress={onPress}
-			activeOpacity={0.7}
-			accessibilityRole="button"
-			accessibilityState={{ selected }}
-			accessibilityLabel={label}
-		>
-			<Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
-		</TouchableOpacity>
-	);
-}
-
-/** One choice of several */
-export function Chips<T extends string | number>({
+/** One choice of a few, in one line: the pill glides to the pick (Search's TV / Movies tabs) */
+export function Choices<T extends string | number>({
 	options,
 	value,
 	onChange,
 }: {
 	options: { value: T; label: string }[];
+	/** null: none picked yet */
 	value: T | null;
 	onChange: (value: T) => void;
 }) {
 	return (
-		<View style={styles.chips}>
-			{options.map((o) => (
-				<Chip key={String(o.value)} label={o.label} selected={o.value === value} onPress={() => onChange(o.value)} />
-			))}
-		</View>
+		<SlidingTabs
+			style={styles.choices}
+			tabs={options.map((o) => ({ key: String(o.value), label: o.label }))}
+			activeKey={value === null ? "" : String(value)}
+			onTabPress={(key) => {
+				const picked = options.find((o) => String(o.value) === key);
+				if (picked && picked.value !== value) onChange(picked.value);
+			}}
+		/>
 	);
 }
 
-/** Any number of choices; at least `min` stay selected */
-export function MultiChips<T extends string | number>({
-	options,
-	value,
-	onChange,
-	min = 0,
+/** The week in one line, as in Samsung's alarms: a letter each, the picked ones in a circle, Sunday in red */
+function DayCircles({
+	picked,
+	onPress,
+	role,
 }: {
-	options: { value: T; label: string }[];
-	value: T[];
-	onChange: (value: T[]) => void;
-	min?: number;
+	picked: number[];
+	onPress: (day: number) => void;
+	role: "radio" | "checkbox";
 }) {
 	return (
-		<View style={styles.chips}>
-			{options.map((o) => {
-				const selected = value.includes(o.value);
+		<View style={styles.days}>
+			{DAY_NAMES.map((name, day) => {
+				const selected = picked.includes(day);
 				return (
-					<Chip
-						key={String(o.value)}
-						label={o.label}
-						selected={selected}
-						onPress={() => {
-							if (selected && value.length <= min) return;
-							onChange(selected ? value.filter((v) => v !== o.value) : [...value, o.value]);
-						}}
-					/>
+					<TouchableOpacity
+						key={name}
+						style={[styles.day, selected && styles.dayOn]}
+						onPress={() => onPress(day)}
+						activeOpacity={0.7}
+						hitSlop={4}
+						accessibilityRole={role}
+						accessibilityState={{ checked: selected }}
+						accessibilityLabel={name}
+					>
+						<Text
+							allowFontScaling={false}
+							style={[styles.dayText, day === 0 && styles.dayTextSunday, selected && styles.dayTextOn]}
+						>
+							{name[0]}
+						</Text>
+					</TouchableOpacity>
 				);
 			})}
 		</View>
 	);
 }
 
-const DAY_OPTIONS = DAY_NAMES.map((label, value) => ({ value, label }));
-
-/** One weekday */
-export function WeekdayChips({ value, onChange }: { value: number; onChange: (day: number) => void }) {
-	return <Chips options={DAY_OPTIONS} value={value} onChange={onChange} />;
-}
-
-/** Several weekdays (at least one) */
-export function WeekdaysChips({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
-	return <MultiChips options={DAY_OPTIONS} value={value} onChange={onChange} min={1} />;
-}
-
-const THUMB = 26;
-
-/** The draggable track shared by the sliders; `words` is what a screen reader says for the value */
-function SliderTrack({
-	value,
-	limit,
-	onChange,
-	label,
-	words,
-	max = limit.custom,
-}: {
-	value: number;
-	limit: NumberLimit;
-	onChange: (value: number) => void;
-	label: string;
-	words: string;
-	/** The largest value the accessibility actions step to */
-	max?: number;
-}) {
-	const [width, setWidth] = useState(0);
-	const live = useRef({ limit, onChange, width: 0 });
-	live.current = { limit, onChange, width };
-	const startX = useRef(0);
-
-	const setFromX = (x: number) => {
-		const { limit: l, onChange: change, width: w } = live.current;
-		const next = fractionToValue(touchToFraction(x, w, THUMB), l);
-		change(next);
-	};
-	const pan = useRef(
-		PanResponder.create({
-			onStartShouldSetPanResponder: () => true,
-			onMoveShouldSetPanResponder: () => true,
-			// Inside a ScrollView: keep the drag once it starts
-			onPanResponderTerminationRequest: () => false,
-			onPanResponderGrant: (e) => {
-				startX.current = e.nativeEvent.locationX;
-				setFromX(startX.current);
-			},
-			onPanResponderMove: (_, g) => setFromX(startX.current + g.dx),
-		}),
-	).current;
-
-	const fraction = valueToFraction(value, limit);
-	const thumbLeft = fraction * Math.max(0, width - THUMB);
-	const step = (d: number) => onChange(Math.min(max, Math.max(limit.min, value + d)));
-
+/** One weekday, named above ("Every Sun") */
+export function WeekdayChoice({ value, onChange }: { value: number; onChange: (day: number) => void }) {
 	return (
-		<View
-			style={styles.sliderArea}
-			onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
-			accessible
-			accessibilityRole="adjustable"
-			accessibilityLabel={label}
-			accessibilityValue={{ min: limit.min, max, now: value, text: words }}
-			accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-			onAccessibilityAction={(e) => step(e.nativeEvent.actionName === "increment" ? 1 : -1)}
-			{...pan.panHandlers}
-		>
-			{/* Children ignore touches so locationX is the track's */}
-			<View pointerEvents="none" style={styles.sliderTrackWrap}>
-				<View style={styles.sliderTrack} />
-				<View style={[styles.sliderFill, { width: thumbLeft + THUMB / 2 }]} />
-				<View style={[styles.sliderThumb, { left: thumbLeft }]} />
-			</View>
-		</View>
+		<Detail label={weekdaysLabel([value])}>
+			<DayCircles role="radio" picked={[value]} onPress={onChange} />
+		</Detail>
 	);
 }
 
-/** A slider over a fixed set of positions, 0 – `steps`, with the chosen position's name beside it */
-export function StepSlider({
-	index,
-	steps,
-	onChange,
-	label,
-	text,
-}: {
-	index: number;
-	steps: number;
-	onChange: (index: number) => void;
-	label: string;
-	text: string;
-}) {
+/** Several weekdays (at least one), named above ("Every Mon, Tue") */
+export function WeekdaysChoice({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
 	return (
-		<View style={styles.sliderRow}>
-			<SliderTrack
-				value={index}
-				limit={{ min: 0, max: steps, custom: steps }}
-				onChange={onChange}
-				label={label}
-				words={text}
+		<Detail label={weekdaysLabel(value)}>
+			<DayCircles
+				role="checkbox"
+				picked={value}
+				onPress={(day) => {
+					const selected = value.includes(day);
+					if (selected && value.length === 1) return;
+					onChange(selected ? value.filter((d) => d !== day) : [...value, day]);
+				}}
 			/>
-			<Text style={styles.stepName} numberOfLines={1}>
-				{text}
-			</Text>
-		</View>
+		</Detail>
 	);
 }
 
-/**
- * A whole-number slider over `limit.min`–`limit.max` with a box beside it for a typed value: the box accepts digits
- * only (no negatives) up to `limit.custom`, so a value past the slider's end is possible. Past the end the thumb
- * sits at the end. `unit` words the value ("day" → "1 day", "5 days"); `zero` words 0 ("No limit")
- */
+/** A whole-number slider. `unit` words the value for a screen reader ("day" → "5 days"), `zero` words 0 ("No limit").
+ *  `step`: the value moves by this much per mark, and `limit` counts marks */
 export function NumberSlider({
 	value,
 	limit,
 	onChange,
 	unit,
-	plural,
 	zero,
+	step = 1,
 	label,
 }: {
 	value: number;
 	limit: NumberLimit;
 	onChange: (value: number) => void;
 	unit: string;
-	plural?: string;
 	zero?: string;
+	step?: number;
 	label: string;
 }) {
-	// What is being typed while the box has focus (null = show the value)
-	const [draft, setDraft] = useState<string | null>(null);
-
-	// A value changed from outside (reset, preset) replaces what was typed
-	useEffect(() => {
-		setDraft(null);
-	}, [value]);
-
-	const words = `${value === 0 && zero ? "" : `${value} `}${unitLabel(value, unit, plural, zero)}`;
-
+	const none = value === 0 ? zero : undefined;
 	return (
-		<View style={styles.sliderRow}>
-			<SliderTrack value={value} limit={limit} onChange={onChange} label={label} words={words} />
-			<TextInput
-				style={styles.sliderInput}
-				value={draft ?? String(value)}
-				keyboardType="number-pad"
-				maxLength={5}
-				selectTextOnFocus
-				accessibilityLabel={`${label}, type a number`}
-				onChangeText={(text) => {
-					const digits = text.replace(/\D/g, "");
-					setDraft(digits);
-					const parsed = parseTyped(digits, limit);
-					if (parsed !== null) onChange(parsed);
-				}}
-				onBlur={() => setDraft(null)}
-			/>
-			<Text style={styles.sliderUnit} numberOfLines={1}>
-				{value === 0 && zero ? zero : unitLabel(value, unit, plural)}
-			</Text>
-		</View>
+		<TickSlider
+			value={value / step}
+			limit={limit}
+			onChange={(marks) => onChange(marks * step)}
+			shown={value}
+			label={label}
+			words={none ?? `${value} ${unitLabel(value, unit)}`}
+			bubble={none}
+		/>
 	);
 }
 
-/** − 9 am + (wraps around midnight) */
-export function HourStepper({ value, onChange, label }: { value: number; onChange: (hour: number) => void; label: string }) {
-	const step = (d: number) => onChange((value + d + 24) % 24);
+/** A time on the hour: tapped, it opens the phone's time scroller under it. One at a time keeps the page's scroll free */
+export function HourRow({
+	label,
+	hint,
+	value,
+	onChange,
+	own,
+	first,
+}: {
+	label: string;
+	hint?: string;
+	value: number;
+	onChange: (hour: number) => void;
+	own?: boolean;
+	first?: boolean;
+}) {
+	const [open, setOpen] = useState(false);
+	const touched = useContext(RowTouchContext);
+	const toggle = () => setOpen((was) => !was);
 	return (
-		<View style={styles.stepper}>
-			<TouchableOpacity
-				style={styles.stepButton}
-				onPress={() => step(-1)}
-				accessibilityRole="button"
-				accessibilityLabel={`${label}: earlier`}
-				hitSlop={6}
-			>
-				<Text style={styles.stepGlyph}>−</Text>
-			</TouchableOpacity>
-			<Text style={styles.stepValue} accessibilityLabel={`${label}: ${hourLabel(value)}`}>
-				{hourLabel(value)}
-			</Text>
-			<TouchableOpacity
-				style={styles.stepButton}
-				onPress={() => step(1)}
-				accessibilityRole="button"
-				accessibilityLabel={`${label}: later`}
-				hitSlop={6}
-			>
-				<Text style={styles.stepGlyph}>+</Text>
-			</TouchableOpacity>
+		<View>
+			<Detail inline own={own} first={first} label={label} hint={hint}>
+				<Pressable
+					style={({ pressed }) => [styles.time, pressed && styles.timePressed]}
+					onPress={toggle}
+					onTouchStart={() => touched?.(toggle)}
+					hitSlop={8}
+					accessibilityRole="button"
+					accessibilityLabel={`${label}: ${hourLabel(value)}`}
+					accessibilityState={{ expanded: open }}
+				>
+					<Text style={[styles.timeText, open && styles.timeTextOpen]}>{hourLabel(value)}</Text>
+				</Pressable>
+			</Detail>
+			<Collapse open={open}>
+				<View style={styles.wheel}>
+					<HourWheel label={label} words={hourLabel(value)} value={value} onChange={onChange} />
+				</View>
+			</Collapse>
 		</View>
 	);
 }
 
 const styles = themedStyles(() =>
 	StyleSheet.create({
+		group: { marginTop: spacing.xl, marginHorizontal: spacing.lg },
 		section: {
-			marginTop: spacing.lg,
-			marginHorizontal: spacing.lg,
 			backgroundColor: colors.surface,
-			borderRadius: 8,
+			borderRadius: SETTINGS_RADIUS,
 			overflow: "hidden",
 		},
+		sectionBare: { backgroundColor: "transparent" },
 		sectionTitle: {
 			...typography.caption,
-			color: colors.textMuted,
+			color: colors.textSecondary,
+			textTransform: "uppercase",
+			letterSpacing: 0.8,
 			paddingHorizontal: spacing.md,
-			paddingTop: spacing.md,
-			paddingBottom: spacing.xs,
+			marginBottom: spacing.sm,
 		},
 		row: {
 			flexDirection: "row",
@@ -385,66 +400,40 @@ const styles = themedStyles(() =>
 			paddingVertical: spacing.md,
 			paddingHorizontal: spacing.md,
 		},
+		linkRow: { minHeight: 52 },
+		rowPressed: { backgroundColor: colors.surfaceLight },
+		rowOff: { opacity: 0.4 },
+		rowValue: { ...typography.body, color: colors.textSecondary, flexShrink: 1, maxWidth: "50%" },
 		rowDivider: { borderTopWidth: 1, borderTopColor: colors.border },
 		textWrap: { flex: 1 },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },
 		hint: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
-		detail: {
-			paddingHorizontal: spacing.md,
-			paddingBottom: spacing.md,
-			paddingLeft: spacing.xl,
-		},
-		detailFlush: { paddingLeft: spacing.md, paddingTop: spacing.xs },
+		detail: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+		detailOwn: { paddingTop: spacing.md },
+		detailInline: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 		detailLabel: { ...typography.caption, color: colors.text },
-		detailControl: { marginTop: spacing.xs },
-		chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, paddingRight: spacing.md },
-		chip: {
-			paddingHorizontal: spacing.md,
-			paddingVertical: 7,
-			borderRadius: 16,
-			backgroundColor: colors.border,
-		},
-		chipOn: { backgroundColor: colors.primary },
-		chipText: { ...typography.caption, color: colors.text },
-		chipTextOn: { color: colors.onPrimary, fontWeight: "700" },
-		sliderRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-		sliderArea: { flex: 1, height: 44, justifyContent: "center" },
-		sliderTrackWrap: { height: THUMB, justifyContent: "center" },
-		sliderTrack: { height: 4, borderRadius: 2, backgroundColor: colors.border },
-		sliderFill: { position: "absolute", left: 0, height: 4, borderRadius: 2, backgroundColor: colors.primary },
-		sliderThumb: {
-			position: "absolute",
-			top: 0,
-			width: THUMB,
-			height: THUMB,
-			borderRadius: THUMB / 2,
-			backgroundColor: colors.primary,
-			borderWidth: 3,
-			borderColor: colors.surface,
-		},
-		sliderInput: {
-			...typography.subtitle,
-			fontSize: 15,
-			color: colors.text,
-			backgroundColor: colors.border,
-			borderRadius: 8,
-			minWidth: 54,
-			paddingVertical: 6,
-			paddingHorizontal: spacing.sm,
-			textAlign: "center",
-		},
-		sliderUnit: { ...typography.caption, color: colors.textMuted, minWidth: 52 },
-		stepName: { ...typography.caption, color: colors.text, minWidth: 90, textAlign: "right" },
-		stepper: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-		stepButton: {
-			width: 34,
-			height: 34,
-			borderRadius: 17,
-			backgroundColor: colors.border,
+		detailUnit: { color: colors.textMuted },
+		note: { marginTop: spacing.sm },
+		detailControl: { marginTop: spacing.sm },
+		// The tabs' own bar (Search) folds away: only the track, on the card
+		choices: { backgroundColor: "transparent", borderTopWidth: 0, paddingHorizontal: 0, paddingVertical: 0 },
+		days: { flexDirection: "row", justifyContent: "space-between" },
+		day: { width: DAY_SIZE, height: DAY_SIZE, borderRadius: DAY_SIZE / 2, alignItems: "center", justifyContent: "center" },
+		dayOn: { backgroundColor: colors.primary },
+		dayText: { ...typography.body, fontSize: 16, fontWeight: "500", color: colors.text },
+		dayTextSunday: { color: colors.destructiveRed },
+		dayTextOn: { color: colors.onPrimary, fontWeight: "700" },
+		time: {
+			minWidth: 84,
 			alignItems: "center",
-			justifyContent: "center",
+			paddingVertical: spacing.sm,
+			paddingHorizontal: spacing.md,
+			borderRadius: 11,
+			backgroundColor: colors.surfaceLight,
 		},
-		stepGlyph: { ...typography.subtitle, color: colors.text, lineHeight: 22 },
-		stepValue: { ...typography.subtitle, fontSize: 15, color: colors.text, minWidth: 56, textAlign: "center" },
+		timePressed: { opacity: 0.7 },
+		timeText: { ...typography.subtitle, fontSize: 15, color: colors.text, fontVariant: ["tabular-nums"] },
+		timeTextOpen: { color: colors.primary },
+		wheel: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
 	}),
 );

@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Route as AppRoute } from "@app/enums";
 import { useAppPrefsStore } from "@app/stores/appPrefsStore";
 import WatchlistTab from "./WatchlistTab";
 import UpcomingTab from "./UpcomingTab";
+import { usePillGlide } from "../../hooks/usePillGlide";
 import { Paths } from "../../routes/paths";
 import styles from "./styles/HomeScreen.module.scss";
 
@@ -24,6 +25,8 @@ export default function HomeScreen() {
 	const { pathname } = useLocation();
 	const active = pathname.startsWith(Paths.UPCOMING) ? Paths.UPCOMING : Paths.HOME;
 	const navigate = useNavigate();
+	const tabs = useRef<HTMLElement>(null);
+	const indicator = usePillGlide(tabs, active);
 	// Settings -> Home: the tab a visit opens on, and returns to after the page was left
 	const startTab = useAppPrefsStore((s) => s.prefs.homeTab);
 	const startPath = startTab === AppRoute.UPCOMING ? Paths.UPCOMING : Paths.HOME;
@@ -44,7 +47,7 @@ export default function HomeScreen() {
 	}
 	return (
 		<div className={styles.container}>
-			<nav className={styles.topTabs}>
+			<nav className={styles.topTabs} ref={tabs}>
 				{TABS.map((t) => (
 					<NavLink
 						key={t.to}
@@ -53,11 +56,9 @@ export default function HomeScreen() {
 						className={`${styles.topTab} ${active === t.to ? styles.topTabActive : ""}`}
 					>
 						{t.label}
-						{active === t.to && (
-							<motion.span layoutId="home-tab" className={styles.topTabIndicator} />
-						)}
 					</NavLink>
 				))}
+				<motion.span className={styles.topTabIndicator} style={indicator} />
 			</nav>
 			{/* Swipe between the tabs (app parity). Watch List cards only drag right, so a left
 			    swipe there is always the tab's; Upcoming rows don't drag */}

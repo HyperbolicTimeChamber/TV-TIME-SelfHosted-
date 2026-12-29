@@ -122,34 +122,47 @@ async function loadWeeklyData(uid: string | undefined): Promise<WeeklyData> {
 	return (await loadCache(uid)).days;
 }
 
+/** Each change is a read, then a write: run one at a time, or marks made together (a count sheet's
+ *  +3, two quick taps) all read the same tally and only one of them is counted */
+let changes: Promise<unknown> = Promise.resolve();
+function inTurn(change: () => Promise<void>): Promise<void> {
+	const run = changes.then(change);
+	changes = run.catch(() => {});
+	return run;
+}
+
 /** Call after successful mark watched to bump today's count — or the day of `atMs`, for a
  *  bulk mark's staggered episodes (see utils/stagger) */
 export async function incrementDailyWatch(type: "episode" | "movie", atMs?: number): Promise<void> {
 	const uid = currentUid();
 	if (!uid) return;
-	const cache = await loadCache(uid);
-	const key = atMs === undefined ? todayStr() : dayKey(new Date(atMs));
-	const day = cache.days[key] ?? { episodes: 0, movies: 0 };
-	if (type === "episode") day.episodes++;
-	else day.movies++;
-	cache.days[key] = day;
-	cache.incOps = (cache.incOps ?? 0) + 1;
-	await saveCache(cache, uid);
+	await inTurn(async () => {
+		const cache = await loadCache(uid);
+		const key = atMs === undefined ? todayStr() : dayKey(new Date(atMs));
+		const day = cache.days[key] ?? { episodes: 0, movies: 0 };
+		if (type === "episode") day.episodes++;
+		else day.movies++;
+		cache.days[key] = day;
+		cache.incOps = (cache.incOps ?? 0) + 1;
+		await saveCache(cache, uid);
+	});
 }
 
 /** Call after unwatch to reduce today's count. */
 export async function decrementDailyWatch(type: "episode" | "movie"): Promise<void> {
 	const uid = currentUid();
 	if (!uid) return;
-	const cache = await loadCache(uid);
-	const today = todayStr();
-	const day = cache.days[today];
-	if (!day) return;
-	if (type === "episode") day.episodes = Math.max(0, day.episodes - 1);
-	else day.movies = Math.max(0, day.movies - 1);
-	cache.days[today] = day;
-	cache.decOps = (cache.decOps ?? 0) + 1;
-	await saveCache(cache, uid);
+	await inTurn(async () => {
+		const cache = await loadCache(uid);
+		const today = todayStr();
+		const day = cache.days[today];
+		if (!day) return;
+		if (type === "episode") day.episodes = Math.max(0, day.episodes - 1);
+		else day.movies = Math.max(0, day.movies - 1);
+		cache.days[today] = day;
+		cache.decOps = (cache.decOps ?? 0) + 1;
+		await saveCache(cache, uid);
+	});
 }
 
 /** Firestore Timestamp (or a restored plain object) → local day key */
@@ -228,7 +241,19 @@ export function useWeeklyActivity(userId?: string, watchedTotal?: number | null)
 			if (!untracked && !stale) {
 				// Nothing happened elsewhere: keep the local tally, just bank the reconcile
 				setLoading(false);
-				await saveCache({ ...cache, syncedTotal: watchedTotal, incOps: 0, decOps: 0 }, userId);
+				await inTurn(async () => {
+					// Read again: a mark may have been saved since. Its op stays unbanked
+					const latest = await loadCache(userId);
+					await saveCache(
+						{
+							...latest,
+							syncedTotal: watchedTotal,
+							incOps: (latest.incOps ?? 0) - (cache.incOps ?? 0),
+							decOps: (latest.decOps ?? 0) - (cache.decOps ?? 0),
+						},
+						userId,
+					);
+				});
 				return;
 			}
 
@@ -236,15 +261,19 @@ export function useWeeklyActivity(userId?: string, watchedTotal?: number | null)
 			try {
 				const seeded = await seedFromWatched(userId);
 				if (cancelled) return;
-				const latest = await loadCache(userId);
-				const days = mergeDays(seeded, latest.days);
-				setWeeklyData(days);
-				await saveCache(
-					{ days, syncedTotal: watchedTotal, incOps: 0, decOps: 0, seededOn: today },
-					userId,
-				);
+				await inTurn(async () => {
+					const latest = await loadCache(userId);
+					const days = mergeDays(seeded, latest.days);
+					setWeeklyData(days);
+					await saveCache(
+						{ days, syncedTotal: watchedTotal, incOps: 0, decOps: 0, seededOn: today },
+						userId,
+					);
+				});
 			} catch {
-				await saveCache({ ...cache, seededOn: today }, userId);
+				await inTurn(async () =>
+					saveCache({ ...(await loadCache(userId)), seededOn: today }, userId),
+				);
 			} finally {
 				seeding.current = false;
 				setLoading(false);

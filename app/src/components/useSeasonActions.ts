@@ -221,17 +221,20 @@ export function useSeasonActions({
 		| null
 	>(null);
 
-	const watchedMap = new Map<number, { watchCount: number; runtime: number }>();
-	for (const ep of watchedEps) {
-		if (ep.season === season.season_number) {
-			watchedMap.set(ep.episode, {
-				watchCount: ep.watchCount,
-				runtime: ep.runtime,
-			});
+	const watchedMap = useMemo(() => {
+		const map = new Map<number, { watchCount: number; runtime: number }>();
+		for (const ep of watchedEps) {
+			if (ep.season === season.season_number) {
+				map.set(ep.episode, { watchCount: ep.watchCount, runtime: ep.runtime });
+			}
 		}
-	}
+		return map;
+	}, [watchedEps, season.season_number]);
 
-	const rawEpisodes = preloadedEpisodes ?? seasonData?.episodes ?? [];
+	const rawEpisodes = useMemo(
+		() => preloadedEpisodes ?? seasonData?.episodes ?? [],
+		[preloadedEpisodes, seasonData?.episodes],
+	);
 	// Enrich with TMDB images if available
 	const episodes = useMemo(() => {
 		if (!imagesData?.episodes) return rawEpisodes;
@@ -1029,12 +1032,12 @@ export function useSeasonActions({
 			setSheetTarget(null);
 		},
 		[
+			episodes,
 			reducesBelowFloor,
 			user?.uid,
 			sheetTarget,
 			tmdbId,
 			season.season_number,
-			seasonData,
 			watchedMap,
 			markOrAskJump,
 			handleMarkSeasonWatched,
@@ -1126,7 +1129,7 @@ export function useSeasonActions({
 				setMarkingEps(new Set());
 			}
 		},
-		[user?.uid, episodes, watchedMap, tmdbId, season.season_number, resolveTrackingWrite],
+		[user?.uid, episodes, watchedMap, tmdbId, season.season_number, resolveTrackingWrite, queryClient],
 	);
 
 	const markEpisodeRange = useCallback(

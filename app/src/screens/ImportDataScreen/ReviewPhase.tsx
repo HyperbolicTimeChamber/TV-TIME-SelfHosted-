@@ -3,13 +3,13 @@ import { View, Text, TouchableOpacity } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { Image } from "expo-image";
 import { TMDBMatch, ParsedGdprData } from "../../services/tvtimeImport";
-import { colors, spacing } from "../../theme";
+import { useWide } from "../../hooks/useLayout";
+import { colors } from "../../theme";
 import { tmdbPosterUri } from "../../hooks/useTmdbImage";
 import { importStyles as styles } from "./styles";
 import { HiCheck } from "../../components/HiIcons";
 
 interface Props {
-	insetTop: number;
 	matched: TMDBMatch[];
 	selected: Set<string>;
 	existingIds: Set<number>;
@@ -26,7 +26,6 @@ type ListItem =
 	| { type: "unmatched"; name: string; key: string };
 
 export default function ReviewPhase({
-	insetTop,
 	matched,
 	selected,
 	existingIds,
@@ -106,6 +105,7 @@ export default function ReviewPhase({
 		return count;
 	}, [matched, selected, parsed.watchedEpisodes]);
 
+	const wide = useWide();
 	const selectedCount = selected.size;
 
 	const renderItem = useCallback(
@@ -152,8 +152,29 @@ export default function ReviewPhase({
 		[selected, existingIds, onToggle],
 	);
 
-	return (
-		<View style={[styles.container, { paddingTop: insetTop + spacing.lg }]}>
+	const footer = (
+		<View style={styles.reviewFooter}>
+			{onBack && (
+				<TouchableOpacity style={styles.backButton} onPress={onBack}>
+					<Text style={styles.backButtonText}>← Back</Text>
+				</TouchableOpacity>
+			)}
+			<TouchableOpacity
+				style={[styles.primaryButton, selectedCount === 0 && styles.buttonDisabled]}
+				onPress={onImport}
+				disabled={selectedCount === 0}
+			>
+				<Text style={styles.buttonText}>
+					{/* The totals stand right above it when there's a second page */}
+					{wide
+						? "Import"
+						: `Import ${selectedShows} shows, ${selectedMovies} movies, ${episodeCount} episodes`}
+				</Text>
+			</TouchableOpacity>
+		</View>
+	);
+	const review = (
+		<>
 			<Text style={styles.sectionTitle}>Review Import ({selectedCount} selected)</Text>
 
 			<LegendList
@@ -163,23 +184,48 @@ export default function ReviewPhase({
 				extraData={selected}
 				contentContainerStyle={{ paddingBottom: 100 }}
 			/>
+		</>
+	);
 
-			<View style={styles.reviewFooter}>
-				{onBack && (
-					<TouchableOpacity style={styles.backButton} onPress={onBack}>
-						<Text style={styles.backButtonText}>← Back</Text>
-					</TouchableOpacity>
-				)}
-				<TouchableOpacity
-					style={[styles.primaryButton, selectedCount === 0 && styles.buttonDisabled]}
-					onPress={onImport}
-					disabled={selectedCount === 0}
-				>
-					<Text style={styles.buttonText}>
-						Import {selectedShows} shows, {selectedMovies} movies, {episodeCount} episodes
-					</Text>
-				</TouchableOpacity>
+	// Side by side pages: the titles | what will be imported
+	if (wide) {
+		const totals = [
+			{ label: "Shows", value: selectedShows },
+			{ label: "Movies", value: selectedMovies },
+			{ label: "Episodes", value: episodeCount },
+		];
+		return (
+			<View style={styles.container}>
+				<View style={styles.pages}>
+					<View style={styles.page}>{review}</View>
+					<View style={styles.page}>
+						<Text style={styles.sectionTitle}>Ready to Import</Text>
+						<View style={styles.totals}>
+							{totals.map((t) => (
+								<View key={t.label} style={styles.totalRow}>
+									<Text style={styles.totalLabel}>{t.label}</Text>
+									<Text style={styles.totalValue}>{t.value.toLocaleString("en-US")}</Text>
+								</View>
+							))}
+							{unmatchedNames.length > 0 && (
+								<Text style={styles.totalNote}>
+									{unmatchedNames.length === 1 ? "1 name" : `${unmatchedNames.length} names`} had no
+									match and will be left out. You can look for them later in Search.
+								</Text>
+							)}
+						</View>
+						{footer}
+					</View>
+				</View>
 			</View>
+		);
+	}
+
+	return (
+		<View style={styles.container}>
+			{review}
+
+			{footer}
 		</View>
 	);
 }

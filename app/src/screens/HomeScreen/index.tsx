@@ -13,6 +13,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { colors, themedStyles } from "../../theme";
 import { HomeStackParamList, Route } from "../../types";
+import { useWide } from "../../hooks/useLayout";
+import { glideEdges } from "../../utils/pillGlide";
 import { useAppPrefsStore } from "../../stores/appPrefsStore";
 import WatchlistTab from "./WatchlistTab";
 import UpcomingTab from "./UpcomingTab";
@@ -68,34 +70,47 @@ function TabLabel({
 	tabIndex,
 	pos,
 	width,
+	both,
 	pressedTab,
 }: Readonly<{
 	label: string;
 	tabIndex: number;
 	pos: SharedValue<number>;
 	width: number;
+	/** Both pages on screen: every label is the active one */
+	both: boolean;
 	pressedTab: SharedValue<number>;
 }>) {
 	// Plain strings: a worklet must not capture the mutable `colors` palette (Reanimated freezes
 	// captured objects in dev, and the next theme switch then fails to assign into it)
 	const { primary, textSecondary } = colors;
 	const animated = useAnimatedStyle(() => ({
-		color: interpolateColor(
-			pos.value,
-			// A zero width would divide by zero and crash the worklet
-			[0, Math.max(1, width)],
-			tabIndex === 0
-				? [primary, textSecondary]
-				: [textSecondary, primary],
-		),
+		color: both
+			? primary
+			: interpolateColor(
+					pos.value,
+					// A zero width would divide by zero and crash the worklet
+					[0, Math.max(1, width)],
+					tabIndex === 0 ? [primary, textSecondary] : [textSecondary, primary],
+				),
 		opacity: pressedTab.value === tabIndex ? PRESSED_OPACITY : 1,
 	}));
-	return <Animated.Text style={[styles.tabLabel, animated]}>{label}</Animated.Text>;
+	return (
+		<Animated.Text allowFontScaling={false} style={[styles.tabLabel, animated]}>
+			{label}
+		</Animated.Text>
+	);
 }
 
 export default function HomeScreen() {
 	const { top } = useSafeAreaInsets();
-	const { width } = useWindowDimensions();
+	const { width: windowW } = useWindowDimensions();
+	// Side by side pages: both show, nothing slides. The tree stays the same, so folding and unfolding
+	// keeps the lists where they were
+	const wide = useWide();
+	const pageW = wide ? windowW / TABS.length : windowW;
+	/** How far the row moves per tab */
+	const width = wide ? 0 : windowW;
 	const navigation = useNavigation();
 	const route = useRoute<RouteProp<HomeStackParamList, Route.HOME_TABS>>();
 	// A cold start opens on the tab chosen in Settings -> Home, unless a link / alert asks for one
@@ -103,7 +118,7 @@ export default function HomeScreen() {
 		() => route.params?.screen ?? useAppPrefsStore.getState().prefs.homeTab,
 	);
 	// Upcoming mounts once Home has settled (it fetches), or the first time it's shown if sooner
-	const [upcomingOpened, setUpcomingOpened] = useState(tab === Route.UPCOMING);
+	const [upcomingOpened, setUpcomingOpened] = useState(tab === Route.UPCOMING || wide);
 
 	// Bottom tab bar / links ask for a tab through params — consume them so a repeat works
 	const requested = route.params?.screen;
@@ -114,8 +129,8 @@ export default function HomeScreen() {
 	}, [requested, navigation]);
 
 	useEffect(() => {
-		if (tab === Route.UPCOMING) setUpcomingOpened(true);
-	}, [tab]);
+		if (tab === Route.UPCOMING || wide) setUpcomingOpened(true);
+	}, [tab, wide]);
 
 	// Mirror for the pan worklet — a gesture rebuilt mid-drag would cut the drag off
 	const upcomingMounted = useSharedValue(upcomingOpened);
@@ -152,8 +167,17 @@ export default function HomeScreen() {
 	const settle = useSharedValue(index * width);
 	// translationX at activation — the pan only starts after its claim distance, else the row jumps
 	const grab = useSharedValue(0);
+	const placedW = useRef(width);
 	useEffect(() => {
 		const to = index * width;
+		// Folded, unfolded or turned: straight to its new place
+		if (placedW.current !== width) {
+			placedW.current = width;
+			dragging.value = false;
+			settle.value = to;
+			pos.value = to;
+			return;
+		}
 		if (dragging.value || settle.value === to) return;
 		settle.value = to;
 		pos.value = withTiming(to, { duration: SLIDE_MS });
@@ -161,8 +185,8 @@ export default function HomeScreen() {
 
 	// Back from background the row can come back at Watch List while `tab` still says Upcoming
 	// (view restored / gesture cut off mid-drag) — snap it back to the tab state
-	const target = useRef(index * width);
-	target.current = index * width;
+	const target = useRef(index);
+	target.current = index;
 	useEffect(() => {
 		const sub = AppState.addEventListener("change", (state) => {
 			// Leaving the app puts Home back on its start tab (Settings -> Home). Done on the way out,
@@ -170,15 +194,15 @@ export default function HomeScreen() {
 			if (state === "background") {
 				const start = useAppPrefsStore.getState().prefs.homeTab;
 				if (start === Route.UPCOMING) setUpcomingOpened(true);
-				target.current = TABS.findIndex((t) => t.key === start) * width;
+				target.current = TABS.findIndex((t) => t.key === start);
 				setTab(start);
 				return;
 			}
 			if (state !== "active") return;
 			dragging.value = false;
-			indexSV.value = target.current / Math.max(1, width);
-			settle.value = target.current;
-			repaintRow(pos, target.current);
+			indexSV.value = target.current;
+			settle.value = target.current * width;
+			repaintRow(pos, target.current * width);
 		});
 		return () => sub.remove();
 	}, [pos, dragging, settle, indexSV, width]);
@@ -254,6 +278,7 @@ export default function HomeScreen() {
 	const pan = useMemo(
 		() =>
 			Gesture.Pan()
+				.enabled(!wide)
 				.manualActivation(true)
 				.onTouchesDown((e) => {
 					"worklet";
@@ -327,7 +352,7 @@ export default function HomeScreen() {
 						pos.value = withTiming(to, { duration: SLIDE_MS });
 					}
 				}),
-		[width, pos, dragging, settle, grab, upcomingMounted, indexSV, downX, downY],
+		[wide, width, pos, dragging, settle, grab, upcomingMounted, indexSV, downX, downY],
 	);
 
 	// Tab trees don't depend on HomeScreen state — keep them out of its re-renders
@@ -335,9 +360,14 @@ export default function HomeScreen() {
 	const upcoming = useMemo(() => (upcomingOpened ? <UpcomingTab /> : null), [upcomingOpened]);
 
 	const pages = useAnimatedStyle(() => ({ transform: [{ translateX: -pos.value }] }));
-	const indicator = useAnimatedStyle(() => ({
-		transform: [{ translateX: pos.value / TABS.length }],
-	}));
+	// The underline's front edge leads the page, the back one follows (glideEdges). Transforms only, as the pages
+	const tabW = windowW / TABS.length;
+	const indicator = useAnimatedStyle(() => {
+		const { start, end } = glideEdges(width > 0 ? pos.value / width : 0);
+		return {
+			transform: [{ translateX: ((start + end - 1) / 2) * tabW }, { scaleX: end - start }],
+		};
+	});
 
 	return (
 		<View style={styles.container}>
@@ -349,7 +379,7 @@ export default function HomeScreen() {
 							accessible
 							accessibilityRole="tab"
 							accessibilityLabel={t.label}
-							accessibilityState={{ selected: t.key === tab }}
+							accessibilityState={{ selected: wide || t.key === tab }}
 							onAccessibilityTap={() => applyTab(t.key)}
 						>
 							<TabLabel
@@ -357,18 +387,21 @@ export default function HomeScreen() {
 								tabIndex={i}
 								pos={pos}
 								width={width}
+								both={wide}
 								pressedTab={pressedTab}
 							/>
 						</View>
 					</GestureDetector>
 				))}
-				<Animated.View style={[styles.indicator, { width: width / TABS.length }, indicator]} />
+				<Animated.View
+					style={[styles.indicator, { width: wide ? windowW : windowW / TABS.length }, indicator]}
+				/>
 			</View>
 			<GestureDetector gesture={pan}>
 				<View style={styles.clip}>
-					<Animated.View style={[styles.pages, { width: width * TABS.length }, pages]}>
-						<View style={{ width }}>{watchlist}</View>
-						<View style={{ width }}>{upcoming}</View>
+					<Animated.View style={[styles.pages, { width: pageW * TABS.length }, pages]}>
+						<View style={[wide && styles.page, { width: pageW }]}>{watchlist}</View>
+						<View style={[wide && styles.page, { width: pageW }]}>{upcoming}</View>
 					</Animated.View>
 				</View>
 			</GestureDetector>
@@ -396,4 +429,6 @@ const styles = themedStyles(() => StyleSheet.create({
 	},
 	clip: { flex: 1, overflow: "hidden" },
 	pages: { flex: 1, flexDirection: "row" },
+	// A swiped card leaves its own page only, not over the one beside it
+	page: { overflow: "hidden" },
 }));

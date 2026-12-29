@@ -2,18 +2,18 @@ import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Timestamp } from "@react-native-firebase/firestore";
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
-import { CacheKey } from "../enums";
+import { CacheKey, HISTORY_CHANGE_KEEP_MS, HISTORY_WRITE_LEAD_MS } from "../enums";
 import { todayStr } from "../utils/todayStr";
 import { reviveTimestamps } from "../utils/trackingSync";
 
 /**
- * Previously Watched history (all titles) is fetched once a day: its first page is saved per
+ * Previously Watched history (all titles) is fetched once a day: its newest rows are saved per
  * user and restored on launch, so a cold start reads no history docs. Marks and unwatches change
  * it through the query cache (insert / remove helpers), and the hook saves every change. The
  * first launch of a new day fetches page one again (picks up other devices' history).
  *
- * Only the newest page-size rows are saved — exactly what a fresh fetch returns — so a restored
- * session matches the saved watchlist (utils/watchedHistory coldStartHistory)
+ * More rows are saved than one fetch returns (HISTORY_SAVED_ROWS), so scrolling back over them reads nothing. The list
+ * still opens on what a fresh fetch would show (utils/watchedHistory coldStartHistory): the rest waits above it
  */
 interface SavedHistory<Row> {
 	userId: string;
@@ -29,6 +29,41 @@ export interface HistoryPage<Row> {
 }
 
 type Timed = { lastWatchedAt?: { seconds: number; nanoseconds: number; toMillis?: () => number } | null };
+
+/** A mark / unwatch made on this device. `apply` must be safe on rows that already have it */
+interface LocalChange {
+	at: number;
+	apply: (rows: any[]) => any[];
+}
+const localChanges = new Map<string, LocalChange[]>();
+
+/**
+ * Keeps a change for the history loads around it: page one read before the change was written came back without
+ * it and replaced the list, so a show marked while the day's first load was still running vanished from
+ * Previously Watched until the next day. Returns the undo (the write failed)
+ */
+export function noteHistoryChange<Row>(cacheKey: CacheKey, userId: string, apply: (rows: Row[]) => Row[]): () => void {
+	const id = `${cacheKey}${userId}`;
+	const now = Date.now();
+	const change: LocalChange = { at: now, apply };
+	localChanges.set(id, [...(localChanges.get(id) ?? []).filter((c) => now - c.at < HISTORY_CHANGE_KEEP_MS), change]);
+	return () => {
+		localChanges.set(id, (localChanges.get(id) ?? []).filter((c) => c !== change));
+	};
+}
+
+/** Page one, with the changes a load begun at `startedAt` may have missed */
+export function withLocalChanges<Row>(cacheKey: CacheKey, userId: string, rows: Row[], startedAt: number): Row[] {
+	return (localChanges.get(`${cacheKey}${userId}`) ?? [])
+		.filter((c) => c.at >= startedAt - HISTORY_WRITE_LEAD_MS)
+		.reduce<Row[]>((list, c) => c.apply(list), rows);
+}
+
+/** Stops a load of older pages before a local change. Awaited: the cancel puts the list back as it was when the
+ *  load began a moment later, which took a row inserted meanwhile out again. A first load goes on (withLocalChanges) */
+export async function stopHistoryLoad(queryClient: QueryClient, queryKey: readonly unknown[]): Promise<void> {
+	if (queryClient.getQueryData(queryKey)) await queryClient.cancelQueries({ queryKey, exact: true });
+}
 
 const millis = (row: Timed) => row.lastWatchedAt?.toMillis?.() ?? 0;
 const makeTimestamp = (s: number, ns: number) => new Timestamp(s, ns);
@@ -55,6 +90,7 @@ export function useRestoredHistory<Row extends Timed, Page>(
 			return;
 		}
 		let alive = true;
+		const startedAt = Date.now();
 		AsyncStorage.getItem(id)
 			.then((raw) => {
 				if (!raw || queryClient.getQueryData(queryKey)) return;
@@ -62,7 +98,10 @@ export function useRestoredHistory<Row extends Timed, Page>(
 				if (saved.userId !== userId || saved.day !== todayStr()) return;
 				const rows = reviveTimestamps(saved.rows, makeTimestamp);
 				const last = rows[rows.length - 1];
-				const page = toPage({ rows, lastDoc: saved.hasMore && last ? last.lastWatchedAt : null });
+				const page = toPage({
+					rows: withLocalChanges(cacheKey, userId, rows, startedAt),
+					lastDoc: saved.hasMore && last ? last.lastWatchedAt : null,
+				});
 				queryClient.setQueryData<InfiniteData<Page>>(queryKey, { pages: [page], pageParams: [null] });
 			})
 			.catch(() => {})
@@ -78,14 +117,14 @@ export function useRestoredHistory<Row extends Timed, Page>(
 	return ready;
 }
 
-/** Save the newest page-size rows (what a fresh fetch would return) with today's date */
+/** Save the newest `maxRows` rows with today's date */
 export function useSaveHistory<Row extends Timed>(
 	cacheKey: CacheKey,
 	userId: string | undefined,
 	enabled: boolean,
 	rows: Row[] | undefined,
 	hasNextPage: boolean,
-	pageSize: number,
+	maxRows: number,
 ) {
 	useEffect(() => {
 		if (!enabled || !userId || !rows) return;
@@ -94,9 +133,9 @@ export function useSaveHistory<Row extends Timed>(
 			userId,
 			day: todayStr(),
 			// Timestamps serialise as { seconds, nanoseconds } (+ type) — revived on restore
-			rows: newest.slice(0, pageSize),
-			hasMore: hasNextPage || newest.length > pageSize,
+			rows: newest.slice(0, maxRows),
+			hasMore: hasNextPage || newest.length > maxRows,
 		};
 		AsyncStorage.setItem(`${cacheKey}${userId}`, JSON.stringify(saved)).catch(() => {});
-	}, [cacheKey, userId, enabled, rows, hasNextPage, pageSize]);
+	}, [cacheKey, userId, enabled, rows, hasNextPage, maxRows]);
 }

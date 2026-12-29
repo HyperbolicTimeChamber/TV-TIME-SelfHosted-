@@ -9,6 +9,7 @@ import {
 	FIRESTORE_OPS_FLUSH_MS,
 	MIXPANEL_SERVER_URL,
 	LOCAL_RELEASE_CHANNEL,
+	ERROR_MESSAGE_MAX_CHARS,
 	MIXPANEL_TOKEN,
 	RELEASE_CHANNEL,
 	SIGN_UP_WINDOW_MS,
@@ -215,6 +216,15 @@ export function trackNotificationOpened(alert: string) {
 /** Screen (app) / route (web) shown */
 export function trackPageViewed(page: string) {
 	track(AnalyticsEvent.PAGE_VIEWED, { page });
+}
+
+/** An error screen came up in place of `area` (ErrorBoundary) */
+export function trackErrorScreen(area: string, error: Error) {
+	track(AnalyticsEvent.ERROR_SCREEN_SHOWN, {
+		area,
+		error_name: error.name,
+		error_message: error.message.slice(0, ERROR_MESSAGE_MAX_CHARS),
+	});
 }
 
 export interface ApiCallProps {

@@ -4,6 +4,15 @@ export function showDocId(tmdbId: number, mediaType: MediaType): string {
   return `${mediaType}_${tmdbId}`;
 }
 
+/** What a client sent as a title: both end up in a document path and a TMDB URL */
+export function isTitleRef(tmdbId: unknown, mediaType: unknown): boolean {
+  return (
+    Number.isInteger(tmdbId) &&
+    (tmdbId as number) > 0 &&
+    Object.values(MediaType).includes(mediaType as MediaType)
+  );
+}
+
 export function parseTmdbId(docId: string): {
   tmdbId: number;
   mediaType: MediaType;

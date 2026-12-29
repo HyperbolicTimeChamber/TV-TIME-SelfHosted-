@@ -18,7 +18,7 @@ export async function moveLooseExtras(db: Firestore) {
     const from = d.data() as TitleExtrasFields;
     const has = show.data() as TitleExtrasFields;
     const add: Record<string, unknown> = {};
-    for (const key of ["cast", "castTotal", "directors", "writers", "studioLogos", "creditsUpdatedAt"] as const) {
+    for (const key of ["cast", "castTotal", "directors", "writers", "studioLogos", "creditsUpdatedAt", "trailers", "trailersCheckedAt"] as const) {
       if (from[key] !== undefined && has[key] === undefined) add[key] = from[key];
     }
     const regions = Object.entries(from.watchProviders ?? {}).filter(

@@ -7,10 +7,12 @@ import { getCachedCatalogShow } from "../../../hooks/useWatchlist";
 import { deriveHistoryGridTags, type HistoryCard } from "../../../utils";
 import { MediaType } from "../../../enums";
 import type { TMDBShow } from "../../../types";
+import { useWide } from "../../../hooks/useLayout";
 import { colors, spacing, tint, themedStyles } from "../../../theme";
 
 /** Poster bottom → clear: the stats read on any poster without a hard-edged bar */
-const scrim = () => [tint(colors.background, 0), tint(colors.background, 0.78), colors.background] as const;
+const scrim = () =>
+	[tint(colors.background, 0), tint(colors.background, 0.78), colors.background] as const;
 const SCRIM_STOPS = [0, 0.38, 1] as const;
 
 /**
@@ -29,6 +31,8 @@ function HistoryGridCard({
 	onPress: () => void;
 	onAddToList: () => void;
 }>) {
+	// Four across on an open foldable: narrower than a phone's two
+	const wide = useWide();
 	const isMovie = card.mediaType === MediaType.MOVIE;
 	const show = useMemo((): TMDBShow => {
 		const catalog = getCachedCatalogShow(card.tmdbId, card.mediaType);
@@ -47,8 +51,8 @@ function HistoryGridCard({
 	}, [card, isMovie]);
 	const tags = useMemo(() => deriveHistoryGridTags(card), [card]);
 	const stats = [
-		card.lastWatched ? { label: "LAST WATCHED", value: card.lastWatched } : null,
-		card.timeSpent ? { label: "TIME SPENT", value: card.timeSpent } : null,
+		card.lastWatched ? { label: wide ? "WATCHED" : "LAST WATCHED", value: card.lastWatched } : null,
+		card.timeSpent ? { label: wide ? "SPENT" : "TIME SPENT", value: card.timeSpent } : null,
 	].filter((s): s is { label: string; value: string } => s !== null);
 	return (
 		<SearchCard
@@ -79,7 +83,7 @@ function HistoryGridCard({
 									<Text style={styles.statLabel} numberOfLines={1}>
 										{s.label}
 									</Text>
-									<Text style={styles.statValue} numberOfLines={1}>
+									<Text style={[styles.statValue, wide && styles.statValueSmall]} numberOfLines={1}>
 										{s.value}
 									</Text>
 								</View>
@@ -121,6 +125,7 @@ const styles = themedStyles(() => StyleSheet.create({
 		fontWeight: "700",
 		letterSpacing: 0.8,
 	},
+	statValueSmall: { fontSize: 14, lineHeight: 17 },
 	statValue: {
 		color: tint(colors.text, 0.95),
 		fontSize: 17,

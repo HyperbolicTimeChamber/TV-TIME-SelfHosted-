@@ -52,6 +52,8 @@ export interface TMDBShowDetail {
   credits?: {
     crew: Array<{ job: string; department: string; name: string }>;
   };
+  original_language?: string;
+  videos?: { results?: TmdbVideo[] };
   images?: { logos?: TMDBLogo[] };
   /** append_to_response=keywords — TV lists them under results, movies under keywords */
   keywords?: { results?: TMDBKeyword[]; keywords?: TMDBKeyword[] };
@@ -61,6 +63,16 @@ export interface TMDBShowDetail {
   /** Studios: TV networks (HBO, Disney+) and production companies — the Studio filter */
   networks?: Array<{ id: number; name: string }>;
   production_companies?: Array<{ id: number; name: string }>;
+}
+
+export interface TmdbVideo {
+  key: string;
+  name: string;
+  site: string;
+  type: string;
+  iso_639_1?: string | null;
+  official?: boolean;
+  published_at?: string;
 }
 
 export interface TMDBKeyword {
@@ -175,11 +187,24 @@ export interface SubjectLink {
   homepage?: string | null;
 }
 
+/** A YouTube trailer: `key` is the video's id */
+export interface StoredTrailer {
+  key: string;
+  name: string;
+}
+
+/** Trailers on a catalog doc (or a titleExtras/ doc): best first, empty = TMDB had none then */
+export interface TrailerFields {
+  trailers?: StoredTrailer[];
+  /** ms epoch */
+  trailersCheckedAt?: number;
+}
+
 /**
  * Info page extras on a catalog doc (or a titleExtras/ doc), with WatchProvidersFields. Empty
  * lists are stored too, so nothing is asked of TMDB twice
  */
-export interface TitleExtrasFields extends WatchProvidersFields {
+export interface TitleExtrasFields extends WatchProvidersFields, TrailerFields {
   /** Featured: a movie's leads / a show's regulars */
   cast?: StoredCastMember[];
   /** Everyone in the full cast (titleCredits/) */
@@ -206,6 +231,8 @@ export interface TitleExtras {
   writers: StoredCrewMember[];
   studios: StoredStudio[];
   providers: RegionWatchProviders;
+  trailers: StoredTrailer[];
+  trailersCheckedAt: number;
 }
 
 export interface TitleExtrasRequest {
@@ -236,7 +263,7 @@ export interface WatchProvidersRequest {
   region: string;
 }
 
-export interface CatalogShow {
+export interface CatalogShow extends TrailerFields {
   tmdbId: number;
   mediaType: MediaType;
   title: string;

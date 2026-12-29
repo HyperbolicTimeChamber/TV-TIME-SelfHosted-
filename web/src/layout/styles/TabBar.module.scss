@@ -6,6 +6,8 @@
 	right: 0;
 	bottom: 0;
 	z-index: 50;
+	--indicator-top: 0px;
+	--indicator-size: 3px;
 	display: flex;
 	background: var(--bg);
 	border-top: 0.5px solid var(--border);
@@ -40,11 +42,8 @@
 }
 
 .indicator {
+	/* Place and size: usePillGlide */
 	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
-	height: 3px;
 	border-radius: 1.5px;
 	background: var(--primary);
 }
@@ -76,15 +75,6 @@
 		flex: none;
 		padding: 12px 0;
 		gap: 4px;
-	}
-
-	.indicator {
-		top: 8px;
-		bottom: 8px;
-		left: 0;
-		right: auto;
-		width: 3px;
-		height: auto;
 	}
 
 	.label {

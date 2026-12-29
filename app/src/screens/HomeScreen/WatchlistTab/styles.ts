@@ -1,5 +1,6 @@
 import { StyleSheet } from "react-native";
 import { colors, spacing, themedStyles } from "../../../theme";
+import { HISTORY_ROOM } from "../../../utils/historyScroll";
 
 export const styles = themedStyles(() => StyleSheet.create({
 	list: {
@@ -7,7 +8,9 @@ export const styles = themedStyles(() => StyleSheet.create({
 		backgroundColor: colors.background,
 	},
 	listContent: {
-		paddingVertical: spacing.sm,
+		// Room above the first row for the spinner (utils/historyScroll)
+		paddingTop: HISTORY_ROOM + spacing.sm,
+		paddingBottom: spacing.sm,
 	},
 	center: {
 		flex: 1,

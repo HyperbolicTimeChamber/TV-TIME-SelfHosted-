@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "antd";
+import { useReducedMotion } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import {
+	upcomingRowKey,
 	useUpcomingScreen,
 	type ListItem,
 } from "@app/screens/HomeScreen/UpcomingTab/useUpcomingScreen";
@@ -15,7 +17,9 @@ import { upcomingDirector, upcomingRuntime } from "@app/hooks/useUpcomingEpisode
 import { formatRuntime } from "@app/utils/customLists";
 import EpisodeDetailModal from "../../components/EpisodeDetailModal";
 import ShowDrawer from "../../components/ShowDrawer";
+import TrackedEpisodeInfo from "../CalendarScreen/TrackedEpisodeInfo";
 import LoadingScreen from "../../components/LoadingScreen";
+import JumpPill from "../../components/JumpPill";
 import HomeEmpty, { UPCOMING_EMPTY_ART } from "./HomeEmpty";
 import { showPath } from "../../routes/paths";
 import card from "../../components/styles/ShowCard.module.scss";
@@ -119,6 +123,18 @@ export default function UpcomingTab() {
 		requestAnimationFrame(() => todayRef.current?.scrollIntoView({ block: "start" }));
 	}, [u.isLoading, u.listData.length]);
 
+	// Scrolled more than a screen up into past days: a button back to where the list opens (app)
+	const [farUp, setFarUp] = useState(false);
+	const reduceMotion = useReducedMotion();
+	useEffect(() => {
+		const onScroll = () => {
+			const top = todayRef.current?.getBoundingClientRect().top;
+			setFarUp(scrolled.current && top !== undefined && top > window.innerHeight);
+		};
+		window.addEventListener("scroll", onScroll, { passive: true });
+		return () => window.removeEventListener("scroll", onScroll);
+	}, []);
+
 	if (u.isLoading)
 		return <LoadingScreen label="Predicting Your Future..." hint="This may take a moment" />;
 	if (u.error) {
@@ -155,7 +171,7 @@ export default function UpcomingTab() {
 						const isFirstUpcoming = item.date === firstUpcomingDate?.date;
 						return (
 							<div
-								key={`header_${item.date}`}
+								key={upcomingRowKey(item)}
 								className={styles.sectionHeader}
 								ref={isFirstUpcoming ? todayRef : undefined}
 							>
@@ -170,7 +186,7 @@ export default function UpcomingTab() {
 					const ep = item.episode;
 					return (
 						<UpcomingRow
-							key={`ep_${ep.tmdbShowId}_S${ep.season}E${ep.episode}`}
+							key={upcomingRowKey(item)}
 							episode={ep}
 							onPress={u.handleEpisodePress}
 							onTitlePress={u.handleTitlePress}
@@ -179,8 +195,26 @@ export default function UpcomingTab() {
 				})}
 			</div>
 			{nothingUpcoming ? emptyState : <div className="min-h-[60dvh]" />}
+			<JumpPill
+				visible={farUp}
+				label={firstUpcomingDate?.date === today ? "Today" : "Upcoming"}
+				onClick={() =>
+					todayRef.current?.scrollIntoView({
+						block: "start",
+						behavior: reduceMotion ? "auto" : "smooth",
+					})
+				}
+			/>
 
-			{u.epModalData && (
+			{u.trackedInfo && (
+				<TrackedEpisodeInfo
+					episode={u.trackedInfo}
+					onUnavailable={u.handleTrackedUnavailable}
+					onShowPress={u.handleEpModalShowPress}
+					onClose={u.closeEpModal}
+				/>
+			)}
+			{u.epModalData && !u.trackedInfo && (
 				<EpisodeDetailModal
 					visible={u.epModalVisible}
 					tmdbId={u.epModalData.tmdbId}
@@ -197,10 +231,7 @@ export default function UpcomingTab() {
 					onUnmarkWatched={async () => {}}
 					onLoadEpisodeDetails={u.handleLoadEpisodeDetails}
 					onShowPress={u.handleEpModalShowPress}
-					onClose={() => {
-						u.setEpModalVisible(false);
-						u.setEpModalData(null);
-					}}
+					onClose={u.closeEpModal}
 				/>
 			)}
 			<ShowDrawer

@@ -1,21 +1,21 @@
 import { StyleSheet } from "react-native";
 import { colors, spacing, typography, themedStyles } from "../../../theme";
-import { CARD_WIDTH, CARD_HEIGHT, CARD_GAP, IMAGE_HEIGHT, META_OVERLAP } from "./constants";
+import { CARD_GAP, IMAGE_HEIGHT, META_OVERLAP } from "./constants";
 
 export const styles = themedStyles(() => StyleSheet.create({
+	root: { flex: 1 },
+	carousel: { width: "100%" },
+	backdrop: { backgroundColor: colors.overlayMedium },
 	modalOverlay: {
 		flex: 1,
-		backgroundColor: colors.overlayMedium,
 		justifyContent: "center",
 		alignItems: "center",
 	},
+	// Widths and heights: useCarouselSize
 	cardWrapper: {
-		width: CARD_WIDTH,
 		marginRight: CARD_GAP,
 	},
 	cardContent: {
-		width: CARD_WIDTH,
-		height: CARD_HEIGHT,
 		backgroundColor: colors.background,
 		borderRadius: 12,
 		overflow: "hidden",
