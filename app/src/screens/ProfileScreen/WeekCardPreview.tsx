@@ -3,8 +3,9 @@ import { DigestLayout } from "../../enums";
 import { colors, spacing, themedStyles } from "../../theme";
 
 const POSTER = { width: 26, height: 39 } as const;
-/** Places a day's capsule spans, in order: the first day has two titles */
-const STRIP_DAYS = [2, 1, 1, 1];
+const PEEK = 5;
+/** Posters piled up for each day */
+const STRIP_DAYS = [3, 1, 2, 1, 1];
 /** Covers in each day's row */
 const LIST_DAYS = [2, 1, 1];
 
@@ -15,14 +16,12 @@ export default function WeekCardPreview({ layout }: Readonly<{ layout: DigestLay
 			<View style={styles.title} />
 			{layout === DigestLayout.STRIP ? (
 				<View style={styles.strip}>
-					{STRIP_DAYS.map((places, day) => (
-						<View key={day} style={{ flex: places }}>
+					{STRIP_DAYS.map((posters, day) => (
+						<View key={day} style={styles.column}>
 							<View style={[styles.capsule, day === 0 && styles.first]} />
-							<View style={styles.tiles}>
-								{Array.from({ length: places }, (_, i) => (
-									<View key={i} style={styles.tile}>
-										<View style={styles.poster} />
-									</View>
+							<View style={{ width: POSTER.width + PEEK * (posters - 1), height: POSTER.height }}>
+								{Array.from({ length: posters }, (_, i) => (
+									<View key={i} style={[styles.poster, { left: i * PEEK, top: i * 3, bottom: i * 3, zIndex: posters - i }]} />
 								))}
 							</View>
 						</View>
@@ -59,11 +58,17 @@ const styles = themedStyles(() =>
 		},
 		title: { width: 92, height: 8, borderRadius: 4, backgroundColor: colors.text, opacity: 0.8, marginBottom: spacing.sm },
 		strip: { flexDirection: "row", marginTop: spacing.xs },
-		capsule: { height: 9, marginHorizontal: 3, borderRadius: 5, backgroundColor: colors.textMuted, opacity: 0.45 },
+		column: { flex: 1, alignItems: "center" },
+		capsule: { height: 9, alignSelf: "stretch", marginHorizontal: 3, marginBottom: spacing.xs + 1, borderRadius: 5, backgroundColor: colors.textMuted, opacity: 0.45 },
 		first: { backgroundColor: colors.primary, opacity: 1 },
-		tiles: { flexDirection: "row", marginTop: spacing.xs + 1 },
-		tile: { flex: 1, alignItems: "center" },
-		poster: { ...POSTER, borderRadius: 4, backgroundColor: colors.textMuted },
+		poster: {
+			position: "absolute",
+			width: POSTER.width,
+			borderRadius: 4,
+			borderRightWidth: 1,
+			borderColor: colors.surfaceLight,
+			backgroundColor: colors.textMuted,
+		},
 		row: { flexDirection: "row", alignItems: "center", marginTop: spacing.xs },
 		date: { width: 14, height: 14, borderRadius: 4, backgroundColor: colors.primary, marginRight: spacing.sm },
 		fan: { width: 28, height: 20 },

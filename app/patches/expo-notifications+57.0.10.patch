@@ -511,10 +511,10 @@ index 0000000..341e9a3
 +}
 diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomWeekCard.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomWeekCard.kt
 new file mode 100644
-index 0000000..b2df3c4
+index 0000000..24eaab6
 --- /dev/null
 +++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomWeekCard.kt
-@@ -0,0 +1,213 @@
+@@ -0,0 +1,236 @@
 +package expo.modules.notifications.notifications.presentation.builders
 +
 +import android.content.Context
@@ -529,6 +529,7 @@ index 0000000..b2df3c4
 +import android.text.StaticLayout
 +import android.text.TextPaint
 +import android.text.TextUtils
++import android.util.TypedValue
 +import android.view.View
 +import android.widget.RemoteViews
 +import androidx.core.app.NotificationCompat
@@ -545,29 +546,34 @@ index 0000000..b2df3c4
 +/**
 + * PATCH(watchloom): the weekly digest's card ("Your Week Ahead"), from the JSON in `week` (app/src/utils/weekAhead.ts):
 + *
-+ *  - `strip`: posters side by side; a day's name sits in a capsule as wide as all its posters
++ *  - `strip`: a column per day: its name in a capsule, its posters piled up
 + *  - `days`: a row per day, its covers fanned out
 + *
 + * What doesn't fit is counted ("+3 more"). A poster that can't be downloaded becomes a plain cover with the title on it.
 + * Same height budget as WatchloomAlertCards (256dp); malformed data → false, and the caller's plain styles
 + */
 +object WatchloomWeekCard {
-+  /** Places in the strip (WEEK_STRIP_TILES) */
-+  private const val TILES = 5
++  /** Columns of the strip (WEEK_STRIP_DAYS) */
++  private const val COLUMNS = 5
 +  private const val MAX_DAYS = 3
 +  private const val COVERS = 3
-+  /** The strip's day groups: one layout per number of places, RemoteViews can't set a weight */
-+  private val GROUPS = intArrayOf(
-+    R.layout.watchloom_week_group_1,
-+    R.layout.watchloom_week_group_2,
-+    R.layout.watchloom_week_group_3,
-+    R.layout.watchloom_week_group_4,
-+    R.layout.watchloom_week_group_5,
++  /** The strip's posters, and how far each one behind another looks out: three fill a column of the narrowest phones */
++  private const val POSTER_W = 48f
++  private const val POSTER_H = 72f
++  private const val PEEK = 7f
++
++  class Tile(val name: String, val poster: String)
++
++  class Day(
++    val day: String,
++    val date: String,
++    val tiles: List<Tile>,
++    val code: String,
++    val special: Boolean,
++    val names: String,
++    val detail: String,
++    val count: Int,
 +  )
-+
-+  class Tile(val name: String, val code: String, val special: Boolean, val poster: String)
-+
-+  class Day(val day: String, val date: String, val tiles: List<Tile>, val names: String, val detail: String, val count: Int)
 +
 +  class Week(val strip: Boolean, val days: List<Day>, val total: Int)
 +
@@ -575,9 +581,18 @@ index 0000000..b2df3c4
 +    val json = JSONObject(data.optString("week", "").ifEmpty { return null })
 +    val days = json.getJSONArray("days").objects().map { day ->
 +      val tiles = day.getJSONArray("tiles").objects().map {
-+        Tile(it.optString("name"), it.optString("code"), it.optBoolean("special"), it.optString("poster"))
++        Tile(it.optString("name"), it.optString("poster"))
 +      }
-+      Day(day.getString("day"), day.getString("date"), tiles, day.optString("names"), day.optString("detail"), max(day.optInt("count"), tiles.size))
++      Day(
++        day.getString("day"),
++        day.getString("date"),
++        tiles,
++        day.optString("code"),
++        day.optBoolean("special"),
++        day.optString("names"),
++        day.optString("detail"),
++        max(day.optInt("count"), tiles.size),
++      )
 +    }.filter { it.tiles.isNotEmpty() }
 +    if (days.isEmpty()) null else Week(json.optString("layout") != "days", days, json.optInt("total"))
 +  }.getOrNull()
@@ -607,49 +622,34 @@ index 0000000..b2df3c4
 +      // Large system text: the posters need the room more than the count does
 +      setViewVisibility(R.id.watchloom_text, if (fontScale(context) > 1.15f) View.GONE else View.VISIBLE)
 +      removeAllViews(R.id.watchloom_week)
-+      var room = TILES
-+      val more = week.total - week.days.sumOf { it.tiles.size }
-+      week.days.forEachIndexed { i, day ->
-+        val last = i == week.days.lastIndex
-+        // Everything left out is on this very day: the "+N" stands under its name too
-+        val joins = last && more > 0 && day.count - day.tiles.size == more
-+        val places = min(day.tiles.size + if (joins) 1 else 0, room)
-+        if (places < 1) return@forEachIndexed
-+        room -= places
-+        val group = group(context, day.day, places, i == 0)
-+        for (tile in day.tiles.take(places)) group.addView(R.id.watchloom_week_tiles, tile(context, tile, posters[tile.poster]))
-+        if (joins) group.addView(R.id.watchloom_week_tiles, moreTile(context, more))
-+        addView(R.id.watchloom_week, group)
-+        if (last && more > 0 && !joins && room > 0) {
-+          val rest = group(context, if (day.count > day.tiles.size) "More" else "Later", 1, false)
-+          rest.addView(R.id.watchloom_week_tiles, moreTile(context, more))
-+          addView(R.id.watchloom_week, rest)
-+        }
++      val fits = if (week.days.size > COLUMNS) COLUMNS - 1 else COLUMNS
++      val days = week.days.take(fits)
++      val more = week.total - days.sumOf { it.count }
++      days.forEachIndexed { i, day ->
++        val covers = day.tiles.take(COVERS).map { posters[it.poster] ?: cover(it.name, 13f) }
++        val column = column(context, day.day, pile(context, covers), day.names, day.code, i == 0)
++        if (day.special) column.setTextColor(R.id.watchloom_week_code, context.getColor(R.color.watchloom_week_special))
++        addView(R.id.watchloom_week, column)
++      }
++      if (more > 0 && days.size < COLUMNS) {
++        addView(R.id.watchloom_week, column(context, "Later", pile(context, listOf(cover("+$more", 30f))), "$more more", "", false))
 +      }
 +    }
 +
-+  private fun group(context: Context, name: String, places: Int, first: Boolean) =
-+    RemoteViews(context.packageName, GROUPS[places - 1]).apply {
++  private fun column(context: Context, name: String, posters: Bitmap, words: String, code: String, first: Boolean) =
++    RemoteViews(context.packageName, R.layout.watchloom_week_column).apply {
 +      setTextViewText(R.id.watchloom_week_day, name)
 +      if (first) {
 +        setInt(R.id.watchloom_week_day, "setBackgroundResource", R.drawable.watchloom_week_day_first)
 +        setTextColor(R.id.watchloom_week_day, 0xFFFFFFFF.toInt())
 +      }
-+    }
-+
-+  private fun tile(context: Context, tile: Tile, poster: Bitmap?) =
-+    RemoteViews(context.packageName, R.layout.watchloom_week_tile).apply {
-+      setImageViewBitmap(R.id.watchloom_week_poster, WatchloomAlertCards.thumb(context, poster ?: cover(tile.name, 13f), 56f, 84f, 7f))
-+      setContentDescription(R.id.watchloom_week_poster, tile.name)
-+      setTextViewText(R.id.watchloom_week_code, tile.code)
-+      if (tile.special) setTextColor(R.id.watchloom_week_code, context.getColor(R.color.watchloom_week_special))
-+    }
-+
-+  private fun moreTile(context: Context, more: Int) =
-+    RemoteViews(context.packageName, R.layout.watchloom_week_tile).apply {
-+      setImageViewBitmap(R.id.watchloom_week_poster, WatchloomAlertCards.thumb(context, cover("+$more", 30f), 56f, 84f, 7f))
-+      setContentDescription(R.id.watchloom_week_poster, "$more more")
-+      setTextViewText(R.id.watchloom_week_code, "")
++      setImageViewBitmap(R.id.watchloom_week_poster, posters)
++      setContentDescription(R.id.watchloom_week_poster, words)
++      setTextViewText(R.id.watchloom_week_code, code)
++      // Large system text: these stop growing at what fits a column ("4 episodes")
++      val size = 11f * min(fontScale(context), 1.15f)
++      setTextViewTextSize(R.id.watchloom_week_day, TypedValue.COMPLEX_UNIT_DIP, size)
++      setTextViewTextSize(R.id.watchloom_week_code, TypedValue.COMPLEX_UNIT_DIP, size)
 +    }
 +
 +  // ---- day list ------------------------------------------------------------------------------------
@@ -701,6 +701,29 @@ index 0000000..b2df3c4
 +      if (i < covers.lastIndex) canvas.drawRoundRect(RectF(left, 0f, left + w + 2 * d, h), radius, radius, clear)
 +      // Drawn by pixels: canvas and cover have the screen's density
 +      canvas.drawBitmap(WatchloomAlertCards.thumb(context, covers[i], wDp, hDp, 5f), left, 0f, null)
++    }
++    return out
++  }
++
++  /** A day's posters as a pile: the first in front, the others looking out at its right, each a little lower than the last */
++  private fun pile(context: Context, covers: List<Bitmap>): Bitmap {
++    val d = context.resources.displayMetrics.density
++    val radius = 7f * d
++    val out = Bitmap.createBitmap(((POSTER_W + PEEK * (covers.size - 1)) * d).roundToInt(), (POSTER_H * d).roundToInt(), Bitmap.Config.ARGB_8888)
++    out.density = context.resources.displayMetrics.densityDpi
++    val canvas = Canvas(out)
++    val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
++    for (i in covers.indices.reversed()) {
++      val inset = i * 5f
++      val left = i * PEEK * d
++      val card = WatchloomAlertCards.thumb(context, covers[i], POSTER_W, POSTER_H - inset * 2, 7f)
++      val top = (out.height - card.height) / 2f
++      // A thin gap between it and the one behind
++      if (i < covers.lastIndex) {
++        val gap = 1.5f * d
++        canvas.drawRoundRect(RectF(left, top - gap, left + card.width + gap, top + card.height + gap), radius + gap, radius + gap, clear)
++      }
++      canvas.drawBitmap(card, left, top, null)
 +    }
 +    return out
 +  }
@@ -1061,6 +1084,51 @@ index 0000000..a8e84d2
 +        android:alpha="0.7"
 +        android:maxLines="1" />
 +</LinearLayout>
+diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_column.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_column.xml
+new file mode 100644
+index 0000000..ebd5047
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_column.xml
+@@ -0,0 +1,39 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): one day of the poster strip: its name, its posters piled up, what is out -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="0dp"
++    android:layout_height="wrap_content"
++    android:layout_weight="1"
++    android:orientation="vertical">
++
++    <TextView
++        android:id="@+id/watchloom_week_day"
++        style="@style/TextAppearance.Compat.Notification"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="2dp"
++        android:layout_marginEnd="2dp"
++        android:background="@drawable/watchloom_week_day"
++        android:gravity="center"
++        android:maxLines="1"
++        android:textSize="11sp"
++        android:textStyle="bold" />
++
++    <ImageView
++        android:id="@+id/watchloom_week_poster"
++        android:layout_width="match_parent"
++        android:layout_height="72dp"
++        android:layout_marginTop="6dp"
++        android:scaleType="fitCenter" />
++
++    <TextView
++        android:id="@+id/watchloom_week_code"
++        style="@style/TextAppearance.Compat.Notification"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="2dp"
++        android:ellipsize="end"
++        android:gravity="center"
++        android:maxLines="1"
++        android:textSize="11sp" />
++</LinearLayout>
 diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_day_row.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_day_row.xml
 new file mode 100644
 index 0000000..fda6020
@@ -1180,189 +1248,14 @@ index 0000000..b1bde50
 +        android:layout_height="wrap_content"
 +        android:orientation="vertical" />
 +</LinearLayout>
-diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_1.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_1.xml
-new file mode 100644
-index 0000000..f0d3bec
---- /dev/null
-+++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_1.xml
-@@ -0,0 +1,29 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!-- PATCH(watchloom): one day of the poster strip, 1 of its places wide (RemoteViews can't set a weight) -->
-+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:layout_width="0dp"
-+    android:layout_height="wrap_content"
-+    android:layout_weight="1"
-+    android:orientation="vertical">
-+
-+    <TextView
-+        android:id="@+id/watchloom_week_day"
-+        style="@style/TextAppearance.Compat.Notification"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginStart="2dp"
-+        android:layout_marginEnd="2dp"
-+        android:background="@drawable/watchloom_week_day"
-+        android:gravity="center"
-+        android:maxLines="1"
-+        android:textSize="11sp"
-+        android:textStyle="bold" />
-+
-+    <LinearLayout
-+        android:id="@+id/watchloom_week_tiles"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginTop="4dp"
-+        android:baselineAligned="false"
-+        android:orientation="horizontal" />
-+</LinearLayout>
-diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_2.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_2.xml
-new file mode 100644
-index 0000000..59db740
---- /dev/null
-+++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_2.xml
-@@ -0,0 +1,29 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!-- PATCH(watchloom): one day of the poster strip, 2 of its places wide (RemoteViews can't set a weight) -->
-+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:layout_width="0dp"
-+    android:layout_height="wrap_content"
-+    android:layout_weight="2"
-+    android:orientation="vertical">
-+
-+    <TextView
-+        android:id="@+id/watchloom_week_day"
-+        style="@style/TextAppearance.Compat.Notification"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginStart="2dp"
-+        android:layout_marginEnd="2dp"
-+        android:background="@drawable/watchloom_week_day"
-+        android:gravity="center"
-+        android:maxLines="1"
-+        android:textSize="11sp"
-+        android:textStyle="bold" />
-+
-+    <LinearLayout
-+        android:id="@+id/watchloom_week_tiles"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginTop="4dp"
-+        android:baselineAligned="false"
-+        android:orientation="horizontal" />
-+</LinearLayout>
-diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_3.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_3.xml
-new file mode 100644
-index 0000000..fe357d0
---- /dev/null
-+++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_3.xml
-@@ -0,0 +1,29 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!-- PATCH(watchloom): one day of the poster strip, 3 of its places wide (RemoteViews can't set a weight) -->
-+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:layout_width="0dp"
-+    android:layout_height="wrap_content"
-+    android:layout_weight="3"
-+    android:orientation="vertical">
-+
-+    <TextView
-+        android:id="@+id/watchloom_week_day"
-+        style="@style/TextAppearance.Compat.Notification"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginStart="2dp"
-+        android:layout_marginEnd="2dp"
-+        android:background="@drawable/watchloom_week_day"
-+        android:gravity="center"
-+        android:maxLines="1"
-+        android:textSize="11sp"
-+        android:textStyle="bold" />
-+
-+    <LinearLayout
-+        android:id="@+id/watchloom_week_tiles"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginTop="4dp"
-+        android:baselineAligned="false"
-+        android:orientation="horizontal" />
-+</LinearLayout>
-diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_4.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_4.xml
-new file mode 100644
-index 0000000..7673b41
---- /dev/null
-+++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_4.xml
-@@ -0,0 +1,29 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!-- PATCH(watchloom): one day of the poster strip, 4 of its places wide (RemoteViews can't set a weight) -->
-+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:layout_width="0dp"
-+    android:layout_height="wrap_content"
-+    android:layout_weight="4"
-+    android:orientation="vertical">
-+
-+    <TextView
-+        android:id="@+id/watchloom_week_day"
-+        style="@style/TextAppearance.Compat.Notification"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginStart="2dp"
-+        android:layout_marginEnd="2dp"
-+        android:background="@drawable/watchloom_week_day"
-+        android:gravity="center"
-+        android:maxLines="1"
-+        android:textSize="11sp"
-+        android:textStyle="bold" />
-+
-+    <LinearLayout
-+        android:id="@+id/watchloom_week_tiles"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginTop="4dp"
-+        android:baselineAligned="false"
-+        android:orientation="horizontal" />
-+</LinearLayout>
-diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_5.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_5.xml
-new file mode 100644
-index 0000000..d2e02af
---- /dev/null
-+++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_group_5.xml
-@@ -0,0 +1,29 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!-- PATCH(watchloom): one day of the poster strip, 5 of its places wide (RemoteViews can't set a weight) -->
-+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:layout_width="0dp"
-+    android:layout_height="wrap_content"
-+    android:layout_weight="5"
-+    android:orientation="vertical">
-+
-+    <TextView
-+        android:id="@+id/watchloom_week_day"
-+        style="@style/TextAppearance.Compat.Notification"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginStart="2dp"
-+        android:layout_marginEnd="2dp"
-+        android:background="@drawable/watchloom_week_day"
-+        android:gravity="center"
-+        android:maxLines="1"
-+        android:textSize="11sp"
-+        android:textStyle="bold" />
-+
-+    <LinearLayout
-+        android:id="@+id/watchloom_week_tiles"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginTop="4dp"
-+        android:baselineAligned="false"
-+        android:orientation="horizontal" />
-+</LinearLayout>
 diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_strip.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_strip.xml
 new file mode 100644
-index 0000000..ac80c95
+index 0000000..f6b6e86
 --- /dev/null
 +++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_strip.xml
 @@ -0,0 +1,32 @@
 +<?xml version="1.0" encoding="utf-8"?>
-+<!-- PATCH(watchloom): weekly digest as a poster strip: five places wide, a group per day -->
++<!-- PATCH(watchloom): weekly digest as a poster strip: five columns, a day each -->
 +<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
 +    android:layout_width="match_parent"
 +    android:layout_height="wrap_content"
@@ -1392,37 +1285,6 @@ index 0000000..ac80c95
 +        android:baselineAligned="false"
 +        android:orientation="horizontal"
 +        android:weightSum="5" />
-+</LinearLayout>
-diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_tile.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_tile.xml
-new file mode 100644
-index 0000000..2e80329
---- /dev/null
-+++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_tile.xml
-@@ -0,0 +1,25 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!-- PATCH(watchloom): one title of the poster strip -->
-+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:layout_width="0dp"
-+    android:layout_height="wrap_content"
-+    android:layout_weight="1"
-+    android:orientation="vertical">
-+
-+    <ImageView
-+        android:id="@+id/watchloom_week_poster"
-+        android:layout_width="match_parent"
-+        android:layout_height="84dp"
-+        android:scaleType="fitCenter" />
-+
-+    <TextView
-+        android:id="@+id/watchloom_week_code"
-+        style="@style/TextAppearance.Compat.Notification"
-+        android:layout_width="match_parent"
-+        android:layout_height="wrap_content"
-+        android:layout_marginTop="2dp"
-+        android:ellipsize="end"
-+        android:gravity="center"
-+        android:maxLines="1"
-+        android:textSize="11sp" />
 +</LinearLayout>
 diff --git a/node_modules/expo-notifications/android/src/main/res/values-night/watchloom_colors.xml b/node_modules/expo-notifications/android/src/main/res/values-night/watchloom_colors.xml
 new file mode 100644

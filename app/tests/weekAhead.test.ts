@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DigestLayout, WEEK_STRIP_TILES } from "../src/enums";
+import { DigestLayout, WEEK_STRIP_DAYS } from "../src/enums";
 import { parseNotifyPrefs } from "../src/utils/notifyConfig";
 import { weekAhead, type WeekEntry } from "../src/utils/weekAhead";
 
@@ -18,12 +18,14 @@ const out = (title: string, inDays: number, season?: number, episode?: number, m
 const strip = (entries: WeekEntry[]) => weekAhead(entries, DigestLayout.STRIP, NOW).card;
 const list = (entries: WeekEntry[]) => weekAhead(entries, DigestLayout.DAYS, NOW).card;
 
-test("a show's episodes of one day are one tile; a premiere, a finale and a movie say so", () => {
-	const codes = (entries: WeekEntry[]) => strip(entries).days.flatMap((d) => d.tiles.map((t) => t.code));
+test("under a day's posters: its episode, or how many; a premiere, a finale and a movie say so", () => {
+	const codes = (entries: WeekEntry[]) => strip(entries).days.map((d) => d.code);
 	assert.deepEqual(codes([out("A", 1, 2, 4)]), ["S2 E4"]);
 	assert.deepEqual(codes([out("A", 1, 2, 5), out("A", 1, 2, 4), out("A", 1, 2, 6)]), ["S2 E4–6"]);
 	assert.deepEqual(codes([out("A", 1, 2, 4), out("A", 1, 2, 7)]), ["2 episodes"]);
 	assert.deepEqual(codes([out("A", 1, 1, 1), out("B", 2, 3, 8, { last: true }), out("C", 3)]), ["Premiere", "Finale", "Movie"]);
+	assert.deepEqual(codes([out("A", 1, 1, 1), out("B", 1, 2, 3), out("B", 1, 2, 4)]), ["3 episodes"]);
+	assert.deepEqual(codes(Array.from({ length: 12 }, (_, i) => out(`T${i}`, 1, 1, 2))), ["12 eps"]);
 	// A one-episode season is a premiere; episode 1 of the specials isn't
 	assert.deepEqual(codes([out("A", 1, 4, 1, { last: true }), out("B", 2, 0, 1)]), ["Premiere", "S0 E1"]);
 });
@@ -35,15 +37,14 @@ test("titles of one day share it, in the order they are out", () => {
 	assert.deepEqual([next.day, next.names, next.detail], ["Tue", "B", "S1 E2 · 8:00 pm"]);
 });
 
-test("the strip keeps its last place for the count once the titles don't all fit", () => {
-	const days = (n: number) => strip(Array.from({ length: n }, (_, i) => out(`T${i}`, 1 + (i % 7), 1, 2)));
-	const tiles = (n: number) => days(n).days.reduce((sum, d) => sum + d.tiles.length, 0);
-	assert.equal(tiles(WEEK_STRIP_TILES), WEEK_STRIP_TILES);
-	assert.equal(tiles(WEEK_STRIP_TILES + 1), WEEK_STRIP_TILES - 1);
-	assert.equal(days(9).total, 9);
-	// All on one day: its row of posters is cut, its count isn't
+test("the strip has a column per day, the last for the count once they don't all fit", () => {
+	const days = (n: number) => strip(Array.from({ length: n }, (_, i) => out(`T${i}`, 1 + i, 1, 2)));
+	assert.equal(days(WEEK_STRIP_DAYS).days.length, WEEK_STRIP_DAYS);
+	assert.equal(days(WEEK_STRIP_DAYS + 1).days.length, WEEK_STRIP_DAYS - 1);
+	assert.equal(days(7).total, 7);
+	// All on one day: a pile of three, and the count says the rest
 	const busy = strip(Array.from({ length: 8 }, (_, i) => out(`T${i}`, 1, 1, 2)));
-	assert.deepEqual([busy.days.length, busy.days[0].tiles.length, busy.days[0].count], [1, 4, 8]);
+	assert.deepEqual([busy.days.length, busy.days[0].tiles.length, busy.days[0].count, busy.days[0].code], [1, 3, 8, "8 episodes"]);
 });
 
 test("the day list shows three days and counts every title", () => {

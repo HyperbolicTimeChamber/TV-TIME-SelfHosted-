@@ -846,11 +846,12 @@ export const SEASON_BAR = { WATCHED: "w", NEW: "n", REST: "o" } as const;
 export const SEASON_BAR_MAX = 60;
 /** Episode rows an expanded alert has room for (Android cuts the card at 256dp) */
 export const ALERT_LIST_ROWS = 3;
-/** "Your Week Ahead", poster strip: places in the row (WatchloomWeekCard.kt TILES), the last for "+N" when they don't fit */
-export const WEEK_STRIP_TILES = 5;
-/** Its day list: days shown, and covers a day's row shows at most */
+/** "Your Week Ahead", poster strip: columns (WatchloomWeekCard.kt COLUMNS), a day each, the last for "+N" when there are more */
+export const WEEK_STRIP_DAYS = 5;
+/** Its day list: days shown */
 export const WEEK_LIST_DAYS = 3;
-export const WEEK_LIST_COVERS = 3;
+/** Covers piled up for one day at most, in both */
+export const WEEK_COVERS = 3;
 
 /** Why the alerts are being planned */
 export enum ReplanSource {
@@ -1489,7 +1490,7 @@ export enum PictureStyle {
 
 /** What the weekly digest's card looks like (the values are read by WatchloomWeekCard.kt) */
 export enum DigestLayout {
-	/** Posters side by side, under their days */
+	/** A column per day, its posters piled up under it */
 	STRIP = "strip",
 	/** A row per day */
 	DAYS = "days",
