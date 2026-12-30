@@ -915,7 +915,7 @@ const styles = themedStyles(() => StyleSheet.create({
 	strip: { flexDirection: "row", gap: spacing.xs },
 	stripPoster: { width: 28, height: 42, borderRadius: 4, overflow: "hidden" },
 	// Dims the poster under "+N"; a hairline keeps the tile's edge against dark posters
-	moreBase: { backgroundColor: colors.background },
+	moreBase: { backgroundColor: "#000" },
 	morePoster: { opacity: 0.4 },
 	moreTile: {
 		borderRadius: 4,
