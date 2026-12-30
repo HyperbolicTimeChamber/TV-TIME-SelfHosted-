@@ -11,7 +11,8 @@ import Reanimated, {
 	withTiming,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
+import { IconName } from "../enums";
 import { colors, typography, themedStyles } from "../theme";
 
 /** Track height; the knob sits inside it with KNOB_INSET all round */
@@ -146,7 +147,7 @@ export default function SlideToConfirm({ label, color, onConfirm, loading = fals
 					{loading ? (
 						<ActivityIndicator size="small" color={colors.text} />
 					) : (
-						<Ionicons name="chevron-forward" size={26} color={colors.text} />
+						<Icon name={IconName.CHEVRON_FORWARD} size={26} color={colors.text} />
 					)}
 				</Reanimated.View>
 			</View>

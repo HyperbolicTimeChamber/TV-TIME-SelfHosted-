@@ -1,9 +1,9 @@
 import React, { memo } from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../../components/Icon";
 import { colors, themedStyles } from "../../../theme";
-import { HistoryPill } from "../../../enums";
+import { HistoryPill, IconName } from "../../../enums";
 import { tmdbBlurredBackdropUri, tmdbLogoUri } from "../../../hooks/useTmdbImage";
 import type { HistoryCard } from "../../../utils";
 import { BLUR_RADIUS } from "../styles";
@@ -89,8 +89,9 @@ function HistoryCardView({
 									: "Add to List"
 							}
 						>
-							<Ionicons
-								name={listCount > 0 ? "bookmark" : "bookmark-outline"}
+							<Icon
+								name={IconName.BOOKMARK}
+								filled={listCount > 0}
 								size={20}
 								color={colors.onImage}
 							/>

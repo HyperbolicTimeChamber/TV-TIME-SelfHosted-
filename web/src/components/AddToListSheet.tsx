@@ -9,7 +9,7 @@ import {
 } from "react";
 import { motion } from "motion/react";
 import { Spin } from "antd";
-import { IoAdd, IoBookmark, IoBookmarkOutline, IoList, IoSearch } from "react-icons/io5";
+import Icon from "./Icon";
 import {
 	ADD_TO_LIST_SEARCH_MIN_LISTS,
 	ADD_TO_LIST_HEADING,
@@ -18,6 +18,7 @@ import {
 	NEW_LIST_HINTS,
 	NEW_LIST_SUBTITLE,
 	NEW_LIST_TITLE,
+	IconName,
 } from "@app/enums";
 import type { CustomList, CustomListEntry } from "@app/types";
 import { useCustomLists } from "@app/hooks/useCustomLists";
@@ -234,7 +235,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: P
 					/>
 				) : (
 					<span className={`${styles.cover} ${styles.coverEmpty}`}>
-						<IoList size={22} />
+						<Icon name={IconName.LIST} size={22} />
 					</span>
 				)}
 				<span className={styles.rowContent}>
@@ -301,7 +302,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: P
 									{searchable && (
 										<div className={styles.searchRow}>
 											<label className={styles.searchField}>
-												<IoSearch size={16} />
+												<Icon name={IconName.SEARCH} size={16} />
 												<input
 													className={styles.searchInput}
 													value={search}
@@ -336,7 +337,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: P
 											aria-label={`Create list ${typedName}`}
 										>
 											<span className={`${styles.cover} ${styles.coverCreate}`}>
-												<IoAdd size={26} />
+												<Icon name={IconName.ADD} size={26} />
 											</span>
 											<span className={styles.rowContent}>
 												<span className={styles.rowText}>Create “{typedName}”</span>
@@ -354,7 +355,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: P
 									{!canCreateTyped && (
 										<button type="button" className={styles.row} onClick={() => startNaming()}>
 											<span className={`${styles.cover} ${styles.coverCreate}`}>
-												<IoAdd size={26} />
+												<Icon name={IconName.ADD} size={26} />
 											</span>
 											<span className={styles.rowContent}>
 												<span className={styles.rowText}>New List</span>
@@ -407,7 +408,6 @@ function Badge({ listed }: { listed: boolean }) {
 		setPrev(listed);
 		setChanged(true);
 	}
-	const Icon = listed ? IoBookmark : IoBookmarkOutline;
 	return (
 		<motion.span
 			key={String(listed)}
@@ -415,7 +415,7 @@ function Badge({ listed }: { listed: boolean }) {
 			initial={changed ? { transform: "scale(0.85)" } : false}
 			animate={{ transform: "scale(1)", transition: { duration: 0.18, ease: TAP_EASE } }}
 		>
-			<Icon size={15} />
+			<Icon name={IconName.BOOKMARK} filled={listed} size={15} />
 		</motion.span>
 	);
 }

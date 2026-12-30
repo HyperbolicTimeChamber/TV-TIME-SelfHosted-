@@ -16,7 +16,8 @@ import GorhomSheet, {
 	useBottomSheetSpringConfigs,
 	type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../Icon";
+import { IconName } from "../../enums";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useArtHeight, NO_RESULTS_ART, NO_RESULTS_RATIO } from "../NotFoundArt";
 import { useSheetMargins } from "../../hooks/useLayout";
@@ -163,7 +164,7 @@ export function SheetSearchHeader({
 				</Text>
 			) : null}
 			<View style={styles.search}>
-				<Ionicons name="search" size={16} color={colors.textMuted} />
+				<Icon name={IconName.SEARCH} size={16} color={colors.textMuted} />
 				<BottomSheetTextInput
 					value={value}
 					onChangeText={onChange}
@@ -178,7 +179,7 @@ export function SheetSearchHeader({
 				/>
 				{value ? (
 					<Pressable onPress={() => onChange("")} hitSlop={10} accessibilityLabel="Clear search">
-						<Ionicons name="close-circle" size={18} color={colors.textMuted} />
+						<Icon name={IconName.CLOSE_CIRCLE} size={18} color={colors.textMuted} />
 					</Pressable>
 				) : null}
 			</View>

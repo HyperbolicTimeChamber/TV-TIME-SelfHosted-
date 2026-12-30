@@ -11,7 +11,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { useNavigation, useFocusEffect, useIsFocused } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 import { useAuthStore } from "../../stores";
 import {
 	useUserStats,
@@ -118,7 +119,7 @@ export default function ProfileScreen() {
 					onPress={() => navigation.navigate(Route.SETTINGS)}
 					hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
 				>
-					<Ionicons name="settings-outline" size={22} color={colors.text} />
+					<Icon name={IconName.SETTINGS} size={22} color={colors.text} />
 				</TouchableOpacity>
 			),
 		});
@@ -183,7 +184,7 @@ export default function ProfileScreen() {
 								accessibilityLabel="View profile photo"
 							>
 								<View style={[styles.avatar, styles.avatarPlaceholder]}>
-									<Ionicons name="person" size={40} color={colors.textMuted} />
+									<Icon name={IconName.PERSON} filled size={40} color={colors.textMuted} />
 								</View>
 								{avatarUri && (
 									<Image

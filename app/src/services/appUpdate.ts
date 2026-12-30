@@ -1,9 +1,10 @@
 import { BackHandler, Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as IntentLauncher from "expo-intent-launcher";
-import { doc, getFirestore, onSnapshot } from "@react-native-firebase/firestore";
+import { doc, getDocFromServer, getFirestore, onSnapshot } from "@react-native-firebase/firestore";
 import {
 	RELEASE_CONFIG_DOC,
+	STARTUP_READ_TIMEOUT_MS,
 	UPDATE_APK_FILE,
 	UPDATE_CHANNEL,
 	UPDATE_PROGRESS_INTERVAL_MS,
@@ -33,19 +34,39 @@ export const INSTALLED_BUILD = APP_BUILD;
 /** In-app updates install APKs: Android only, and only builds made for a channel (or dev) */
 export const UPDATES_SUPPORTED = Platform.OS === "android" && UPDATE_CHANNEL != null;
 
+const releaseDoc = () => doc(getFirestore(), ...RELEASE_CONFIG_DOC);
+
+/** A channel's entry in config/release's data (null: none, or not one that could be installed) */
+function channelRelease(data: unknown, channel: string): ChannelRelease | null {
+	const entry = (data as Record<string, ChannelRelease | undefined> | undefined)?.[channel];
+	return entry && entry.build > 0 && entry.apkUrl ? entry : null;
+}
+
 /** Live config/release entry for this build's channel (null: none / unsupported) */
 export function subscribeRelease(onChange: (release: ChannelRelease | null) => void): () => void {
 	if (!UPDATES_SUPPORTED || !UPDATE_CHANNEL) return () => {};
 	const channel = UPDATE_CHANNEL;
 	return onSnapshot(
-		doc(getFirestore(), ...RELEASE_CONFIG_DOC),
-		(snap) => {
-			const entry = snap.exists() ? (snap.data()?.[channel] as ChannelRelease | undefined) : undefined;
-			onChange(entry && entry.build > 0 && entry.apkUrl ? entry : null);
-		},
+		releaseDoc(),
+		(snap) => onChange(channelRelease(snap.data(), channel)),
 		// Offline / rules: no prompt rather than a wrong one
 		() => onChange(null),
 	);
+}
+
+/** The entry as the server has it now (Settings → Check for Updates); rejects offline or after the timeout */
+export async function fetchRelease(): Promise<ChannelRelease | null> {
+	if (!UPDATES_SUPPORTED || !UPDATE_CHANNEL) return null;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => reject(new Error("Update check timed out")), STARTUP_READ_TIMEOUT_MS);
+	});
+	try {
+		const snap = await Promise.race([getDocFromServer(releaseDoc()), timeout]);
+		return channelRelease(snap.data(), UPDATE_CHANNEL);
+	} finally {
+		clearTimeout(timer);
+	}
 }
 
 /** Where a download lands (app cache: no storage permission, Android may clear it) */

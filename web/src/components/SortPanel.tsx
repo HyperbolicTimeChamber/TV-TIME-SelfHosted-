@@ -1,8 +1,7 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "./Icon";
+import { IconName } from "@app/enums";
 import type { CSSProperties, ReactNode } from "react";
 import { Popover } from "antd";
-import { IoOptionsOutline } from "react-icons/io5";
-import { FaLongArrowAltRight } from "react-icons/fa";
 import Squircle from "./Squircle";
 import styles from "./styles/SortPanel.module.scss";
 
@@ -33,7 +32,8 @@ export function SortLabel({ label }: { label: string }) {
 	return (
 		<span className={styles.arrowLabel}>
 			{parts[0]}
-			<FaLongArrowAltRight size={14} />
+			{/* The set has no right arrow: the back arrow, turned */}
+			<Icon name={IconName.ARROW_BACK} size={14} style={{ transform: "rotate(180deg)" }} />
 			{parts[1]}
 		</span>
 	);
@@ -102,7 +102,7 @@ export function SortPanel<T>({
 								onClick={() => onSelect(option.value)}
 							>
 								<SortLabel label={option.label} />
-								{active && <HiCheck size={18} />}
+								{active && <Icon name={IconName.CHECKMARK} size={18} />}
 							</button>
 						);
 					})}
@@ -145,7 +145,7 @@ export function SortButton({
 		>
 			<button className={styles.button} aria-label={label}>
 				<Squircle size={40} />
-				<IoOptionsOutline size={20} />
+				<Icon name={IconName.OPTIONS} size={20} />
 				{customised && <span className={styles.buttonDot} />}
 			</button>
 		</Popover>

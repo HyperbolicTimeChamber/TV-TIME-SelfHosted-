@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Spin } from "antd";
-import { IoCloseCircle } from "react-icons/io5";
-import { CUSTOM_LIST_NAME_MAX } from "@app/enums";
+import Icon from "./Icon";
+import { CUSTOM_LIST_NAME_MAX, IconName } from "@app/enums";
 import AnimatedModal from "./AnimatedModal";
 import styles from "./styles/ui.module.scss";
 import nameStyles from "./styles/ListNameModal.module.scss";
@@ -119,7 +119,7 @@ export default function ListNameModal({
 								inputRef.current?.focus();
 							}}
 						>
-							<IoCloseCircle size={20} />
+							<Icon name={IconName.CLOSE_CIRCLE} size={20} />
 						</button>
 					)}
 				</div>

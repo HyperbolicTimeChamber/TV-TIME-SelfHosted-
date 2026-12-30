@@ -1,4 +1,5 @@
-import { IoCheckmark, IoFilm } from "react-icons/io5";
+import Icon from "../../components/Icon";
+import { IconName } from "@app/enums";
 import styles from "./styles/ThemePreview.module.scss";
 
 /** Settings -> Appearance (app ThemePreview): a small watch list drawn with the theme and accent in use */
@@ -12,7 +13,7 @@ export default function ThemePreview() {
 			</div>
 			<div className={styles.card}>
 				<span className={styles.poster}>
-					<IoFilm size={22} />
+					<Icon name={IconName.FILM} filled size={22} />
 				</span>
 				<span className={styles.info}>
 					<b>Your next show</b>
@@ -20,7 +21,7 @@ export default function ThemePreview() {
 					<span className={styles.link}>See all episodes</span>
 				</span>
 				<span className={styles.check}>
-					<IoCheckmark size={18} />
+					<Icon name={IconName.CHECKMARK} size={18} />
 				</span>
 			</div>
 		</div>

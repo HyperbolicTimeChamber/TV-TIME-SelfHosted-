@@ -1,8 +1,8 @@
-import { ImCross } from "react-icons/im";
 import { useEffect, useState } from "react";
 import { tmdbBackdropUri, tmdbLogoUri } from "@app/hooks/useTmdbImage";
 import { useTitleLogo } from "@app/hooks/useTitleLogo";
 import type { MediaType } from "@app/enums";
+import { REMOVE_CROSS_PATH } from "@app/utils/removeCross";
 import { colors } from "../theme/index";
 import styles from "./styles/ui.module.scss";
 import SkeletonBlock from "./SkeletonBlock";
@@ -188,7 +188,9 @@ export function ModalBackdrop({
 			)}
 			{removed && (
 				<div className={`${styles.modalBackdropPause} ${styles.modalBackdropRemove}`}>
-					<ImCross className={styles.removeCenter} color={colors.background} aria-hidden />
+					<svg className={styles.removeCenter} viewBox="0 0 16 16" aria-hidden>
+						<path d={REMOVE_CROSS_PATH} fill={colors.background} />
+					</svg>
 				</div>
 			)}
 			{/* Title on a top shade (mirrors the logo's bottom one), there from the skeleton on */}

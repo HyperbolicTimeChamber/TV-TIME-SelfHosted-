@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { WatchStatus, MediaType } from "../../types";
-import { ADD_TO_WATCHLIST_LABELS, CircleButtonTone, MARK_WATCHED_LABELS } from "../../enums";
+import { ADD_TO_WATCHLIST_LABELS, CircleButtonTone, MARK_WATCHED_LABELS, IconName } from "../../enums";
 import CircleButton from "../../components/CircleButton";
 import { resumeRewatchLabels, rewatchLabels } from "../../utils/format";
-import { HiCheck } from "../../components/HiIcons";
 
 const TICK = 20;
 
@@ -120,7 +119,7 @@ export default function ActionPills({
 			{adding ? (
 				<ActivityIndicator size="small" color={colors.text} />
 			) : (
-				<FitLabel labels={MARK_WATCHED_LABELS} icon={<HiCheck size={TICK} />} />
+				<FitLabel labels={MARK_WATCHED_LABELS} icon={<Icon name={IconName.CHECKMARK} size={TICK} color={colors.text} />} />
 			)}
 		</TouchableOpacity>
 	);
@@ -192,8 +191,8 @@ export default function ActionPills({
 						: "Add to List"
 				}
 			>
-				<Ionicons
-					name={listCount > 0 ? "bookmark" : "bookmark-outline"}
+				<Icon
+					name={IconName.BOOKMARK} filled={listCount > 0}
 					size={28}
 					color={colors.text}
 				/>
@@ -205,7 +204,7 @@ export default function ActionPills({
 					onPress={onWatchSheetOpen}
 					accessibilityLabel="Watch count options"
 				>
-					<Ionicons name="ellipsis-vertical" size={24} color={colors.text} />
+					<Icon name={IconName.ELLIPSIS_VERTICAL} size={24} color={colors.text} />
 				</CircleButton>
 			)}
 		</View>

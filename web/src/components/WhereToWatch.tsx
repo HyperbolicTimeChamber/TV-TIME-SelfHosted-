@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from
 import { useCountryName, useWatchProviders } from "@app/hooks/useWatchProviders";
 import { tmdbPosterUri } from "@app/hooks/useTmdbImage";
 import { displayProviders, providerLink, shortProviderName } from "@app/utils/providerNames";
-import { IoChevronForward } from "react-icons/io5";
+import Icon from "./Icon";
 import { regionFlag } from "@app/utils/watchRegions";
 import BottomSheet, { SheetGroup } from "./BottomSheet";
 import CountrySheet from "./CountrySheet";
-import { PROVIDER_OPEN_GUARD_MS, type MediaType } from "@app/enums";
+import { PROVIDER_OPEN_GUARD_MS, type MediaType, IconName } from "@app/enums";
 import SkeletonBlock from "./SkeletonBlock";
 import styles from "./styles/WhereToWatch.module.scss";
 
@@ -107,7 +107,7 @@ export default function WhereToWatch({
 						<span className={styles.otherFlag}>{regionFlag(region)}</span>
 						{country ?? region}
 					</span>
-					<IoChevronForward size={16} className={styles.otherChevron} />
+					<Icon name={IconName.CHEVRON_FORWARD} size={16} className={styles.otherChevron} />
 				</button>
 			)}
 			<CountrySheet

@@ -1,9 +1,8 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "../../components/Icon";
 import { memo, type ReactNode } from "react";
 import { Spin } from "antd";
-import { IoAdd, IoBookmark, IoBookmarkOutline } from "react-icons/io5";
 import { motion } from "motion/react";
-import { CustomListView, MediaType } from "@app/enums";
+import { CustomListView, MediaType, IconName } from "@app/enums";
 import { tmdbBlurredBackdropUri } from "@app/hooks/useTmdbImage";
 import { useLongPress } from "../../hooks/useLongPress";
 import type { TMDBShow } from "@app/types";
@@ -83,9 +82,9 @@ function SearchCard({
 			{isAdding ? (
 				<Spin size="small" />
 			) : isInWatchlist ? (
-				<HiCheck size={18} />
+				<Icon name={IconName.CHECKMARK} size={18} />
 			) : (
-				<IoAdd size={18} />
+				<Icon name={IconName.ADD} size={18} />
 			)}
 		</button>
 	);
@@ -98,7 +97,7 @@ function SearchCard({
 				onAddToList(item);
 			}}
 		>
-			{isListed ? <IoBookmark size={14} /> : <IoBookmarkOutline size={14} />}
+			<Icon name={IconName.BOOKMARK} filled={isListed} size={14} />
 		</button>
 	);
 

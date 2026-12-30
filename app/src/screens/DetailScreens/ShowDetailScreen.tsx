@@ -3,7 +3,7 @@ import { View, Text, ScrollView, StyleSheet, Alert, Share } from "react-native";
 import { nextDriftPoint, type DriftPoint } from "../../utils/scrollDrift";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import { LinearGradient } from "expo-linear-gradient";
 import Reanimated, {
 	runOnJS,
@@ -48,7 +48,7 @@ import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { colors, fonts, isLightTheme, spacing, typography, themedStyles } from "../../theme";
 import { StatusBar } from "expo-status-bar";
 import { HomeStackParamList, MediaType, Route, WatchStatus } from "../../types";
-import { CircleButtonTone } from "../../enums";
+import { CircleButtonTone, IconName } from "../../enums";
 import { ModalBackdrop, ModalLogo } from "../../components/modals/ModalArt";
 import { getCachedCatalogShow } from "../../hooks/useWatchlist";
 import { pickTitleLogo } from "../../services/tmdb";
@@ -434,7 +434,7 @@ export default function ShowDetailScreen() {
 							}).catch((e: any) => Alert.alert("Share failed", e.message));
 						}}
 					>
-						<Ionicons name="share-social-outline" size={26} color={colors.onImage} />
+						<Icon name={IconName.SHARE_SOCIAL} size={26} color={colors.onImage} />
 					</CircleButton>
 				</Reanimated.ScrollView>
 				{wide && (

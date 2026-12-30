@@ -1,11 +1,11 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "../../components/Icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Progress } from "antd";
 import { animate } from "motion/react";
 import { useImportData } from "@app/screens/ImportDataScreen/useImportData";
 import { getShowDetails } from "@app/services/tmdb";
 import { tmdbPosterUri } from "@app/hooks/useTmdbImage";
-import { ACCOUNT_IMPORT_MAX_BYTES, type MediaType } from "@app/enums";
+import { ACCOUNT_IMPORT_MAX_BYTES, type MediaType, IconName } from "@app/enums";
 import type { ShowDrawerData } from "@app/types";
 import type { TMDBMatch } from "@app/services/tvtimeImport";
 import { readJsonFile } from "../../platform/accountExport";
@@ -341,7 +341,7 @@ export default function ImportDataScreen() {
 					onClick={() => imp.toggleSelected(key)}
 				>
 					<span className={`${styles.checkbox} ${checked ? styles.checkboxChecked : ""}`}>
-						{checked && <HiCheck size={14} />}
+						{checked && <Icon name={IconName.CHECKMARK} size={14} />}
 					</span>
 					{m.posterPath ? (
 						<img src={tmdbPosterUri(m.posterPath, 40)} alt="" className={styles.posterSmall} />

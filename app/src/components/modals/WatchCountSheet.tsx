@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
 // Gesture-handler Pressable: BottomSheet's drag is a gesture-handler pan (first-tap fix there)
 import { Pressable } from "react-native-gesture-handler";
-import { FontAwesome6 } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import BottomSheet, {
 	SheetCollapse,
@@ -15,8 +14,9 @@ import BottomSheet, {
 } from "./BottomSheet";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import type { MediaType } from "../../types";
-import { HiCheck } from "../HiIcons";
 import { requireOnline } from "../../utils/requireOnline";
+import Icon from "../Icon";
+import { IconName } from "../../enums";
 
 /** Taps settle this long before the count is written — quick +/+/+ is one write, not three */
 const COMMIT_DELAY_MS = 700;
@@ -174,7 +174,7 @@ export default function WatchCountSheet({
 					/>
 					<SheetGroup>
 						<View style={sheetStyles.row}>
-							<SheetIcon icon="repeat" color={colors.accent} />
+							<SheetIcon icon={IconName.REPEAT} color={colors.accent} />
 							<View style={sheetStyles.rowContent}>
 								<Text style={sheetStyles.rowText}>Watch Count</Text>
 								<Text style={sheetStyles.rowHint}>
@@ -183,19 +183,19 @@ export default function WatchCountSheet({
 							</View>
 							<View style={styles.stepper}>
 								<StepButton
-									icon="circle-minus"
+									icon={IconName.CIRCLE_MINUS}
 									label="Watched once less"
 									disabled={count <= minCount}
 									onPress={() => step(-1)}
 								/>
 								<Text style={styles.value}>{count}</Text>
-								<StepButton icon="circle-plus" label="Watched once more" onPress={() => step(1)} />
+								<StepButton icon={IconName.CIRCLE_PLUS} label="Watched once more" onPress={() => step(1)} />
 							</View>
 						</View>
 						{/* At 2, − already lands on 1 */}
 						<SheetCollapse open={allowWatchedOnce && count > 2}>
 							<SheetOption
-								icon={HiCheck}
+								icon={IconName.CHECKMARK}
 								color={colors.watchedGreen}
 								title="Watched Once"
 								hint="Reset to 1x"
@@ -206,7 +206,7 @@ export default function WatchCountSheet({
 						</SheetCollapse>
 						<SheetCollapse open={minCount === 0 && count > 0}>
 							<SheetOption
-								icon="trash-outline"
+								icon={IconName.TRASH}
 								color={colors.destructiveRed}
 								title="Not Watched"
 								hint="Remove all watch history"
@@ -229,7 +229,7 @@ function StepButton({
 	disabled = false,
 	onPress,
 }: {
-	icon: "circle-plus" | "circle-minus";
+	icon: IconName.CIRCLE_PLUS | IconName.CIRCLE_MINUS;
 	label: string;
 	disabled?: boolean;
 	onPress: () => void;
@@ -247,7 +247,7 @@ function StepButton({
 				pressed && styles.stepPressed,
 			]}
 		>
-			<FontAwesome6 name={icon} solid size={STEP_SIZE} color={colors.accent} />
+			<Icon name={icon} size={STEP_SIZE} color={colors.accent} />
 		</Pressable>
 	);
 }

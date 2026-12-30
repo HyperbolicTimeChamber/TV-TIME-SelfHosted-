@@ -42,6 +42,9 @@ interface UpdateState {
 	progress: number;
 	apkUri: string | null;
 	setRelease: (release: ChannelRelease | null) => void;
+	/** Settings → Check for Updates: takes the server's entry. True: a newer build, and the drawer opens (also after
+	 *  "Not now" or a dismissal) */
+	applyCheckedRelease: (release: ChannelRelease | null) => boolean;
 	loadLocal: () => Promise<void>;
 	skip: () => void;
 	startDownload: () => void;
@@ -120,6 +123,14 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 		if (release && prev && release.build > prev.build && phase === UpdatePhase.READY) {
 			set({ release, phase: UpdatePhase.IDLE, progress: 0, apkUri: null });
 		} else set({ release });
+	},
+
+	applyCheckedRelease: (release) => {
+		get().setRelease(release);
+		const offered = offeredRelease(get());
+		if (!offered || INSTALLED_BUILD <= 0 || offered.build <= INSTALLED_BUILD) return false;
+		get().clearSkip();
+		return true;
 	},
 
 	loadLocal: async () => {

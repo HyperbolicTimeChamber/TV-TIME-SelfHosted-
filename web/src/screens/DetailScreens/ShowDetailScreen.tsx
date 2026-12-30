@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { App as AntApp } from "antd";
-import { IoPerson, IoShareSocialOutline } from "react-icons/io5";
+import Icon from "../../components/Icon";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useShowDetailActions } from "@app/screens/DetailScreens/useShowDetailActions";
 import { tmdbBackdropUri, tmdbPosterUri } from "@app/hooks/useTmdbImage";
 import { personSubject } from "@app/utils/subjectLink";
-import { CircleButtonTone, CREDITS_GIVE_UP_MS, MediaType, WatchStatus } from "@app/enums";
+import { CircleButtonTone, CREDITS_GIVE_UP_MS, MediaType, WatchStatus, IconName } from "@app/enums";
 import { showShareUrl } from "@app/utils/shareUrl";
 import { useCustomLists } from "@app/hooks/useCustomLists";
 import { titleListCount } from "@app/utils/customLists";
@@ -210,7 +210,7 @@ export default function ShowDetailScreen() {
 				onClick={share}
 				ariaLabel="Share"
 			>
-				<IoShareSocialOutline size={24} />
+				<Icon name={IconName.SHARE_SOCIAL} size={24} />
 			</CircleButton>
 
 			<div className={styles.backdrop}>
@@ -536,7 +536,7 @@ function CreditAvatar({ profile, pending }: { profile: string | null; pending: b
 					onError={() => setLoaded(true)}
 				/>
 			) : shimmering ? null : (
-				<IoPerson size={22} />
+				<Icon name={IconName.PERSON} filled size={22} />
 			)}
 		</span>
 	);

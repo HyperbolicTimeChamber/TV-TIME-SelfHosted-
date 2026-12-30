@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import Reanimated, {
 	Easing,
 	useAnimatedStyle,
@@ -15,6 +15,7 @@ import {
 	GEAR_SPIN_DEG,
 	GEAR_SPIN_EASING,
 	GEAR_SPIN_MS,
+	IconName,
 } from "../../enums";
 import { colors } from "../../theme";
 
@@ -60,7 +61,7 @@ export default function SettingsGear({
 			accessibilityLabel="Settings"
 		>
 			<Reanimated.View style={spin}>
-				<Ionicons name="settings-sharp" size={size} color={colors.text} />
+				<Icon name={IconName.SETTINGS} size={size} color={colors.text} />
 			</Reanimated.View>
 		</CircleButton>
 	);

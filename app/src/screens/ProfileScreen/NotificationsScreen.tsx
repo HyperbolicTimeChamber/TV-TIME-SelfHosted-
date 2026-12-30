@@ -15,6 +15,7 @@ import {
 	LockVisibility,
 	NotifyPreset,
 	PictureStyle,
+	IconName,
 } from "../../enums";
 import { NOTIFICATIONS_FOOTER } from "../../utils/settingsOptions";
 import {
@@ -49,23 +50,23 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The test-alert picker's row icons, by sample key */
 const SAMPLE_ICONS: Record<string, SheetOption["icon"]> = {
-	episode: "tv-outline",
-	episodes: "albums-outline",
-	premiere: "sparkles-outline",
-	finale: "flag-outline",
-	batch: "layers-outline",
-	morning: "moon-outline",
-	movie: "film-outline",
-	reminder: "alarm-outline",
-	headsup: "notifications-outline",
-	digest: "calendar-outline",
-	daily: "today-outline",
-	backlog: "time-outline",
-	ended: "stop-circle-outline",
-	newseason: "add-circle-outline",
-	moved: "swap-horizontal-outline",
-	nudge: "refresh-outline",
-	plain: "chatbubble-outline",
+	episode: IconName.TV,
+	episodes: IconName.ALBUMS,
+	premiere: IconName.SPARKLES,
+	finale: IconName.FLAG,
+	batch: IconName.LAYERS,
+	morning: IconName.MOON,
+	movie: IconName.FILM,
+	reminder: IconName.ALARM,
+	headsup: IconName.NOTIFICATIONS,
+	digest: IconName.CALENDAR,
+	daily: IconName.TODAY,
+	backlog: IconName.TIME,
+	ended: IconName.STOP_CIRCLE,
+	newseason: IconName.ADD_CIRCLE,
+	moved: IconName.SWAP_HORIZONTAL,
+	nudge: IconName.REFRESH,
+	plain: IconName.CHAT,
 };
 
 /** How long a snooze lasts: a number of days (the slider), or until it's turned off */
@@ -411,21 +412,21 @@ export default function NotificationsScreen() {
 				<Section title="Titles & timing">
 					<LinkRow
 						first
-						icon="film-outline"
+						icon={IconName.FILM}
 						label="Choose titles"
 						hint={titlesHint}
 						opens
 						onPress={() => navigation.navigate(Route.NOTIFICATION_TITLES)}
 					/>
 					<LinkRow
-						icon="calendar-outline"
+						icon={IconName.CALENDAR}
 						label="Summaries & reminders"
 						value={summariesSummary(prefs)}
 						opens
 						onPress={() => navigation.navigate(Route.NOTIFICATION_SUMMARIES)}
 					/>
 					<LinkRow
-						icon="moon-outline"
+						icon={IconName.MOON}
 						label="Quiet hours"
 						value={prefs.quiet.on ? `${hourLabel(prefs.quiet.startHour)} – ${hourLabel(prefs.quiet.endHour)}` : "Off"}
 						opens
@@ -467,7 +468,7 @@ export default function NotificationsScreen() {
 				<Section>
 					<LinkRow
 						first
-						icon="options-outline"
+						icon={IconName.OPTIONS}
 						label="Advanced"
 						hint="Planning ahead, alerts per day, default time and grouping"
 						expanded={advanced}
@@ -548,7 +549,7 @@ export default function NotificationsScreen() {
 					key: s.key,
 					label: s.label,
 					hint: s.hint,
-					icon: SAMPLE_ICONS[s.key] ?? "notifications-outline",
+					icon: SAMPLE_ICONS[s.key] ?? IconName.NOTIFICATIONS,
 					onPress: () => {
 						sendSample(s);
 					},

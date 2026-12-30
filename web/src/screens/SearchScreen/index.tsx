@@ -1,11 +1,10 @@
-import { IoIosCloseCircle } from "react-icons/io";
+import Icon from "../../components/Icon";
 import { useCallback, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { Button } from "antd";
-import { IoChevronBackCircleOutline, IoGrid, IoList, IoSearch } from "react-icons/io5";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { encodeText } from "@app/utils/subjectLink";
-import { SEARCH_MAX_QUERY_LENGTH, SearchTab, UPCOMING_EMPTY_TEXT } from "@app/enums";
+import { IconName, SEARCH_MAX_QUERY_LENGTH, SearchTab, UPCOMING_EMPTY_TEXT } from "@app/enums";
 import { useSearch } from "@app/hooks/useSearch";
 import { useTrending } from "@app/hooks/useTrending";
 import { useUpcomingReleases } from "@app/hooks/useUpcomingReleases";
@@ -221,11 +220,11 @@ export default function SearchScreen() {
 									onClick={() => navigate(Paths.SEARCH)}
 									aria-label="Back"
 								>
-									<IoChevronBackCircleOutline size={30} />
+									<Icon name={IconName.CHEVRON_BACK_CIRCLE} size={30} />
 								</button>
 							) : (
 								<span className={styles.searchIconWrap}>
-									<IoSearch size={18} color="var(--text-muted)" />
+									<Icon name={IconName.SEARCH} size={18} color="var(--text-muted)" />
 								</span>
 							)}
 							<button className={styles.searchRow} onClick={openInput}>
@@ -239,7 +238,7 @@ export default function SearchScreen() {
 									onClick={() => navigate(Paths.SEARCH_INPUT, { state: { overResults: true } })}
 									aria-label="Clear search"
 								>
-									<IoIosCloseCircle size={20} />
+									<Icon name={IconName.CLOSE_CIRCLE} size={20} />
 								</button>
 							)}
 							<button
@@ -248,7 +247,7 @@ export default function SearchScreen() {
 								onClick={() => setView(isGrid ? CustomListView.LIST : CustomListView.GRID)}
 								aria-label={isGrid ? "Show as list" : "Show as grid"}
 							>
-								{isGrid ? <IoList size={20} /> : <IoGrid size={18} />}
+								{isGrid ? <Icon name={IconName.LIST} size={20} /> : <Icon name={IconName.GRID} size={18} />}
 							</button>
 						</div>
 						<SlidingTabs tabs={FILTER_TABS} activeKey={mediaFilter} onTabPress={setMediaFilter} />

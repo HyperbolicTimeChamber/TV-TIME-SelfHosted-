@@ -20,11 +20,10 @@ import Animated, {
 	withSequence,
 } from "react-native-reanimated";
 import { colors, spacing, typography, themedStyles } from "../theme";
-import { CARD_RADIUS, HoldSource } from "../enums";
+import { CARD_RADIUS, HoldSource, IconName } from "../enums";
 import { watchlistHold } from "../utils/listHold";
 import { usePaneWidth } from "../hooks/useLayout";
-import { RxCross2 } from "./RxIcons";
-import { HiCheck } from "./HiIcons";
+import Icon from "./Icon";
 
 /** Share of the page a card has to be dragged before letting go counts */
 const SWIPE_SHARE = 0.35;
@@ -504,11 +503,11 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 			<View style={styles.markerSlot}>
 				<Animated.View style={[styles.revealIcon, side === "left" ? leftIconFade : rightIconFade]}>
 					{side === "left" ? (
-						<HiCheck size={26} />
+						<Icon name={IconName.CHECKMARK} size={26} color={colors.text} />
 					) : rightIcon ? (
 						<Text style={styles.revealIconText}>{rightIcon}</Text>
 					) : (
-						<RxCross2 size={26} />
+						<Icon name={IconName.CLOSE} size={26} color={colors.text} />
 					)}
 				</Animated.View>
 				{loadingHere && (

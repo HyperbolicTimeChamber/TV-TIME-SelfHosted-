@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { IoChevronBack, IoChevronForward } from "react-icons/io5";
+import Icon from "../Icon";
+import { IconName } from "@app/enums";
 import type { CarouselEpisode, EnrichedEpisode, EpisodeDetailModalProps } from "@app/types";
 import ConfirmModal from "../ConfirmModal";
 import { ModalArt, SPEEDSTER_ART } from "../ModalArt";
@@ -348,7 +349,7 @@ export default function EpisodeDetailModal({
 										scrollTo(activeIndex - 1);
 									}}
 								>
-									<IoChevronBack size={22} />
+									<Icon name={IconName.CHEVRON_BACK} size={22} />
 								</button>
 								<button
 									className={`${styles.arrow} ${styles.arrowRight}`}
@@ -359,7 +360,7 @@ export default function EpisodeDetailModal({
 										scrollTo(activeIndex + 1);
 									}}
 								>
-									<IoChevronForward size={22} />
+									<Icon name={IconName.CHEVRON_FORWARD} size={22} />
 								</button>
 								<div className={styles.dotRow}>
 									{activeIndex > 0 && <span className={styles.dot} />}

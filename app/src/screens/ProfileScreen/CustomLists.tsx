@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, FlatList, ActivityIndicator, Pressable, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import type { CustomListEntry, MediaType } from "../../types";
 import { useCustomLists } from "../../hooks";
@@ -49,7 +50,7 @@ export default function CustomLists({
 					onPress={onOpenLists}
 					accessibilityRole="button"
 				>
-					<Ionicons name="bookmarks-outline" size={28} color={colors.textMuted} />
+					<Icon name={IconName.BOOKMARKS} size={28} color={colors.textMuted} />
 					<Text style={styles.emptyTitle}>Make your first list</Text>
 					<Text style={styles.emptyHint}>
 						Save shows and movies for later without adding them to your watchlist.
@@ -76,7 +77,7 @@ export default function CustomLists({
 					>
 						<Text style={styles.viewAllText}>View All Lists</Text>
 						<View style={styles.viewAllArrow}>
-							<Ionicons name="chevron-forward" size={24} color={colors.text} style={styles.viewAllChevron} />
+							<Icon name={IconName.CHEVRON_FORWARD} size={24} color={colors.text} style={styles.viewAllChevron} />
 						</View>
 					</Pressable>
 				</>
@@ -96,7 +97,7 @@ function Row({
 	onOpenTitle,
 }: {
 	/** Marks an automatic row (Recently Watched) apart from the user's own lists */
-	icon?: React.ComponentProps<typeof Ionicons>["name"];
+	icon?: IconName;
 	name: string;
 	count?: number;
 	onOpen?: () => void;
@@ -105,7 +106,7 @@ function Row({
 }) {
 	const label = (
 		<>
-			{icon && <Ionicons name={icon} size={16} color={colors.textSecondary} />}
+			{icon && <Icon name={icon} size={16} color={colors.textSecondary} />}
 			<Text style={styles.rowName} numberOfLines={1}>
 				{name}
 			</Text>
@@ -135,7 +136,7 @@ function Row({
 			>
 				{label}
 				<View style={styles.spacer} />
-				<Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+				<Icon name={IconName.CHEVRON_FORWARD} size={16} color={colors.textMuted} />
 			</Pressable>
 			<PosterRow items={items} onOpenTitle={onOpenTitle} onOpenAll={onOpen} />
 		</View>

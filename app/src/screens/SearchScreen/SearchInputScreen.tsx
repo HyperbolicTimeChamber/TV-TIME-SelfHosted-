@@ -10,14 +10,13 @@ import {
 	Keyboard,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import { CommonActions, useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSearchInput } from "./useSearchInput";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { SearchStackParamList, Route } from "../../types";
-import { SEARCH_MAX_QUERY_LENGTH } from "../../enums";
-import { IoIosCloseCircle } from "../../components/HiIcons";
+import { SEARCH_MAX_QUERY_LENGTH, IconName } from "../../enums";
 import { useWide } from "../../hooks/useLayout";
 import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { CLEAR_ICON_SIZE } from "./styles";
@@ -152,7 +151,7 @@ export default function SearchInputScreen() {
 					onPress={goBack}
 					hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
 				>
-					<Ionicons name="chevron-back-circle-outline" size={30} color={colors.text} />
+					<Icon name={IconName.CHEVRON_BACK_CIRCLE} size={30} color={colors.text} />
 				</TouchableOpacity>
 				<View style={styles.searchRow}>
 					<TextInput
@@ -182,7 +181,7 @@ export default function SearchInputScreen() {
 							onPress={() => setQuery("")}
 							hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
 						>
-							<IoIosCloseCircle size={CLEAR_ICON_SIZE} color={colors.textMuted} />
+							<Icon name={IconName.CLOSE_CIRCLE} size={CLEAR_ICON_SIZE} color={colors.textMuted} />
 						</TouchableOpacity>
 					)}
 				</View>

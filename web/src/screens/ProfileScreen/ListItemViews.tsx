@@ -1,9 +1,8 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "../../components/Icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Reorder, motion, useDragControls } from "motion/react";
-import { IoAdd, IoPlay, IoReorderThree } from "react-icons/io5";
 import { Spin } from "antd";
-import { MediaType } from "@app/enums";
+import { MediaType, IconName } from "@app/enums";
 import type { CustomListItem, TMDBShow } from "@app/types";
 import { useShowDetails } from "@app/hooks/useShowDetails";
 import { showFromListItem } from "@app/utils/customLists";
@@ -269,12 +268,12 @@ export function ListRow({
 								doResume();
 							}}
 						>
-							{resuming ? <Spin size="small" /> : <IoPlay size={12} />}
+							{resuming ? <Spin size="small" /> : <Icon name={IconName.PLAY} size={12} />}
 							{!resuming && "Resume"}
 						</span>
 					) : tracked ? (
 						<span className={styles.trackingTag}>
-							<HiCheck size={14} />
+							<Icon name={IconName.CHECKMARK} size={14} />
 							Watchlist
 						</span>
 					) : (
@@ -299,7 +298,7 @@ export function ListRow({
 								onAddToWatchlist(showFromListItem(item, info));
 							}}
 						>
-							{adding ? <Spin size="small" /> : <IoAdd size={14} />}
+							{adding ? <Spin size="small" /> : <Icon name={IconName.ADD} size={14} />}
 							{!adding && "Watchlist"}
 						</span>
 					)}
@@ -355,7 +354,7 @@ export function ReorderRow({
 							role="button"
 							aria-label={`Move ${item.title}`}
 						>
-							<IoReorderThree size={24} />
+							<Icon name={IconName.REORDER} size={24} />
 						</span>
 					</div>
 				</motion.div>

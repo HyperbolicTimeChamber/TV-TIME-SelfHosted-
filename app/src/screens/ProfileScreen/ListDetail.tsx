@@ -3,7 +3,7 @@ import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert } from "react
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
 import ReorderableList, {
@@ -13,7 +13,7 @@ import ReorderableList, {
 } from "react-native-reorderable-list";
 import { useAuthStore } from "../../stores";
 import { useCustomLists, useCustomListView } from "../../hooks";
-import { CircleButtonTone, CustomListView, Route } from "../../enums";
+import { CircleButtonTone, CustomListView, Route, IconName } from "../../enums";
 import { MediaType, type CustomListItem, type ProfileStackParamList } from "../../types";
 import { AddToListSheet, ConfirmModal, ListNameModal } from "../../components";
 import type { ShowDrawerAction } from "../../components/ShowDrawer";
@@ -30,7 +30,6 @@ import { useSearchActions } from "../SearchScreen/useSearchActions";
 import { searchModalProps } from "../SearchScreen/searchModalProps";
 import SearchModals from "../SearchScreen/SearchModals";
 import { styles as searchStyles } from "../SearchScreen/styles";
-import { HiCheck } from "../../components/HiIcons";
 import { requireOnline } from "../../utils/requireOnline";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, Route.LIST_DETAIL>;
@@ -191,7 +190,7 @@ export function ListDetailView({
 					key: "add",
 					label: "Add to another list",
 					hint: "Keep it here too",
-					icon: "bookmark-outline",
+					icon: IconName.BOOKMARK,
 					onPress: () => {
 						const item = previewItem;
 						setPreviewItem(null);
@@ -202,7 +201,7 @@ export function ListDetailView({
 					key: "remove",
 					label: `Remove from ${list.name}`,
 					hint: "Only from this list",
-					icon: "trash-outline",
+					icon: IconName.TRASH,
 					destructive: true,
 					onPress: () => {
 						const item = previewItem;
@@ -229,7 +228,7 @@ export function ListDetailView({
 						hitSlop={8}
 						accessibilityLabel="List options"
 					>
-						<Ionicons name="ellipsis-vertical" size={24} color={colors.text} />
+						<Icon name={IconName.ELLIPSIS_VERTICAL} size={24} color={colors.text} />
 					</TouchableOpacity>
 				</View>
 			)}
@@ -242,7 +241,7 @@ export function ListDetailView({
 						hitSlop={8}
 						accessibilityLabel="Cancel reordering"
 					>
-						<Ionicons name="close" size={26} color={colors.text} />
+						<Icon name={IconName.CLOSE} size={26} color={colors.text} />
 					</TouchableOpacity>
 					<TouchableOpacity
 						onPress={saveReorder}
@@ -250,7 +249,11 @@ export function ListDetailView({
 						hitSlop={8}
 						accessibilityLabel="Save order"
 					>
-						<HiCheck size={28} color={dirty ? colors.accent : colors.textMuted} />
+						<Icon
+							name={IconName.CHECKMARK}
+							size={28}
+							color={dirty ? colors.accent : colors.textMuted}
+						/>
 					</TouchableOpacity>
 				</View>
 			) : beside ? null : (
@@ -264,7 +267,7 @@ export function ListDetailView({
 							hitSlop={8}
 							accessibilityLabel="Reorder titles"
 						>
-							<Ionicons name="swap-vertical" size={24} color={colors.text} />
+							<Icon name={IconName.SWAP_VERTICAL} size={24} color={colors.text} />
 						</TouchableOpacity>
 					)}
 					<TouchableOpacity
@@ -272,8 +275,8 @@ export function ListDetailView({
 						hitSlop={8}
 						accessibilityLabel={view === CustomListView.GRID ? "Show as list" : "Show as grid"}
 					>
-						<Ionicons
-							name={view === CustomListView.GRID ? "list" : "grid"}
+						<Icon
+							name={view === CustomListView.GRID ? IconName.LIST : IconName.GRID}
 							size={22}
 							color={colors.text}
 						/>

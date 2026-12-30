@@ -4,14 +4,14 @@ import { ActivityIndicator, Animated, Linking, StyleSheet, Text, View } from "re
 import { Pressable } from "react-native-gesture-handler";
 import { BottomSheetFlatList } from "@gorhom/bottom-sheet";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCastPages } from "../../hooks/useTitleExtras";
 import { tmdbPosterUri } from "../../hooks/useTmdbImage";
 import { useSharedShimmer } from "../SkeletonLine";
 import { useResolveSubjectLink } from "../../hooks/useSubjectLink";
 import { personSubject } from "../../utils/subjectLink";
-import { CAST_SEARCH_DEBOUNCE_MS, CAST_SEARCH_MAX_LENGTH, MediaType } from "../../enums";
+import { CAST_SEARCH_DEBOUNCE_MS, CAST_SEARCH_MAX_LENGTH, MediaType, IconName } from "../../enums";
 import type { CastMember } from "../../types";
 import SearchSheet, { NothingFound, SheetSearchHeader, searchSheetStyles } from "./SearchSheet";
 import { colors, spacing, typography, themedStyles } from "../../theme";
@@ -158,7 +158,7 @@ export default function CastSheet({
 												recyclingKey={String(item.id)}
 											/>
 										) : (
-											<Ionicons name="person" size={24} color={colors.textMuted} />
+											<Icon name={IconName.PERSON} filled size={24} color={colors.textMuted} />
 										)}
 									</View>
 									<View style={styles.rowText}>

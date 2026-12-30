@@ -8,7 +8,7 @@ import Animated, {
 	withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import SlidingTabs from "../../components/SlidingTabs";
 import NotFoundArt, {
 	NO_RESULTS_ART,
@@ -35,6 +35,7 @@ import { TMDBShow, SearchStackParamList, MediaType, MediaFilter, Route } from ".
 import {
 	CacheKey,
 	CustomListView,
+	IconName,
 	SearchItemType,
 	SearchTab,
 	UPCOMING_EMPTY_TEXT,
@@ -51,7 +52,6 @@ import { describeSearchError } from "../../utils";
 import { searchModalProps } from "./searchModalProps";
 import SearchModals from "./SearchModals";
 import { CLEAR_ICON_SIZE, ROW_HEIGHT, styles } from "./styles";
-import { IoIosCloseCircle } from "../../components/HiIcons";
 
 /** Placeholder cards while results load (enough to fill the screen) / under the list while
  *  more batches are to come (one row) */
@@ -449,11 +449,11 @@ export default function SearchScreen() {
 									hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
 									accessibilityLabel="Back"
 								>
-									<Ionicons name="chevron-back-circle-outline" size={30} color={colors.text} />
+									<Icon name={IconName.CHEVRON_BACK_CIRCLE} size={30} color={colors.text} />
 								</TouchableOpacity>
 							) : (
 								<View style={styles.searchIconWrap}>
-									<Ionicons name="search" size={18} color={colors.textMuted} />
+									<Icon name={IconName.SEARCH} size={18} color={colors.textMuted} />
 								</View>
 							)}
 							<TouchableOpacity
@@ -476,7 +476,11 @@ export default function SearchScreen() {
 									hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
 									accessibilityLabel="Clear search"
 								>
-									<IoIosCloseCircle size={CLEAR_ICON_SIZE} color={colors.textMuted} />
+									<Icon
+										name={IconName.CLOSE_CIRCLE}
+										size={CLEAR_ICON_SIZE}
+										color={colors.textMuted}
+									/>
 								</TouchableOpacity>
 							) : null}
 							<TouchableOpacity
@@ -485,7 +489,7 @@ export default function SearchScreen() {
 								hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
 								accessibilityLabel={isGrid ? "Show as list" : "Show as grid"}
 							>
-								<Ionicons name={isGrid ? "list" : "grid"} size={20} color={colors.text} />
+								<Icon name={isGrid ? IconName.LIST : IconName.GRID} size={20} color={colors.text} />
 							</TouchableOpacity>
 						</View>
 
