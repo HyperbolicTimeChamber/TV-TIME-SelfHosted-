@@ -9,6 +9,7 @@ import { CustomListView } from "../../enums";
 import PosterImage from "../../components/PosterImage";
 import { tmdbBlurredBackdropUri } from "../../hooks/useTmdbImage";
 import { searchMediaType } from "../../utils";
+import type { ReleaseBadge } from "../../utils/upcomingReleases";
 import { styles } from "./styles";
 import { HiCheck } from "../../components/HiIcons";
 
@@ -38,6 +39,8 @@ interface Props {
 	/** Without it the card has no Add to List button (a list's own grid) */
 	onAddToList?: (item: TMDBShow) => void;
 	onLongPress?: (item: TMDBShow) => void;
+	/** Not out yet (Upcoming): when it comes, in place of the year */
+	release?: ReleaseBadge;
 }
 
 function TypeBadge({ mediaType }: Readonly<{ mediaType: MediaType }>) {
@@ -61,6 +64,7 @@ function SearchCard({
 	onLongPress,
 	overlay,
 	footer,
+	release,
 }: Readonly<Props>) {
 	const title = item.name || item.title || "";
 	const year = (item.first_air_date || item.release_date || "").substring(0, 4);
@@ -143,18 +147,32 @@ function SearchCard({
 					<Text style={styles.rowTitle} numberOfLines={2}>
 						{title}
 					</Text>
-					<View style={styles.rowMeta}>
-						<TypeBadge mediaType={mediaType} />
-						{year ? <Text style={styles.rowMetaText}>{year}</Text> : null}
-						{item.vote_average > 0 ? (
-							<Text style={styles.rowMetaText}>★ {item.vote_average.toFixed(1)}</Text>
-						) : null}
-					</View>
-					{item.overview ? (
-						<Text style={styles.rowOverview} numberOfLines={2}>
-							{item.overview}
-						</Text>
-					) : null}
+					{release ? (
+						<>
+							<View style={styles.rowMeta}>
+								<TypeBadge mediaType={mediaType} />
+								<Text style={styles.rowNote} numberOfLines={1}>
+									{release.note}
+								</Text>
+							</View>
+							<Text style={styles.rowDate}>{release.date}</Text>
+						</>
+					) : (
+						<>
+							<View style={styles.rowMeta}>
+								<TypeBadge mediaType={mediaType} />
+								{year ? <Text style={styles.rowMetaText}>{year}</Text> : null}
+								{item.vote_average > 0 ? (
+									<Text style={styles.rowMetaText}>★ {item.vote_average.toFixed(1)}</Text>
+								) : null}
+							</View>
+							{item.overview ? (
+								<Text style={styles.rowOverview} numberOfLines={2}>
+									{item.overview}
+								</Text>
+							) : null}
+						</>
+					)}
 				</View>
 				{(watchlistBadge || listBadge) && (
 					<View style={styles.rowBadges}>
@@ -175,6 +193,16 @@ function SearchCard({
 			activeOpacity={0.7}
 		>
 			<PosterImage posterPath={item.poster_path} mediaType={mediaType} style={styles.poster} />
+			{release && (
+				<View style={styles.dateChip} pointerEvents="none">
+					<Text allowFontScaling={false} style={styles.dateChipMonth}>
+						{release.month}
+					</Text>
+					<Text allowFontScaling={false} style={styles.dateChipDay}>
+						{release.day}
+					</Text>
+				</View>
+			)}
 			{watchlistBadge}
 			{listBadge}
 			{overlay && (
@@ -197,9 +225,10 @@ function SearchCard({
 						{/* The year under the pill, beside the title — no line of its own */}
 						<View style={styles.bannerSide}>
 							<TypeBadge mediaType={mediaType} />
-							{year ? <Text style={styles.cardYear}>{year}</Text> : null}
+							{year && !release ? <Text style={styles.cardYear}>{year}</Text> : null}
 						</View>
 					</View>
+					{release && <Text style={styles.cardNote}>{release.note}</Text>}
 				</View>
 			)}
 		</TouchableOpacity>

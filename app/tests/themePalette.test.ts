@@ -67,3 +67,12 @@ test("buildPalette: classic accent is darkened on the light theme only (white te
 	assert.equal(dark.accent, "#4A90D9");
 	assert.notEqual(light.accent, "#4A90D9");
 });
+
+test("buildPalette: primaryOnDark is the brand colour lightened, for every accent and theme", () => {
+	for (const { id, primary } of ACCENT_OPTIONS)
+		for (const mode of [ThemeMode.DARK, ThemeMode.LIGHT])
+			assert.equal(
+				buildPalette({ mode, accent: id }).primaryOnDark,
+				mixHex(primary, "#FFFFFF", 0.45),
+			);
+});

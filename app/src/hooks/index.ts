@@ -9,6 +9,7 @@ export { useSeasonDetails } from "./useSeasonDetails";
 export { useEpisodeInfoLoader, loadSeasonEpisodes } from "./useEpisodeInfoLoader";
 export { useShowDetails, catalogFromShowDetails } from "./useShowDetails";
 export { useTrending } from "./useTrending";
+export { useUpcomingReleases } from "./useUpcomingReleases";
 export { useUpcomingEpisodes, useUpcomingMutations } from "./useUpcomingEpisodes";
 export { useUserStats } from "./useUserStats";
 export { isShowVisible, pendingRelease, sortByPriority } from "./useVisibleTracking";

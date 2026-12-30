@@ -19,14 +19,29 @@ import NotFoundArt, {
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useFocusEffect, useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useSearch, useTrending, useCustomLists, useCustomListView } from "../../hooks";
+import {
+	useSearch,
+	useTrending,
+	useUpcomingReleases,
+	useCustomLists,
+	useCustomListView,
+} from "../../hooks";
 import { useWide } from "../../hooks/useLayout";
-import { useAuthStore } from "../../stores";
+import { useAuthStore, useUiStore } from "../../stores";
 import { AddToListSheet } from "../../components";
 import { listedTitleKeys, listItemKey, searchMediaType, entryFromSearchResult } from "../../utils";
 import { colors, spacing } from "../../theme";
 import { TMDBShow, SearchStackParamList, MediaType, MediaFilter, Route } from "../../types";
-import { CacheKey, CustomListView } from "../../enums";
+import {
+	CacheKey,
+	CustomListView,
+	SearchItemType,
+	SearchTab,
+	UPCOMING_EMPTY_TEXT,
+} from "../../enums";
+import { groupReleases, releaseBadge, type ReleaseBadge } from "../../utils/upcomingReleases";
+import DiscoverSwitch from "./DiscoverSwitch";
+import ReleaseHeading from "./ReleaseHeading";
 import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { useSearchActions } from "./useSearchActions";
 import SearchCard from "./SearchCard";
@@ -54,10 +69,30 @@ type SearchItem = TMDBShow & {
 	_adding: boolean;
 	_listed: boolean;
 	_skeleton?: boolean;
+	/** Upcoming: the day it comes out, and how the card says it */
+	releaseOn?: string;
+	_release?: ReleaseBadge;
+	/** Upcoming: a section's heading row instead of a card */
+	_heading?: { key: string; title: string; range: string };
 };
 
-const keyExtractor = (item: SearchItem) =>
-	item._skeleton ? `skeleton_${item.id}` : `${item.media_type || "x"}_${item.id}`;
+const keyExtractor = (item: SearchItem) => {
+	if (item._skeleton) return `skeleton_${item.id}`;
+	if (item._heading) return `heading_${item._heading.key}`;
+	// Apart from Trending's: a title in both has another card (and size) in each
+	return `${item._release ? "up_" : ""}${item.media_type || "x"}_${item.id}`;
+};
+const getItemType = (item: SearchItem) =>
+	item._heading ? SearchItemType.HEADING : SearchItemType.CARD;
+/** Headings take the whole row of the grid */
+const overrideItemLayout = (
+	layout: { span?: number },
+	item: SearchItem,
+	_index: number,
+	maxColumns: number,
+) => {
+	if (item._heading) layout.span = maxColumns;
+};
 
 /** Placeholder list items: drawn as SearchSkeleton cards, in the same grid as the results */
 const skeletonItems = (count: number): SearchItem[] =>
@@ -213,6 +248,11 @@ export default function SearchScreen() {
 	} = useSearch(submittedQuery, mediaFilter);
 
 	const { data: trending, isLoading: trendingLoading } = useTrending("all");
+	const searchTab = useUiStore((s) => s.searchTab);
+	const setSearchTab = useUiStore((s) => s.setSearchTab);
+	const showUpcoming = !submittedQuery && searchTab === SearchTab.UPCOMING;
+	const upcoming = useUpcomingReleases(showUpcoming, mediaFilter);
+	const { today } = upcoming;
 
 	// Memoized: a new array each render would re-map displayData and re-render every card
 	const filteredTrending = useMemo(
@@ -225,8 +265,15 @@ export default function SearchScreen() {
 		[trending, mediaFilter],
 	);
 
-	const rawDisplayData = submittedQuery.length > 0 ? searchData?.results : filteredTrending;
-	const isLoading = submittedQuery.length > 0 ? searchLoading : trendingLoading;
+	let rawDisplayData: (TMDBShow & { releaseOn?: string })[] | undefined = filteredTrending;
+	let isLoading = trendingLoading;
+	if (submittedQuery) {
+		rawDisplayData = searchData?.results;
+		isLoading = searchLoading;
+	} else if (showUpcoming) {
+		rawDisplayData = upcoming.releases;
+		isLoading = upcoming.isLoading;
+	}
 
 	// Augment data with tracked/adding state so LegendList re-renders items when these change.
 	// Augmented items are reused per source item while their flags are unchanged — a fresh
@@ -239,24 +286,54 @@ export default function SearchScreen() {
 			const tracked = trackedIds.has(item.id);
 			const adding = addingIds.has(item.id);
 			const listed = listedKeys.has(listItemKey(item.id, searchMediaType(item)));
+			const release = item.releaseOn
+				? releaseBadge(item.releaseOn, searchMediaType(item), today)
+				: undefined;
 			const prev = cache.get(item);
-			if (prev && prev._tracked === tracked && prev._adding === adding && prev._listed === listed)
+			if (
+				prev &&
+				prev._tracked === tracked &&
+				prev._adding === adding &&
+				prev._listed === listed &&
+				prev._release?.note === release?.note
+			)
 				return prev;
-			const next: SearchItem = { ...item, _tracked: tracked, _adding: adding, _listed: listed };
+			const next: SearchItem = {
+				...item,
+				_tracked: tracked,
+				_adding: adding,
+				_listed: listed,
+				_release: release,
+			};
 			cache.set(item, next);
 			return next;
 		});
-	}, [rawDisplayData, trackedIds, addingIds, listedKeys]);
+	}, [rawDisplayData, trackedIds, addingIds, listedKeys, today]);
 	const artReserve = useArtHeight(NO_RESULTS_RATIO) + ART_GAP;
 	const wide = useWide();
 	const gridColumns = wide ? WIDE_COLUMNS : COLUMNS;
 	const columns = isGrid ? gridColumns : wide ? WIDE_LIST_COLUMNS : 1;
-	const moreToLoad = !!submittedQuery && !!hasNextPage;
+	const moreToLoad = submittedQuery ? !!hasNextPage : showUpcoming && upcoming.isLoadingMore;
+	// Heading rows are reused while they say the same, like the cards
+	const headings = useRef(new Map<string, SearchItem>());
 	const displayData = useMemo(() => {
 		if (isLoading) return wide ? WIDE_LOADING_ITEMS : LOADING_ITEMS;
+		if (showUpcoming && resultItems) {
+			const sections = groupReleases(resultItems, today);
+			const rows = sections.flatMap(({ key, title, range, items }) => {
+				let heading = headings.current.get(key);
+				if (heading?._heading?.title !== title || heading._heading.range !== range) {
+					heading = { _heading: { key, title, range } } as SearchItem;
+					headings.current.set(key, heading);
+				}
+				return [heading, ...items];
+			});
+			const lastRow = (sections.at(-1)?.items.length ?? 0) % columns;
+			return moreToLoad ? [...rows, ...MORE_ITEMS[columns][lastRow]] : rows;
+		}
 		if (!resultItems || !moreToLoad) return resultItems;
 		return [...resultItems, ...MORE_ITEMS[columns][resultItems.length % columns]];
-	}, [isLoading, resultItems, moreToLoad, columns, wide]);
+	}, [isLoading, showUpcoming, resultItems, today, moreToLoad, columns, wide]);
 
 	// Posters are 2:3 and fill the column — a close estimate keeps LegendList from
 	// re-positioning rows as real sizes come in (was 140, about half the real height)
@@ -267,9 +344,11 @@ export default function SearchScreen() {
 		return Math.round(cardWidth * 1.5 + spacing.xs);
 	}, [windowWidth, isGrid, columns]);
 
+	const loadMoreUpcoming = upcoming.loadMore;
 	const onEndReached = useCallback(() => {
 		if (submittedQuery && hasNextPage) fetchNextPage();
-	}, [submittedQuery, hasNextPage, fetchNextPage]);
+		else if (showUpcoming) loadMoreUpcoming();
+	}, [submittedQuery, hasNextPage, fetchNextPage, showUpcoming, loadMoreUpcoming]);
 
 	const handlePress = useCallback(
 		(item: TMDBShow) => {
@@ -281,7 +360,9 @@ export default function SearchScreen() {
 
 	const renderItem = useCallback(
 		({ item }: { item: SearchItem }) =>
-			item._skeleton ? (
+			item._heading ? (
+				<ReleaseHeading title={item._heading.title} range={item._heading.range} />
+			) : item._skeleton ? (
 				<SearchSkeleton layout={view} />
 			) : (
 				<SearchCard
@@ -294,6 +375,7 @@ export default function SearchScreen() {
 					onAdd={handleAddToWatchlist}
 					onRemove={handleRemoveFromWatchlist}
 					onAddToList={setListTarget}
+					release={item._release}
 				/>
 			),
 		[handlePress, handleAddToWatchlist, handleRemoveFromWatchlist, view],
@@ -311,11 +393,38 @@ export default function SearchScreen() {
 	const listHeader = useMemo(
 		() => (
 			<View style={{ paddingTop: headerH + (submittedQuery ? spacing.sm : 0) }}>
-				{!submittedQuery && <Text style={styles.listTitle}>Trending</Text>}
+				{!submittedQuery && (
+					<View style={styles.switchWrap}>
+						<DiscoverSwitch active={searchTab} onChange={setSearchTab} />
+						{searchTab === SearchTab.TRENDING && <View style={styles.switchGap} />}
+					</View>
+				)}
 			</View>
 		),
-		[headerH, submittedQuery],
+		[headerH, submittedQuery, searchTab, setSearchTab],
 	);
+
+	// Upcoming's states sit under the list, so the switch above them stays
+	let upcomingFooter = null;
+	if (showUpcoming && upcoming.error) {
+		upcomingFooter = (
+			<View style={styles.releaseMessage}>
+				<ErrorState
+					info={describeSearchError(upcoming.error)}
+					mediaType={MediaType.TV}
+					primary={{ label: "Try Again", onPress: upcoming.retry }}
+				/>
+			</View>
+		);
+	} else if (showUpcoming && !upcoming.isLoading && !upcoming.releases.length) {
+		upcomingFooter = <Text style={styles.releaseEmpty}>{UPCOMING_EMPTY_TEXT}</Text>;
+	} else if (showUpcoming && upcoming.moreFailed) {
+		upcomingFooter = (
+			<TouchableOpacity style={styles.moreButton} onPress={upcoming.retry}>
+				<Text style={styles.moreText}>Couldn't load more. Try Again</Text>
+			</TouchableOpacity>
+		);
+	}
 
 	const screen = (
 		<>
@@ -431,6 +540,9 @@ export default function SearchScreen() {
 						onScrollEndDrag={onScrollEndDrag}
 						onMomentumScrollEnd={snapHeader}
 						ListHeaderComponent={listHeader}
+						ListFooterComponent={upcomingFooter}
+						getItemType={getItemType}
+						overrideItemLayout={overrideItemLayout}
 						contentContainerStyle={[
 							styles.grid,
 							{

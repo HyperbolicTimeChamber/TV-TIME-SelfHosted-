@@ -43,6 +43,32 @@ export enum MediaFilter {
 	MOVIE = "movie",
 }
 
+/** Search's start page: what the switch over the cards shows */
+export enum SearchTab {
+	TRENDING = "trending",
+	UPCOMING = "upcoming",
+}
+
+/** What a row of the Search list holds (LegendList item types) */
+export enum SearchItemType {
+	CARD = "card",
+	HEADING = "heading",
+}
+
+/** Upcoming (Search): TMDB discover filters. Release types: 2 limited cinema, 3 cinema */
+export const TMDB_CINEMA_RELEASE_TYPES = "2|3";
+export const TMDB_SORT_POPULARITY = "popularity.desc";
+/** One page of Upcoming is this many days; at most that many pages (about a year) */
+export const UPCOMING_WINDOW_DAYS = 30;
+export const UPCOMING_MAX_WINDOWS = 12;
+/** With fewer titles than this the next window is loaded without waiting for a scroll */
+export const UPCOMING_FILL_ITEMS = 12;
+export const UPCOMING_STALE_MS = 6 * 60 * 60 * 1000;
+/** Kept in memory and saved on the device this long, so it can be shown offline */
+export const UPCOMING_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+export const UPCOMING_PERSISTED_WINDOWS = 2;
+export const UPCOMING_EMPTY_TEXT = "Nothing upcoming to show.";
+
 export enum FreshTag {
 	NEW = "NEW",
 	JUST_AIRED = "RECENT RELEASE",
@@ -158,6 +184,8 @@ export const PROFILE_NAME_FALLBACK = "User";
 export const PROFILE_PHOTO_MAX_BYTES = 15 * 1024 * 1024;
 
 export enum QueryKey {
+	/** + region — Search → Upcoming, a window of days per page */
+	UPCOMING_RELEASES = "upcomingReleases",
 	WATCHED_EPISODES = "watchedEpisodes",
 	WATCHED_MOVIES = "watchedMovies",
 	TRACKED_IDS = "trackedIds",

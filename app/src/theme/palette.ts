@@ -135,7 +135,7 @@ const LIGHT = {
 	sliderKnobShade: "#26262B",
 } as const satisfies Record<keyof typeof DARK, string>;
 
-export type ColorKey = keyof typeof DARK | "primary" | "primaryDark" | "accent";
+export type ColorKey = keyof typeof DARK | "primary" | "primaryDark" | "primaryOnDark" | "accent";
 type RgbaKey =
 	| "warningAmberFaded"
 	| "overlay"
@@ -179,6 +179,8 @@ export function buildPalette(prefs: ThemePrefs, system?: "light" | "dark" | null
 			scheme === ThemeMode.LIGHT && option.accent !== option.primary
 				? mixHex(option.accent, "#000000", 0.25)
 				: option.accent,
+		// The brand colour as small text on a dark chip or scrim, readable in every theme
+		primaryOnDark: mixHex(option.primary, "#FFFFFF", 0.45),
 		// Selected-row fill: the brand color pulled toward the page (white text / dark text stays readable)
 		primaryDark:
 			scheme === ThemeMode.LIGHT

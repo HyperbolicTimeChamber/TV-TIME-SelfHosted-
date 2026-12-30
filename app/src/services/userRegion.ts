@@ -36,13 +36,13 @@ async function lookupCountry(): Promise<string | null> {
 	}
 }
 
-/** The country looked up within the last day; null when there's none (no lookup) */
-async function savedRegion(): Promise<string | null> {
+/** The country looked up within the last day (or `maxAge`); null when there's none (no lookup) */
+async function savedRegion(maxAge = USER_REGION_TTL_MS): Promise<string | null> {
 	try {
 		const saved = await AsyncStorage.getItem(CacheKey.USER_REGION);
 		if (saved) {
 			const { region, at } = JSON.parse(saved);
-			if (ISO_COUNTRY.test(region) && Date.now() - at < USER_REGION_TTL_MS) return region;
+			if (ISO_COUNTRY.test(region) && Date.now() - at < maxAge) return region;
 		}
 	} catch {
 		// As good as none
@@ -59,13 +59,13 @@ export async function addShowRequest(tmdbId: number, mediaType: MediaType) {
 
 /**
  * The viewer's country (ISO 3166-1, e.g. "IN"): from their IP — no permission prompt — kept a
- * day; the device locale's region when the lookup fails (offline, blocked)
+ * day. When the lookup fails (offline, blocked): the last one found, else the device locale's region
  */
 export async function getUserRegion(): Promise<string> {
 	const saved = await savedRegion();
 	if (saved) return saved;
 	const looked = await lookupCountry();
-	if (!looked) return localeRegion();
+	if (!looked) return (await savedRegion(Infinity)) ?? localeRegion();
 	AsyncStorage.setItem(CacheKey.USER_REGION, JSON.stringify({ region: looked, at: Date.now() })).catch(
 		() => {},
 	);
