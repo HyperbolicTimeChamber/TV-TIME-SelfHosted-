@@ -10,7 +10,7 @@ import {
 	getStateFromPath,
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { colors, isLightTheme } from "../theme";
+import { colors, fonts, isLightTheme } from "../theme";
 import { MainStackParamList, Route, SwipeTabParamList } from "../types";
 import { MediaType, WEB_BASE_URL } from "../enums";
 import SwipeTabsScreen from "./SwipeTabsScreen";
@@ -29,10 +29,10 @@ const getNavTheme = () => ({
 		notification: colors.primary,
 	},
 	fonts: {
-		regular: { fontFamily: "System", fontWeight: "400" as const },
-		medium: { fontFamily: "System", fontWeight: "500" as const },
-		bold: { fontFamily: "System", fontWeight: "700" as const },
-		heavy: { fontFamily: "System", fontWeight: "900" as const },
+		regular: { fontFamily: fonts.main, fontWeight: "400" as const },
+		medium: { fontFamily: fonts.main, fontWeight: "500" as const },
+		bold: { fontFamily: fonts.main, fontWeight: "700" as const },
+		heavy: { fontFamily: fonts.main, fontWeight: "900" as const },
 	},
 });
 

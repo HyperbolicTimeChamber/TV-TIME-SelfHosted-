@@ -67,7 +67,37 @@
 			],
 			"./plugins/withNotificationColorFix",
 			"./plugins/withFoldableRotation",
-			"expo-background-task"
+			"expo-background-task",
+			[
+				"expo-font",
+				{
+					"android": {
+						"fonts": [
+							{
+								"fontFamily": "Nunito",
+								"fontDefinitions": [
+									{ "path": "node_modules/@expo-google-fonts/nunito/500Medium/Nunito_500Medium.ttf", "weight": 400 },
+									{ "path": "node_modules/@expo-google-fonts/nunito/600SemiBold/Nunito_600SemiBold.ttf", "weight": 500 },
+									{ "path": "node_modules/@expo-google-fonts/nunito/700Bold/Nunito_700Bold.ttf", "weight": 600 },
+									{ "path": "node_modules/@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf", "weight": 700 },
+									{ "path": "node_modules/@expo-google-fonts/nunito/900Black/Nunito_900Black.ttf", "weight": 800 },
+									{ "path": "node_modules/@expo-google-fonts/nunito/500Medium_Italic/Nunito_500Medium_Italic.ttf", "weight": 400, "style": "italic" }
+								]
+							}
+						]
+					},
+					"ios": {
+						"fonts": [
+							"node_modules/@expo-google-fonts/nunito/500Medium/Nunito_500Medium.ttf",
+							"node_modules/@expo-google-fonts/nunito/600SemiBold/Nunito_600SemiBold.ttf",
+							"node_modules/@expo-google-fonts/nunito/700Bold/Nunito_700Bold.ttf",
+							"node_modules/@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf",
+							"node_modules/@expo-google-fonts/nunito/900Black/Nunito_900Black.ttf",
+							"node_modules/@expo-google-fonts/nunito/500Medium_Italic/Nunito_500Medium_Italic.ttf"
+						]
+					}
+				}
+			]
 		]
 	}
 }

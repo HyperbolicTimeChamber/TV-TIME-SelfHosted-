@@ -1,21 +1,19 @@
-diff --git a/node_modules/react-native/Libraries/Text/Text.js b/node_modules/react-native/Libraries/Text/Text.js
-index 8e7b29c..5969b1b 100644
---- a/node_modules/react-native/Libraries/Text/Text.js
-+++ b/node_modules/react-native/Libraries/Text/Text.js
-@@ -287,6 +287,8 @@ const TextImpl: component(
- 
-   processedProps.accessible = _accessible;
-   processedProps.allowFontScaling = allowFontScaling !== false;
-+  // PATCH(watchloom): the phone's font size enlarges text up to 1.2x, unless a Text sets its own limit
-+  processedProps.maxFontSizeMultiplier ??= 1.2;
-   processedProps.disabled = _disabled;
-   processedProps.ellipsizeMode = ellipsizeMode ?? 'tail';
-   processedProps.children = children;
 diff --git a/node_modules/react-native/Libraries/Components/TextInput/TextInput.js b/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
-index adca4e3..225d1a2 100644
+index adca4e3..5c42572 100644
 --- a/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
 +++ b/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
-@@ -904,6 +904,8 @@ const TextInput: component(
+@@ -673,6 +673,10 @@ function InternalTextInput(props: TextInputProps): React.Node {
+       _style = [_style, overrides];
+     }
+   }
++  // PATCH(watchloom): the app's font, as in Text
++  if (flattenedStyle?.fontFamily == null) {
++    _style = [styles.appFont, _style];
++  }
+ 
+   if (Platform.OS === 'ios') {
+     const RCTTextInputView =
+@@ -904,6 +908,8 @@ const TextInput: component(
  ) = function TextInput({
    ref: forwardedRef,
    allowFontScaling = true,
@@ -24,7 +22,7 @@ index adca4e3..225d1a2 100644
    rejectResponderTermination = true,
    underlineColorAndroid = 'transparent',
    autoComplete,
-@@ -923,6 +925,7 @@ const TextInput: component(
+@@ -923,6 +929,7 @@ const TextInput: component(
    return (
      <InternalTextInput
        allowFontScaling={allowFontScaling}
@@ -32,3 +30,67 @@ index adca4e3..225d1a2 100644
        rejectResponderTermination={rejectResponderTermination}
        underlineColorAndroid={underlineColorAndroid}
        editable={readOnly !== undefined ? !readOnly : editable}
+@@ -974,6 +981,10 @@ export type TextInputComponentStatics = Readonly<{
+ }>;
+ 
+ const styles = StyleSheet.create({
++  // PATCH(watchloom)
++  appFont: {
++    fontFamily: 'Nunito',
++  },
+   multilineDefault: {
+     // This default top inset makes RCTMultilineTextInputView seem as close as possible
+     // to single-line RCTSinglelineTextInputView defaults, using the system defaults
+diff --git a/node_modules/react-native/Libraries/Text/Text.js b/node_modules/react-native/Libraries/Text/Text.js
+index 8e7b29c..d07d722 100644
+--- a/node_modules/react-native/Libraries/Text/Text.js
++++ b/node_modules/react-native/Libraries/Text/Text.js
+@@ -167,6 +167,8 @@ const TextImpl: component(
+   const _selectionColor =
+     selectionColor != null ? processColor(selectionColor) : undefined;
+ 
++  // PATCH(watchloom): read here (was further down), the font below needs it
++  const hasTextAncestor = useContext(TextAncestorContext);
+   let _style = style;
+   if (__DEV__) {
+     if (PressabilityDebug.isEnabled() && onPress != null) {
+@@ -215,6 +217,11 @@ const TextImpl: component(
+     }
+   }
+ 
++  // PATCH(watchloom): the app's font, unless a Text has its own; a nested one keeps its parent's
++  if (!hasTextAncestor && processedStyle?.fontFamily == null) {
++    _style = [styles.appFont, _style];
++  }
++
+   if (ReactNativeFeatureFlags.defaultTextToOverflowHidden()) {
+     _style = [styles.default, _style];
+   }
+@@ -267,7 +274,6 @@ const TextImpl: component(
+     };
+   }
+ 
+-  const hasTextAncestor = useContext(TextAncestorContext);
+   if (hasTextAncestor) {
+     processedProps.disabled = disabled;
+     processedProps.children = children;
+@@ -287,6 +293,8 @@ const TextImpl: component(
+ 
+   processedProps.accessible = _accessible;
+   processedProps.allowFontScaling = allowFontScaling !== false;
++  // PATCH(watchloom): the phone's font size enlarges text up to 1.2x, unless a Text sets its own limit
++  processedProps.maxFontSizeMultiplier ??= 1.2;
+   processedProps.disabled = _disabled;
+   processedProps.ellipsizeMode = ellipsizeMode ?? 'tail';
+   processedProps.children = children;
+@@ -545,6 +553,10 @@ const verticalAlignToTextAlignVerticalMap = {
+ } as const;
+ 
+ const styles = StyleSheet.create({
++  // PATCH(watchloom): app.json's expo-font family
++  appFont: {
++    fontFamily: 'Nunito',
++  },
+   // Native components have historically acted like overflow: 'hidden'. We set
+   // this, as part of the default style, to let client differentiate with
+   // overflow: 'visible'.
