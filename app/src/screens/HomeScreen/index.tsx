@@ -13,9 +13,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { colors, themedStyles } from "../../theme";
 import { HomeStackParamList, Route } from "../../types";
+import { HomeList } from "../../enums";
 import { useWide } from "../../hooks/useLayout";
 import { glideEdges } from "../../utils/pillGlide";
 import { useAppPrefsStore } from "../../stores/appPrefsStore";
+import { useMediaFilterStore } from "../../stores/mediaFilterStore";
+import FilterButton from "../../components/FilterButton";
 import WatchlistTab from "./WatchlistTab";
 import UpcomingTab from "./UpcomingTab";
 
@@ -355,6 +358,22 @@ export default function HomeScreen() {
 		[wide, width, pos, dragging, settle, grab, upcomingMounted, indexSV, downX, downY],
 	);
 
+	// The filter button: once a list has loaded, unless neither has anything at all
+	const hasTitles = useMediaFilterStore((s) => s.hasTitles);
+	const showFilter =
+		hasTitles[HomeList.WATCHLIST] !== null &&
+		!!(hasTitles[HomeList.WATCHLIST] || hasTitles[HomeList.UPCOMING]);
+	// Its pills close on a tab change and on leaving Home
+	const closeFilter = useCallback(() => useMediaFilterStore.getState().setMenuOpen(false), []);
+	useEffect(closeFilter, [tab, closeFilter]);
+	useEffect(() => {
+		const offs = [
+			navigation.addListener("blur", closeFilter),
+			navigation.getParent()?.addListener("blur", closeFilter),
+		];
+		return () => offs.forEach((off) => off?.());
+	}, [navigation, closeFilter]);
+
 	// Tab trees don't depend on HomeScreen state — keep them out of its re-renders
 	const watchlist = useMemo(() => <WatchlistTab />, []);
 	const upcoming = useMemo(() => (upcomingOpened ? <UpcomingTab /> : null), [upcomingOpened]);
@@ -405,6 +424,8 @@ export default function HomeScreen() {
 					</Animated.View>
 				</View>
 			</GestureDetector>
+			{/* Outside the pan: a swipe starting beside the button is still the list's */}
+			{showFilter && <FilterButton />}
 		</View>
 	);
 }

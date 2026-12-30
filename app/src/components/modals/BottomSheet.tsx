@@ -38,7 +38,8 @@ import Reanimated, {
 	withTiming,
 } from "react-native-reanimated";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../Icon";
+import { IconName } from "../../enums";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -52,7 +53,6 @@ import { useTitleInfo } from "../../hooks/useTitleInfo";
 import { useSheetMargins } from "../../hooks/useLayout";
 import { useTitleLogo } from "../../hooks/useTitleLogo";
 import { MediaType } from "../../types";
-import type { HiIconProps } from "../HiIcons";
 import { colors, fonts, spacing, tint, typography, themedStyles } from "../../theme";
 
 /** Slide-in / snap-back: critically damped, never past its resting place — an overshoot lifted
@@ -631,7 +631,7 @@ export function SheetOption({
 	destructive = false,
 	onPress,
 }: {
-	icon: SheetIconName;
+	icon: IconName;
 	color: `#${string}`;
 	title: string;
 	hint?: string;
@@ -653,23 +653,10 @@ export function SheetOption({
 	);
 }
 
-/** An Ionicons name, or an icon component (HiCheck — the app's tick) */
-export type SheetIconName =
-	React.ComponentProps<typeof Ionicons>["name"] | React.ComponentType<HiIconProps>;
-
-export function SheetIcon({ icon, color }: { icon: SheetIconName; color: `#${string}` }) {
-	const Icon = typeof icon === "string" ? null : icon;
+export function SheetIcon({ icon, color }: { icon: IconName; color: `#${string}` }) {
 	return (
 		<View style={[styles.iconTile, { backgroundColor: tint(color, 0.16) }]}>
-			{Icon ? (
-				<Icon size={20} color={color} />
-			) : (
-				<Ionicons
-					name={icon as React.ComponentProps<typeof Ionicons>["name"]}
-					size={20}
-					color={color}
-				/>
-			)}
+			<Icon name={icon} size={20} color={color} />
 		</View>
 	);
 }

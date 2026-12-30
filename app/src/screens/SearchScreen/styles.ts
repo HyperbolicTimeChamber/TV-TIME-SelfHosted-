@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
-/** Search bar clear button (IoIosCloseCircle) — results and suggestions pages */
+/** Search bar clear button (IconName.CLOSE_CIRCLE) — results and suggestions pages */
 export const CLEAR_ICON_SIZE = 20;
 
 /** Poster card corners: the same 16 as a list card, so the pills and badges sit in matching curves */
@@ -87,12 +87,49 @@ export const styles = themedStyles(() => StyleSheet.create({
 		paddingHorizontal: spacing.sm,
 		paddingVertical: spacing.lg,
 	},
-	// Inside the grid (already inset by spacing.lg); bottom = title gap + the grid's top gap
-	listTitle: {
-		...typography.subtitle,
+	// Over the Trending / Upcoming switch
+	switchWrap: { paddingTop: spacing.xs },
+	// Trending has no heading of its own: room between the switch and its cards
+	switchGap: { height: spacing.lg },
+	releaseHeading: {
+		flexDirection: "row" as const,
+		alignItems: "baseline" as const,
+		justifyContent: "space-between" as const,
+		gap: spacing.sm,
+		paddingHorizontal: spacing.xs,
 		paddingTop: spacing.md,
-		paddingBottom: spacing.sm * 2,
+		paddingBottom: 10,
 	},
+	releaseTitle: { ...typography.body, fontWeight: "600" as const },
+	releaseRange: { ...typography.caption },
+	// Upcoming's error / empty text, under the switch
+	releaseMessage: { minHeight: 420 },
+	releaseEmpty: {
+		...typography.caption,
+		textAlign: "center" as const,
+		paddingVertical: spacing.xxl,
+	},
+	moreButton: { alignItems: "center" as const, paddingVertical: spacing.lg },
+	moreText: { ...typography.caption, color: colors.text, fontWeight: "600" as const },
+	// The day it comes out, over the poster's top-left
+	dateChip: {
+		position: "absolute" as const,
+		top: 8,
+		left: 8,
+		minWidth: 40,
+		alignItems: "center" as const,
+		paddingHorizontal: 6,
+		paddingTop: 4,
+		paddingBottom: 3,
+		borderRadius: 10,
+		backgroundColor: "rgba(0, 0, 0, 0.78)",
+		zIndex: 1,
+	},
+	dateChipMonth: { fontSize: 10, lineHeight: 12, fontWeight: "600" as const, color: colors.primaryOnDark },
+	dateChipDay: { fontSize: 18, lineHeight: 21, fontWeight: "600" as const, color: colors.onImage },
+	cardNote: { fontSize: 11, marginTop: 2, color: colors.onImageSecondary },
+	rowNote: { ...typography.caption, fontSize: 11, flexShrink: 1, color: colors.onImageSecondary },
+	rowDate: { ...typography.caption, fontWeight: "600" as const, color: colors.primaryOnDark },
 	errorWrap: { flex: 1 },
 	center: {
 		flex: 1,

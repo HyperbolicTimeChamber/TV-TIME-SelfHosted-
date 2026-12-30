@@ -6,6 +6,4 @@ export function formatDate(dateStr: string): string {
 }
 
 /** Carousel watched-map key (same as the app's EpisodeDetailModal) */
-export function epKey(s: number, e: number): string {
-	return `S${String(s).padStart(2, "0")}E${String(e).padStart(2, "0")}`;
-}
+export { cardEpisodeKey as epKey } from "@app/utils/backfillCheck";

@@ -1,11 +1,11 @@
 import { useState, type CSSProperties } from "react";
-import { IoChevronForward, IoPerson } from "react-icons/io5";
+import Icon from "./Icon";
 import { useTitleExtras } from "@app/hooks/useTitleExtras";
 import CastSheet from "./CastSheet";
 import PhotoTrigger from "./PhotoViewer";
 import { tmdbPosterUri } from "@app/hooks/useTmdbImage";
 import { personSubject } from "@app/utils/subjectLink";
-import { FEATURED_CAST_MAX, type MediaType } from "@app/enums";
+import { FEATURED_CAST_MAX, type MediaType, IconName } from "@app/enums";
 import SkeletonBlock from "./SkeletonBlock";
 import styles from "./styles/CastRow.module.scss";
 
@@ -63,7 +63,7 @@ export default function CastRow({
 									</PhotoTrigger>
 								) : (
 									<span className={styles.noPhoto}>
-										<IoPerson size={40} />
+										<Icon name={IconName.PERSON} filled size={40} />
 									</span>
 								)}
 								<figcaption className={styles.name}>{m.name}</figcaption>
@@ -78,7 +78,7 @@ export default function CastRow({
 						aria-label={`View all ${extras?.castTotal} cast`}
 					>
 						<span className={styles.viewAllArrow}>
-							<IoChevronForward size={24} />
+							<Icon name={IconName.CHEVRON_FORWARD} size={24} />
 						</span>
 						<span className={styles.viewAllText}>View All</span>
 						<span className={styles.viewAllCount}>{extras?.castTotal} people</span>

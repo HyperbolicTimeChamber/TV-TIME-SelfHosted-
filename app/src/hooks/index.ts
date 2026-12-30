@@ -9,6 +9,7 @@ export { useSeasonDetails } from "./useSeasonDetails";
 export { useEpisodeInfoLoader, loadSeasonEpisodes } from "./useEpisodeInfoLoader";
 export { useShowDetails, catalogFromShowDetails } from "./useShowDetails";
 export { useTrending } from "./useTrending";
+export { useUpcomingReleases } from "./useUpcomingReleases";
 export { useUpcomingEpisodes, useUpcomingMutations } from "./useUpcomingEpisodes";
 export { useUserStats } from "./useUserStats";
 export { isShowVisible, pendingRelease, sortByPriority } from "./useVisibleTracking";
@@ -22,7 +23,7 @@ export {
 	removeWatchedEpisodeCache,
 	setWatchedEpisodeCountsCache,
 } from "./useWatchedEpisodes";
-export { useWatchedMovies, insertWatchedMovieCache, WATCHED_MOVIES_PAGE_SIZE } from "./useWatchedMovies";
+export { useWatchedMovies, insertWatchedMovieCache, setWatchedMovieCount, WATCHED_MOVIES_PAGE_SIZE } from "./useWatchedMovies";
 export type { EnrichedTrackingItem } from "./useWatchlist";
 export {
 	useWatchlist,

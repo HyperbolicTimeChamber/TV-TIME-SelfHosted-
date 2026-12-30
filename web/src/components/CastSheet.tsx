@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Spin } from "antd";
-import { IoCloseCircle, IoPerson, IoSearch } from "react-icons/io5";
+import Icon from "./Icon";
 import { useCastPages } from "@app/hooks/useTitleExtras";
 import { useResolveSubjectLink } from "@app/hooks/useSubjectLink";
 import { tmdbPosterUri } from "@app/hooks/useTmdbImage";
 import { personSubject } from "@app/utils/subjectLink";
-import { CAST_SEARCH_DEBOUNCE_MS, CAST_SEARCH_MAX_LENGTH, MediaType } from "@app/enums";
+import { CAST_SEARCH_DEBOUNCE_MS, CAST_SEARCH_MAX_LENGTH, MediaType, IconName } from "@app/enums";
 import type { CastMember } from "@app/types";
 import BottomSheet from "./BottomSheet";
 import SkeletonBlock from "./SkeletonBlock";
+import { NothingFound, SheetSearchHeader } from "./SearchSheet";
+import searchSheetStyles from "./styles/SearchSheet.module.scss";
 import { useInfiniteScroll } from "../hooks/useInfiniteScroll";
 import styles from "./styles/CastSheet.module.scss";
 
@@ -67,42 +69,23 @@ export default function CastSheet({
 
 	return (
 		<BottomSheet visible={visible} label="Cast" onClose={close}>
-			<header className={styles.header}>
-				<h2 className={styles.title}>Cast</h2>
-				<p className={styles.subtitle}>
-					{title} · {castTotal} {castTotal === 1 ? "person" : "people"}
-				</p>
-				<label className={styles.search}>
-					<IoSearch size={16} />
-					<input
-						type="search"
-						value={input}
-						onChange={(e) => setInput(e.target.value)}
-						placeholder="Search by name or character"
-						maxLength={CAST_SEARCH_MAX_LENGTH}
-						aria-label="Search the cast"
-						autoComplete="off"
-					/>
-					{input && (
-						<button type="button" onClick={() => setInput("")} aria-label="Clear search">
-							<IoCloseCircle size={18} />
-						</button>
-					)}
-				</label>
-			</header>
+			<SheetSearchHeader
+				title="Cast"
+				subtitle={`${title} · ${castTotal} ${castTotal === 1 ? "person" : "people"}`}
+				value={input}
+				onChange={setInput}
+				placeholder="Search by name or character"
+				maxLength={CAST_SEARCH_MAX_LENGTH}
+				label="Search the cast"
+			/>
 			<div
-				className={`${styles.list} ${isPlaceholderData ? styles.stale : ""} ${!isPending && members.length === 0 ? styles.listEmpty : ""}`}
+				className={`${searchSheetStyles.list} ${styles.list} ${isPlaceholderData ? styles.stale : ""} ${!isPending && members.length === 0 ? searchSheetStyles.listEmpty : ""}`}
 				key={query}
 			>
 				{!isPending && members.length === 0 && (
-					// Search's Nothing Found: Zoro climbing out of the sheet's bottom edge
-					<div className={styles.empty}>
-						<p className={styles.emptyTitle}>NOTHING FOUND</p>
-						<p className={styles.emptyHint}>
-							Searched the whole cast for "{query}", but nothing happened. Have you lost the way?
-						</p>
-						<img className={styles.emptyArt} src="/no-results.webp" alt="" aria-hidden />
-					</div>
+					<NothingFound>
+						Searched the whole cast for "{query}", but nothing happened. Have you lost the way?
+					</NothingFound>
 				)}
 				{isPending
 					? SKELETON_ROWS.map((i) => (
@@ -120,7 +103,7 @@ export default function CastSheet({
 									{m.profile ? (
 										<img src={tmdbPosterUri(m.profile, AVATAR_PX)} alt="" loading="lazy" />
 									) : (
-										<IoPerson size={24} />
+										<Icon name={IconName.PERSON} filled size={24} />
 									)}
 								</span>
 								<span className={styles.rowText}>

@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { colors, spacing, themedStyles } from "../../../theme";
+import { colors, spacing, typography, themedStyles } from "../../../theme";
 import { HISTORY_ROOM } from "../../../utils/historyScroll";
 
 export const styles = themedStyles(() => StyleSheet.create({
@@ -12,6 +12,13 @@ export const styles = themedStyles(() => StyleSheet.create({
 		paddingTop: HISTORY_ROOM + spacing.sm,
 		paddingBottom: spacing.sm,
 	},
+	offline: {
+		...typography.body,
+		color: colors.textSecondary,
+		textAlign: "center",
+		padding: spacing.lg,
+	},
+	typeSpinner: { padding: spacing.lg },
 	center: {
 		flex: 1,
 		backgroundColor: colors.background,

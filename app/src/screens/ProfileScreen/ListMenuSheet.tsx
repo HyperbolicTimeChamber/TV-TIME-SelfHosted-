@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import BottomSheet, { SheetGroup, SheetOption } from "../../components/modals/BottomSheet";
-import { CustomListView } from "../../enums";
+import { CustomListView, IconName } from "../../enums";
 import type { CustomList } from "../../types";
 import { listCoverItem, titleCount } from "../../utils";
 import { colors, spacing, typography, themedStyles } from "../../theme";
@@ -48,7 +48,7 @@ export default function ListMenuSheet({
 								<SheetGroup>
 									{onReorder && (
 										<SheetOption
-											icon="swap-vertical"
+											icon={IconName.SWAP_VERTICAL}
 											color={colors.accent}
 											title="Reorder titles"
 											onPress={() => close(onReorder)}
@@ -56,7 +56,7 @@ export default function ListMenuSheet({
 									)}
 									{onToggleView && (
 										<SheetOption
-											icon={view === CustomListView.GRID ? "list" : "grid"}
+											icon={view === CustomListView.GRID ? IconName.LIST : IconName.GRID}
 											color={colors.accent}
 											title={view === CustomListView.GRID ? "Show as list" : "Show as grid"}
 											onPress={() => close(onToggleView)}
@@ -68,13 +68,13 @@ export default function ListMenuSheet({
 						)}
 						<SheetGroup>
 							<SheetOption
-								icon="create-outline"
+								icon={IconName.CREATE}
 								color={colors.accent}
 								title="Rename list"
 								onPress={() => close(() => onRename(list))}
 							/>
 							<SheetOption
-								icon="share-outline"
+								icon={IconName.SHARE}
 								color={colors.accent}
 								title="Share list"
 								hint="As a file anyone can import"
@@ -84,7 +84,7 @@ export default function ListMenuSheet({
 						<View style={styles.gap} />
 						<SheetGroup>
 							<SheetOption
-								icon="trash-outline"
+								icon={IconName.TRASH}
 								color={colors.destructiveRed}
 								title="Delete list"
 								hint="Removes the list, not the titles"

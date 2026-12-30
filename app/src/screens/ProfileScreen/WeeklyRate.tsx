@@ -1,10 +1,9 @@
-import { useEffect, useRef } from "react";
-import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { useGrowBars } from "../../hooks/useGrowBars";
 import { colors, spacing, tint, typography, themedStyles } from "../../theme";
 
-const GROW_MS = 500;
-const GROW_STAGGER_MS = 80;
+const GROW = { durationMs: 500, staggerMs: 80 };
 /** Core thickness; the shadow blooms outside it without taking layout space, so a row stays
  *  about as tall as the plain bar it replaced */
 const BAR_H = 6;
@@ -125,39 +124,7 @@ function Bar({
 
 /** This week's totals as two bars — the same numbers the daily chart adds up */
 export default function WeeklyRate({ episodes, movies, animate = false }: Readonly<Props>) {
-	const bars = useRef([new Animated.Value(animate ? 0 : 1), new Animated.Value(animate ? 0 : 1)]);
-
-	useEffect(() => {
-		if (!animate) return;
-		const values = bars.current;
-		// `animate` turns on at first focus, which is after mount — this screen is preloaded
-		values.forEach((v) => v.setValue(0));
-		let cancelled = false;
-		AccessibilityInfo.isReduceMotionEnabled()
-			.catch(() => false)
-			.then((reduced) => {
-				if (cancelled) return;
-				if (reduced) {
-					values.forEach((v) => v.setValue(1));
-					return;
-				}
-				Animated.stagger(
-					GROW_STAGGER_MS,
-					values.map((v) =>
-						Animated.timing(v, {
-							toValue: 1,
-							duration: GROW_MS,
-							easing: Easing.out(Easing.cubic),
-							useNativeDriver: true,
-						}),
-					),
-				).start();
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [animate]);
-
+	const [episodesGrow, moviesGrow] = useGrowBars(2, animate, GROW);
 	const peak = Math.max(episodes, movies, 1);
 	// Widths on a square-root scale, like the daily chart: 3 movies next to 56 episodes still
 	// reads as a bar, not a dot. Exact counts sit beside them
@@ -170,14 +137,14 @@ export default function WeeklyRate({ episodes, movies, animate = false }: Readon
 				value={episodes}
 				share={Math.sqrt(episodes / peak)}
 				color={colors.primary}
-				grow={bars.current[0]}
+				grow={episodesGrow}
 			/>
 			<Bar
 				label="Movies"
 				value={movies}
 				share={Math.sqrt(movies / peak)}
 				color={colors.moviePurple}
-				grow={bars.current[1]}
+				grow={moviesGrow}
 			/>
 		</View>
 	);

@@ -1,6 +1,5 @@
-import { HiCheck } from "react-icons/hi";
-import { FaRegPauseCircle } from "react-icons/fa";
-import { HistoryProgress } from "@app/enums";
+import Icon from "../../../components/Icon";
+import { HistoryProgress, IconName } from "@app/enums";
 import ProgressRing from "./ProgressRing";
 import styles from "./styles/ProgressPill.module.scss";
 
@@ -26,7 +25,7 @@ export default function ProgressPill({ kind, percent = 0, compact = false }: Pro
 	if (kind === HistoryProgress.UP_TO_DATE) {
 		return (
 			<span className={`${cls} bg-watched`}>
-				<HiCheck size={size} className="block shrink-0" />
+				<Icon name={IconName.CHECKMARK} size={size} className="block shrink-0" />
 				Up To Date
 			</span>
 		);
@@ -34,7 +33,8 @@ export default function ProgressPill({ kind, percent = 0, compact = false }: Pro
 	if (kind === HistoryProgress.PAUSED) {
 		return (
 			<span className={`${cls} bg-movie`}>
-				<FaRegPauseCircle size={size} className="block shrink-0" />
+				{/* The circle sits inside its box: +2 / −1 margin → the ring's size (app) */}
+				<Icon name={IconName.PAUSE_CIRCLE} size={size + 2} className="-m-px block shrink-0" />
 				Paused
 			</span>
 		);

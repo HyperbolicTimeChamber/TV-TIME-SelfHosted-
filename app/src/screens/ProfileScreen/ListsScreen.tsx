@@ -21,7 +21,7 @@ import {
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import * as Haptics from "expo-haptics";
 import Reanimated, {
 	runOnJS,
@@ -45,6 +45,7 @@ import {
 	NEW_LIST_SUBTITLE,
 	NEW_LIST_TITLE,
 	Route,
+	IconName,
 } from "../../enums";
 import type { CustomList, ProfileStackParamList } from "../../types";
 import { ConfirmModal, ListNameModal } from "../../components";
@@ -239,7 +240,7 @@ function CutoffLine({ edge }: Readonly<{ edge: "top" | "bottom" }>) {
 		>
 			<View style={styles.cutoffRule} />
 			<View style={styles.cutoffPill}>
-				<Ionicons name="arrow-up" size={13} color={colors.onPrimary} />
+				<Icon name={IconName.ARROW_UP} size={13} color={colors.onPrimary} />
 				<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={styles.cutoffLabel}>
 					{CUTOFF_LABEL}
 				</Text>
@@ -345,7 +346,7 @@ function ListRow({ list, onOpen, onMenu, picked }: Readonly<RowProps>) {
 							accessibilityRole="button"
 							accessibilityLabel={`Options for ${list.name}`}
 						>
-							<Ionicons name="ellipsis-vertical" size={20} color={colors.onImage} />
+							<Icon name={IconName.ELLIPSIS_VERTICAL} size={20} color={colors.onImage} />
 						</Pressable>
 					</View>
 					{list.items.length > 0 ? (
@@ -641,14 +642,14 @@ export default function ListsScreen() {
 							hitSlop={8}
 							accessibilityLabel="New list"
 						>
-							<Ionicons name="add-circle-outline" size={26} color={colors.text} />
+							<Icon name={IconName.ADD_CIRCLE} size={26} color={colors.text} />
 						</TouchableOpacity>
 						<TouchableOpacity
 							onPress={() => setPageMenuOpen(true)}
 							hitSlop={8}
 							accessibilityLabel="More list options"
 						>
-							<Ionicons name="ellipsis-vertical" size={24} color={colors.text} />
+							<Icon name={IconName.ELLIPSIS_VERTICAL} size={24} color={colors.text} />
 						</TouchableOpacity>
 					</View>
 					{/* Fixed under the title (not in the scroll, where the fade would hide it): the count, and
@@ -661,7 +662,7 @@ export default function ListsScreen() {
 
 					{loading && lists.length === 0 ? null : lists.length === 0 ? (
 						<View style={styles.empty}>
-							<Ionicons name="bookmarks-outline" size={40} color={colors.textMuted} />
+							<Icon name={IconName.BOOKMARKS} size={40} color={colors.textMuted} />
 							<Text style={styles.emptyTitle}>No lists yet</Text>
 							<Text style={styles.emptyHint}>
 								Create one with the + button, or import a list someone shared with you.
@@ -729,7 +730,7 @@ export default function ListsScreen() {
 				{(close) => (
 					<SheetGroup>
 						<SheetOption
-							icon="download-outline"
+							icon={IconName.DOWNLOAD}
 							color={colors.accent}
 							title="Import lists"
 							hint="From a file someone shared with you"
@@ -737,7 +738,7 @@ export default function ListsScreen() {
 						/>
 						{lists.length > 0 && (
 							<SheetOption
-								icon="share-outline"
+								icon={IconName.SHARE}
 								color={colors.accent}
 								title="Export all lists"
 								hint="As one file you can share or keep"

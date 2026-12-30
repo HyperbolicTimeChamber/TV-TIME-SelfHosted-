@@ -1,32 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-	Animated,
-	Keyboard,
-	Modal,
-	StyleSheet,
-	Text,
-	View,
-	useWindowDimensions,
-} from "react-native";
+import { useMemo, useState } from "react";
+import { Animated, Keyboard, StyleSheet, Text, View } from "react-native";
 // Gesture-handler Pressable: inside the sheet, React Native's lost taps to the sheet's gestures
-import { GestureHandlerRootView, Pressable } from "react-native-gesture-handler";
-import { useSharedValue } from "react-native-reanimated";
-import GorhomSheet, {
-	BottomSheetBackdrop,
-	BottomSheetFlatList,
-	BottomSheetScrollView,
-	BottomSheetTextInput,
-	useBottomSheetSpringConfigs,
-	type BottomSheetBackdropProps,
-} from "@gorhom/bottom-sheet";
+import { Pressable } from "react-native-gesture-handler";
+import { BottomSheetFlatList, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRegionProviders, useStoredRegions } from "../../hooks/useRegionProviders";
 import { tmdbPosterUri } from "../../hooks/useTmdbImage";
 import { useSharedShimmer } from "../SkeletonLine";
-import { NothingFound } from "./CastSheet";
+import SearchSheet, { NothingFound, SheetSearchHeader, searchSheetStyles } from "./SearchSheet";
 import { displayProviders, shortProviderName } from "../../utils/providerNames";
 import { requireOnline } from "../../utils/requireOnline";
 import {
@@ -35,16 +19,17 @@ import {
 	regionName,
 	type RegionEntry,
 } from "../../utils/watchRegions";
-import { COUNTRY_SEARCH_MAX_LENGTH, PROVIDER_OPEN_GUARD_MS, type MediaType } from "../../enums";
-import { useSheetMargins } from "../../hooks/useLayout";
+import {
+	COUNTRY_SEARCH_MAX_LENGTH,
+	PROVIDER_OPEN_GUARD_MS,
+	type MediaType,
+	IconName,
+} from "../../enums";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
 const HIGH_SEAS_ART = require("../../../assets/high-seas.webp");
 const HIGH_SEAS_RATIO = 240 / 253;
 
-/** Same feel as the app's other sheets: critically damped, no overshoot */
-const SHEET_SPRING = { damping: 30, stiffness: 220, overshootClamping: true } as const;
-const SNAP_SHARES = [0.6, 1];
 const ROW_H = 52;
 const LOGO = 36;
 const SKELETON_ROWS = [0, 1, 2, 3, 4];
@@ -78,15 +63,6 @@ export default function CountrySheet({
 	onOpen,
 }: Readonly<Props>) {
 	const insets = useSafeAreaInsets();
-	const sheetRef = useRef<GorhomSheet>(null);
-	const margins = useSheetMargins(visible);
-	const { height } = useWindowDimensions();
-	// Fixed heights: nothing (results, an empty search, the keyboard) changes them
-	const snapPoints = useMemo(
-		() => SNAP_SHARES.map((s) => Math.round((height - insets.top) * s)),
-		[height, insets.top],
-	);
-	const animationConfigs = useBottomSheetSpringConfigs(SHEET_SPRING);
 	const [input, setInput] = useState("");
 	const [selected, setSelected] = useState<string | null>(null);
 	const stored = useStoredRegions(tmdbId, mediaType, visible, selected);
@@ -96,46 +72,12 @@ export default function CountrySheet({
 		[stored, input, currentRegion],
 	);
 	const [headerH, setHeaderH] = useState(0);
-	// The keyboard lifts the sheet as far as full, and the sheet then counts itself at the full snap —
-	// so its own restore left a half sheet full. It goes back to the snap it had before the keyboard
-	const snapBeforeKeyboard = useRef(0);
-	const keyboardUp = useRef(false);
-	// The keyboard's height for Nothing Found (the sheet's own keyboard state stayed "shown" after that)
-	const keyboardH = useSharedValue(0);
-	useEffect(() => {
-		const show = Keyboard.addListener("keyboardDidShow", (e) => {
-			keyboardUp.current = true;
-			keyboardH.set(e.endCoordinates.height);
-		});
-		const hide = Keyboard.addListener("keyboardDidHide", () => {
-			keyboardUp.current = false;
-			keyboardH.set(0);
-			Keyboard.dismiss();
-			sheetRef.current?.snapToIndex(snapBeforeKeyboard.current);
-		});
-		return () => {
-			show.remove();
-			hide.remove();
-		};
-	}, [keyboardH]);
 	// Opening again starts from the whole list
 	const close = () => {
 		setInput("");
 		setSelected(null);
 		onClose();
 	};
-	const renderBackdrop = useCallback(
-		(props: BottomSheetBackdropProps) => (
-			<BottomSheetBackdrop
-				{...props}
-				appearsOnIndex={0}
-				disappearsOnIndex={-1}
-				opacity={0.6}
-				pressBehavior="close"
-			/>
-		),
-		[],
-	);
 	const pick = (entry: RegionEntry) => {
 		// A second tap before the detail shows does nothing
 		if (selected) return;
@@ -147,37 +89,18 @@ export default function CountrySheet({
 	};
 
 	return (
-		<Modal
+		<SearchSheet
 			visible={visible}
-			transparent
-			animationType="none"
-			statusBarTranslucent
-			navigationBarTranslucent
-			// Back key: the detail steps back to the list first, then the sheet closes
-			onRequestClose={() => (selected ? setSelected(null) : sheetRef.current?.close())}
+			onClose={close}
+			// The detail steps back to the list first, then the sheet closes
+			onBackKey={() => {
+				if (!selected) return false;
+				setSelected(null);
+				return true;
+			}}
 		>
-			<GestureHandlerRootView style={styles.root}>
-				<GorhomSheet
-					ref={sheetRef}
-					style={margins}
-					snapPoints={snapPoints}
-					enableDynamicSizing={false}
-					topInset={insets.top}
-					enablePanDownToClose
-					animationConfigs={animationConfigs}
-					backdropComponent={renderBackdrop}
-					backgroundStyle={styles.sheet}
-					handleStyle={styles.handleArea}
-					handleIndicatorStyle={styles.handle}
-					// Typing a search: the sheet rides up above the keyboard (only shortened when it
-					// wouldn't fit over it) and gives the height back after — results never resize it
-					keyboardBehavior="interactive"
-					keyboardBlurBehavior="restore"
-					onChange={(index) => {
-						if (index >= 0 && !keyboardUp.current) snapBeforeKeyboard.current = index;
-					}}
-					onClose={close}
-				>
+			{(keyboardH) => (
+				<>
 					{selected ? (
 						<RegionDetail
 							region={selected}
@@ -189,33 +112,15 @@ export default function CountrySheet({
 						/>
 					) : (
 						<>
-							<View style={styles.header} onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>
-								<Text style={styles.title}>Other Countries</Text>
-								<View style={styles.search}>
-									<Ionicons name="search" size={16} color={colors.textMuted} />
-									<BottomSheetTextInput
-										value={input}
-										onChangeText={setInput}
-										placeholder="Search countries"
-										maxLength={COUNTRY_SEARCH_MAX_LENGTH}
-										placeholderTextColor={colors.textMuted}
-										style={styles.searchInput}
-										autoCorrect={false}
-										autoCapitalize="none"
-										returnKeyType="search"
-										accessibilityLabel="Search countries"
-									/>
-									{input ? (
-										<Pressable
-											onPress={() => setInput("")}
-											hitSlop={10}
-											accessibilityLabel="Clear search"
-										>
-											<Ionicons name="close-circle" size={18} color={colors.textMuted} />
-										</Pressable>
-									) : null}
-								</View>
-							</View>
+							<SheetSearchHeader
+								title="Other Countries"
+								value={input}
+								onChange={setInput}
+								placeholder="Search countries"
+								maxLength={COUNTRY_SEARCH_MAX_LENGTH}
+								label="Search countries"
+								onHeight={setHeaderH}
+							/>
 							{list.length === 0 ? (
 								<NothingFound
 									hint={`Looked through every country for "${input.trim()}", but found none. Have you lost the way?`}
@@ -230,7 +135,7 @@ export default function CountrySheet({
 									data={list}
 									keyExtractor={(e: RegionEntry) => e.code}
 									contentContainerStyle={[
-										styles.list,
+										searchSheetStyles.list,
 										{ paddingBottom: insets.bottom + spacing.lg },
 									]}
 									getItemLayout={(_: unknown, index: number) => ({
@@ -249,16 +154,16 @@ export default function CountrySheet({
 											<Text style={styles.name} numberOfLines={1}>
 												{item.name}
 											</Text>
-											<Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+											<Icon name={IconName.CHEVRON_FORWARD} size={16} color={colors.textMuted} />
 										</Pressable>
 									)}
 								/>
 							)}
 						</>
 					)}
-				</GorhomSheet>
-			</GestureHandlerRootView>
-		</Modal>
+				</>
+			)}
+		</SearchSheet>
 	);
 }
 
@@ -285,7 +190,7 @@ function RegionDetail({
 
 	return (
 		<>
-			<View style={styles.header}>
+			<View style={searchSheetStyles.header}>
 				<View style={styles.detailHead}>
 					<Pressable
 						onPress={onBack}
@@ -294,9 +199,9 @@ function RegionDetail({
 						accessibilityLabel="Back to countries"
 						style={styles.back}
 					>
-						<Ionicons name="chevron-back" size={22} color={colors.text} />
+						<Icon name={IconName.CHEVRON_BACK} size={22} color={colors.text} />
 					</Pressable>
-					<Text style={[styles.title, styles.detailTitle]} numberOfLines={1}>
+					<Text style={[searchSheetStyles.title, styles.detailTitle]} numberOfLines={1}>
 						{`${regionFlag(region)} ${name}`}
 					</Text>
 					{shown.length > 0 && <Text style={styles.credit}>via JustWatch</Text>}
@@ -304,13 +209,18 @@ function RegionDetail({
 			</View>
 			<BottomSheetScrollView
 				keyboardShouldPersistTaps="handled"
-				contentContainerStyle={[styles.list, { paddingBottom: bottomInset + spacing.lg }]}
+				contentContainerStyle={[
+					searchSheetStyles.list,
+					{ paddingBottom: bottomInset + spacing.lg },
+				]}
 			>
 				{isPending ? (
 					<View accessibilityLabel="Loading where to watch">
 						{SKELETON_ROWS.map((i) => (
 							<View key={i} style={styles.row}>
-								<Animated.View style={[styles.logo, styles.skeleton, { opacity: shimmer }]} />
+								<Animated.View
+									style={[styles.logo, searchSheetStyles.skeleton, { opacity: shimmer }]}
+								/>
 								<Animated.View style={[styles.skeletonLine, { opacity: shimmer }]} />
 							</View>
 						))}
@@ -365,29 +275,6 @@ function RegionDetail({
 
 const styles = themedStyles(() =>
 	StyleSheet.create({
-		root: { flex: 1 },
-		sheet: { backgroundColor: colors.surface, borderRadius: 20 },
-		handleArea: { paddingVertical: 10 },
-		handle: { width: 36, height: 4, backgroundColor: colors.textMuted },
-		header: {
-			paddingHorizontal: spacing.lg,
-			paddingBottom: spacing.md,
-			borderBottomWidth: StyleSheet.hairlineWidth,
-			borderBottomColor: colors.border,
-		},
-		title: { ...typography.title, fontSize: 20 },
-		search: {
-			flexDirection: "row",
-			alignItems: "center",
-			gap: spacing.sm,
-			marginTop: spacing.md,
-			paddingHorizontal: spacing.md,
-			height: 40,
-			borderRadius: 12,
-			backgroundColor: colors.surfaceLight,
-		},
-		searchInput: { flex: 1, ...typography.body, color: colors.text, paddingVertical: 0 },
-		list: { paddingHorizontal: spacing.lg },
 		row: { height: ROW_H, flexDirection: "row", alignItems: "center", gap: spacing.md },
 		flag: { fontSize: 22, width: 32, textAlign: "center" },
 		name: { ...typography.body, fontSize: 15, flex: 1, color: colors.text },
@@ -396,7 +283,6 @@ const styles = themedStyles(() =>
 		detailTitle: { flex: 1 },
 		credit: { ...typography.caption, fontSize: 11, color: colors.textMuted },
 		logo: { width: LOGO, height: LOGO, borderRadius: LOGO / 2 },
-		skeleton: { backgroundColor: colors.border },
 		skeletonLine: { height: 10, width: "40%", borderRadius: 4, backgroundColor: colors.border },
 		note: { paddingVertical: spacing.lg, gap: 2 },
 		noteTitle: { ...typography.body, fontWeight: "600", color: colors.text },

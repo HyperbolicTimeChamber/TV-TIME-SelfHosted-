@@ -7,9 +7,9 @@ import {
 	ActivityIndicator,
 	StyleSheet,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../Icon";
 import AnimatedModal from "./AnimatedModal";
-import { CUSTOM_LIST_NAME_MAX } from "../../enums";
+import { CUSTOM_LIST_NAME_MAX, IconName } from "../../enums";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
 interface Props {
@@ -142,7 +142,7 @@ export default function ListNameModal({
 							accessibilityRole="button"
 							accessibilityLabel="Clear name"
 						>
-							<Ionicons name="close-circle" size={20} color={colors.textMuted} />
+							<Icon name={IconName.CLOSE_CIRCLE} size={20} color={colors.textMuted} />
 						</TouchableOpacity>
 					)}
 				</View>

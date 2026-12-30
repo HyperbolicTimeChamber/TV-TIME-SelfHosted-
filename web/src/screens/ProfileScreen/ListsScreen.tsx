@@ -1,17 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { App as AntApp } from "antd";
 import { Reorder, motion, useDragControls } from "motion/react";
-import {
-	IoAddCircleOutline,
-	IoArrowUp,
-	IoBookmarksOutline,
-	IoDownloadOutline,
-	IoEllipsisVertical,
-	IoShareOutline,
-} from "react-icons/io5";
+import Icon from "../../components/Icon";
 import { useNavigate } from "react-router-dom";
 import { useCustomLists } from "@app/hooks/useCustomLists";
-import { CircleButtonTone, MediaType, NEW_LIST_HINTS, NEW_LIST_SUBTITLE, NEW_LIST_TITLE } from "@app/enums";
+import { CircleButtonTone, MediaType, NEW_LIST_HINTS, NEW_LIST_SUBTITLE, NEW_LIST_TITLE, IconName } from "@app/enums";
 import type { CustomList } from "@app/types";
 import { listCoverItem, titleCount } from "@app/utils/customLists";
 import { cutoffPlacement } from "@app/utils/profileCutoff";
@@ -242,7 +235,7 @@ function ListRow({ list, onOpen, onMenu, onDropped, onLift, fromLifted, dimmed, 
 							onClick={onMenu}
 							aria-label={`Options for ${list.name}`}
 						>
-							<IoEllipsisVertical size={20} />
+							<Icon name={IconName.ELLIPSIS_VERTICAL} size={20} />
 						</button>
 					</div>
 					<span className={styles.square}>
@@ -260,7 +253,7 @@ function ListRow({ list, onOpen, onMenu, onDropped, onLift, fromLifted, dimmed, 
 					>
 						<span className={styles.cutoffRule} />
 						<span className={styles.cutoffPill}>
-							<IoArrowUp size={13} />
+							<Icon name={IconName.ARROW_UP} size={13} />
 							Shown on Profile
 						</span>
 						<span className={styles.cutoffRule} />
@@ -418,14 +411,14 @@ export default function ListsScreen() {
 						}}
 						aria-label="New list"
 					>
-						<IoAddCircleOutline size={26} />
+						<Icon name={IconName.ADD_CIRCLE} size={26} />
 					</button>
 					<button
 						className={styles.iconButton}
 						onClick={() => setPageMenuOpen(true)}
 						aria-label="More list options"
 					>
-						<IoEllipsisVertical size={24} />
+						<Icon name={IconName.ELLIPSIS_VERTICAL} size={24} />
 					</button>
 				</div>
 				<input
@@ -451,7 +444,7 @@ export default function ListsScreen() {
 
 			{loading && lists.length === 0 ? null : lists.length === 0 ? (
 				<div className={styles.empty}>
-					<IoBookmarksOutline size={40} color="var(--text-muted)" />
+					<Icon name={IconName.BOOKMARKS} size={40} color="var(--text-muted)" />
 					<p className={styles.emptyTitle}>No lists yet</p>
 					<p className={styles.emptyHint}>
 						Create one with the + button, or import a list someone shared with you.
@@ -502,7 +495,7 @@ export default function ListsScreen() {
 			>
 				<SheetGroup>
 					<SheetOption
-						icon={IoDownloadOutline}
+						icon={IconName.DOWNLOAD}
 						color={colors.accent}
 						title="Import lists"
 						hint="From a file someone shared with you"
@@ -513,7 +506,7 @@ export default function ListsScreen() {
 					/>
 					{lists.length > 0 && (
 						<SheetOption
-							icon={IoShareOutline}
+							icon={IconName.SHARE}
 							color={colors.accent}
 							title="Export all lists"
 							hint="As one file you can share or keep"

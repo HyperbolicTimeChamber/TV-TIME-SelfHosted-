@@ -9,6 +9,7 @@ vi.mock("@app/screens/HomeScreen/WatchlistTab/useWatchlistScreen", () => ({
 	useWatchlistScreen: () => ({
 		isLoading: false,
 		listData,
+		accountEmpty: listData.length === 0,
 		prevWatchedOffset: 0,
 		updatingShows: new Map(),
 		wasJustMarked: () => false,

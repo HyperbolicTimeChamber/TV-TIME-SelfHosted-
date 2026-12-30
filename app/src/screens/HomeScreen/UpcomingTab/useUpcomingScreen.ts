@@ -5,18 +5,18 @@ import { useUpcomingEpisodes, loadSeasonEpisodes } from "../../../hooks";
 import { getCachedCatalogShow } from "../../../hooks/useWatchlist";
 import { getCatalogShow, getShowDetails } from "../../../services";
 import type { CalendarEpisode } from "../../useCalendarScreen";
-import { UpcomingEpisode, MediaType, ShowDrawerData, CarouselEpisode } from "../../../types";
+import { UpcomingEpisode, MediaType, ShowDrawerData, CarouselEpisode, EpisodeCardData } from "../../../types";
 import { todayStr } from "../../../utils";
-import { sortByAirTime } from "../../../utils/airTime";
-import { uniqueRows } from "../../../utils/uniqueRows";
+import {
+	firstUpcomingRow,
+	upcomingRowKey,
+	upcomingRows,
+	type UpcomingListItem,
+} from "../../../utils/upcomingList";
+import { useMediaFilterStore } from "../../../stores/mediaFilterStore";
 
-export type ListItem =
-	{ type: "header"; date: string } | { type: "episode"; episode: UpcomingEpisode };
-
-export const upcomingRowKey = (item: ListItem) =>
-	item.type === "header"
-		? `header_${item.date}`
-		: `ep_${item.episode.tmdbShowId}_S${item.episode.season}E${item.episode.episode}`;
+export type ListItem = UpcomingListItem;
+export { upcomingRowKey };
 
 /**
  * Upcoming tab state + actions (past-days queue + upcoming list, episode modal,
@@ -31,16 +31,7 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 
 	// Episode detail modal
 	const [epModalVisible, setEpModalVisible] = useState(false);
-	const [epModalData, setEpModalData] = useState<{
-		tmdbId: number;
-		showTitle: string;
-		showPosterPath: string | null;
-		showBackdropPath: string | null;
-		episodes: CarouselEpisode[];
-		initialIndex: number;
-		watchedKeys: Map<string, number>;
-		currentNextEpisode: null;
-	} | null>(null);
+	const [epModalData, setEpModalData] = useState<EpisodeCardData | null>(null);
 	// Aired episode: opened with its real watched state and buttons (TrackedEpisodeInfo, as the
 	// Calendar's). Unaired, or not loadable for marking: the read-only card above
 	const [trackedInfo, setTrackedInfo] = useState<CalendarEpisode | null>(null);
@@ -49,33 +40,11 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 	const [drawerVisible, setDrawerVisible] = useState(false);
 	const [drawerShow, setDrawerShow] = useState<ShowDrawerData | null>(null);
 
-	const listData = useMemo(() => {
-		if (!episodes || episodes.length === 0) return [] as ListItem[];
-
-		const grouped = new Map<string, UpcomingEpisode[]>();
-		for (const ep of episodes) {
-			const existing = grouped.get(ep.airDate) || [];
-			existing.push(ep);
-			grouped.set(ep.airDate, existing);
-		}
-
-		const result: ListItem[] = [];
-		for (const [date, eps] of [...grouped].sort(([a], [b]) => a.localeCompare(b))) {
-			result.push({ type: "header", date });
-			for (const ep of sortByAirTime(eps)) {
-				result.push({ type: "episode", episode: ep });
-			}
-		}
-		// The past-days queue and the live list can hold the same episode (its date moved): the live one stays
-		return uniqueRows(result, upcomingRowKey);
-	}, [episodes]);
+	const filter = useMediaFilterStore((state) => state.filter);
+	const listData = useMemo(() => upcomingRows(episodes ?? [], filter), [episodes, filter]);
 
 	// Open scrolled to today (past days sit above)
-	const firstUpcomingIndex = useMemo(() => {
-		const today = todayStr();
-		const idx = listData.findIndex((i) => i.type === "header" && i.date >= today);
-		return idx === -1 ? Math.max(0, listData.length - 1) : idx;
-	}, [listData]);
+	const firstUpcomingIndex = useMemo(() => firstUpcomingRow(listData, todayStr()), [listData]);
 
 	const epModalTmdbIdRef = useRef<number | null>(null);
 
@@ -202,6 +171,7 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 		setDrawerShow,
 		listData,
 		firstUpcomingIndex,
+		filter,
 		epModalTmdbIdRef,
 		handleEpisodePress,
 		handleLoadEpisodeDetails,

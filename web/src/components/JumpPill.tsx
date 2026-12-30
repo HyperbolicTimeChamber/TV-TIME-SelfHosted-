@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
-import { IoArrowDown } from "react-icons/io5";
+import Icon from "./Icon";
+import { IconName } from "@app/enums";
 import styles from "./styles/JumpPill.module.scss";
 
 /** Over a list scrolled far up into its past: one click back to where it opens (app JumpPill) */
@@ -23,7 +24,7 @@ export default function JumpPill({
 					transition={{ duration: 0.18 }}
 				>
 					<button className={styles.pill} onClick={onClick} aria-label={`Back to ${label}`}>
-						<IoArrowDown size={16} />
+						<Icon name={IconName.ARROW_DOWN} size={16} />
 						{label}
 					</button>
 				</motion.div>

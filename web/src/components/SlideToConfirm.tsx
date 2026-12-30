@@ -7,7 +7,8 @@ import {
 	type KeyboardEvent,
 } from "react";
 import { Spin } from "antd";
-import { IoChevronForward } from "react-icons/io5";
+import Icon from "./Icon";
+import { IconName } from "@app/enums";
 import styles from "./styles/SlideToConfirm.module.scss";
 
 /** Track height, thumb-sized; the knob sits inside it with KNOB_INSET all round */
@@ -190,7 +191,7 @@ export default function SlideToConfirm({ label, color, onConfirm, loading = fals
 			>
 				{/* The face scales a touch while held (press feedback); the knob itself only travels */}
 				<span className={styles.face} style={{ background: color }}>
-					{loading ? <Spin size="small" /> : <IoChevronForward size={26} />}
+					{loading ? <Spin size="small" /> : <Icon name={IconName.CHEVRON_FORWARD} size={26} />}
 				</span>
 			</div>
 		</div>

@@ -16,6 +16,7 @@ import {
 	QueryKey,
 	WatchStatus,
 	CarouselEpisode,
+	EpisodeCardData,
 	ShowDrawerData,
 } from "../../../types";
 import { warmupFirestoreWrite } from "../../../services/warmup";
@@ -33,6 +34,7 @@ import {
 	insertWatchedEpisodeCache,
 	setWatchedEpisodeCountsCache,
 	insertWatchedMovieCache,
+	setWatchedMovieCount,
 	incrementDailyWatch,
 	decrementDailyWatch,
 	loadSeasonEpisodes,
@@ -116,6 +118,8 @@ export function useWatchlistScreen(
 		cardsHeld,
 		loading,
 		listSettled,
+		typeOffline,
+		accountEmpty,
 		loadMoreTracking,
 		loadingMoreTracking,
 		loadMorePrevWatched,
@@ -155,20 +159,15 @@ export function useWatchlistScreen(
 
 	// Episode detail modal state
 	const [epModalVisible, setEpModalVisible] = useState(false);
-	const [epModalData, setEpModalData] = useState<{
-		tmdbId: number;
-		showTitle: string;
-		showPosterPath: string | null;
-		showBackdropPath: string | null;
-		episodes: CarouselEpisode[];
-		initialIndex: number;
-		watchedKeys: Map<string, number>;
-		currentNextEpisode: { season: number; episode: number } | null;
-		/** Skipping is only offered during a rewatch */
-		isRewatching: boolean;
-		/** Rewatch run number while rewatching, else 0 */
-		rewatchCount: number;
-	} | null>(null);
+	const [epModalData, setEpModalData] = useState<
+		| (EpisodeCardData & {
+				/** Skipping is only offered during a rewatch */
+				isRewatching: boolean;
+				/** Rewatch run number while rewatching, else 0 */
+				rewatchCount: number;
+		  })
+		| null
+	>(null);
 	const epModalTmdbIdRef = useRef<number | null>(null);
 	// Show drawer state
 	const [drawerVisible, setDrawerVisible] = useState(false);
@@ -653,18 +652,7 @@ export function useWatchlistScreen(
 				count,
 				count - 1,
 			);
-			queryClient.setQueryData<any>([QueryKey.WATCHED_MOVIES, user.uid], (old: any) => {
-				if (!old?.pages) return old;
-				return {
-					...old,
-					pages: old.pages.map((p: any) => ({
-						...p,
-						movies: p.movies.flatMap((m: any) =>
-							m.tmdbId !== movie.tmdbId ? [m] : final > 0 ? [{ ...m, watchCount: final }] : [],
-						),
-					})),
-				};
-			});
+			setWatchedMovieCount(queryClient, user.uid, movie.tmdbId, final);
 			decrementDailyWatch("movie");
 		},
 		[noteListChange, user?.uid, queryClient],
@@ -688,22 +676,7 @@ export function useWatchlistScreen(
 					});
 					return;
 				}
-				queryClient.setQueryData<any>([QueryKey.WATCHED_MOVIES, uid], (old: any) => {
-					if (!old?.pages) return old;
-					return {
-						...old,
-						pages: old.pages.map((p: any) => ({
-							...p,
-							movies: p.movies.flatMap((m: any) =>
-								m.tmdbId !== movie.tmdbId
-									? [m]
-									: n > 0
-										? [{ ...m, watchCount: n, lastWatchedAt: watchedAt }]
-										: [],
-							),
-						})),
-					};
-				});
+				setWatchedMovieCount(queryClient, uid, movie.tmdbId, n, watchedAt);
 			};
 			showCount(to, from, to > from ? Timestamp.now() : movie.lastWatchedAt);
 			let final: number;
@@ -783,6 +756,8 @@ export function useWatchlistScreen(
 		wasJustLeft,
 		loading,
 		listSettled,
+		typeOffline,
+		accountEmpty,
 		loadMoreTracking,
 		loadingMoreTracking,
 		loadMorePrevWatched,

@@ -80,7 +80,8 @@ import CrashScreen from "./src/components/CrashScreen";
 import ErrorBoundary, { type CrashInfo } from "./src/components/ErrorBoundary";
 import { CRASH_COPY } from "./src/utils/crashCopy";
 import { colors, themedStyles, useThemeVersion } from "./src/theme";
-import { AppOpenSource, FATAL_AUTH_ERRORS, OFFLINE_DELAY_MS, QueryKey } from "./src/enums";
+import { AppOpenSource, FATAL_AUTH_ERRORS, OFFLINE_DELAY_MS, QueryKey, UPCOMING_CACHE_MS } from "./src/enums";
+import { trimUpcoming } from "./src/utils/upcomingReleases";
 import { createConnectivityGate } from "./src/utils/connectivityGate";
 import { noteTouch } from "./src/hooks/useLayout";
 import { onReconnect, reportConnectivity, retryFailedQueries } from "./src/utils/reconnectRetry";
@@ -116,11 +117,19 @@ const queryClient = new QueryClient({
 queryClient.setQueryDefaults([QueryKey.WATCHED_EPISODES], { gcTime: Infinity });
 
 // Trending too: the Search page has something to show offline (cold start without a network)
-const PERSIST_PREFIXES: string[] = ["upcomingEpisodes", "catalog", QueryKey.TRENDING];
+const PERSIST_PREFIXES: string[] = [
+	"upcomingEpisodes",
+	"catalog",
+	QueryKey.TRENDING,
+	QueryKey.UPCOMING_RELEASES,
+];
+// A saved Upcoming list is restored before anything reads it: the default 5 min would drop it
+queryClient.setQueryDefaults([QueryKey.UPCOMING_RELEASES], { gcTime: UPCOMING_CACHE_MS });
 
 const asyncStoragePersister = createAsyncStoragePersister({
 	storage: AsyncStorage,
 	key: "tv-time-cache",
+	serialize: (client) => JSON.stringify(trimUpcoming(client)),
 });
 
 async function registerFCMToken(userId: string) {
@@ -447,7 +456,9 @@ export default function App() {
 							dehydrateOptions: {
 								shouldDehydrateQuery: (q) => {
 									const key = q.queryKey[0] as string;
-									return PERSIST_PREFIXES.includes(key) && q.state.status === "success";
+									// Upcoming stays saved after a failed refresh: it is what an offline open shows
+									const kept = key === QueryKey.UPCOMING_RELEASES && q.state.data !== undefined;
+									return PERSIST_PREFIXES.includes(key) && (kept || q.state.status === "success");
 								},
 							},
 						}}

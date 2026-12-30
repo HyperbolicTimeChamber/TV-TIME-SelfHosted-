@@ -1,12 +1,6 @@
 import { motion } from "motion/react";
-import {
-	IoAlertCircleOutline,
-	IoCloudOfflineOutline,
-	IoFilmOutline,
-	IoTvOutline,
-	IoCompassOutline,
-} from "react-icons/io5";
-import { LoadErrorKind, MediaType } from "@app/enums";
+import Icon from "./Icon";
+import { LoadErrorKind, MediaType, IconName } from "@app/enums";
 import type { LoadErrorInfo } from "@app/utils/loadError";
 import { colors } from "../theme/index";
 import NotFoundArt from "./NotFoundArt";
@@ -28,16 +22,16 @@ interface Props {
 
 /** Full-screen load failure (app ErrorState): icon, title, explanation, next steps */
 export default function ErrorState({ info, mediaType, primary, secondary }: Props) {
-	const Icon =
+	const icon =
 		info.kind === LoadErrorKind.OFFLINE
-			? IoCloudOfflineOutline
+			? IconName.CLOUD_OFFLINE
 			: info.kind === LoadErrorKind.SERVER
-				? IoAlertCircleOutline
+				? IconName.ALERT_CIRCLE
 				: mediaType === MediaType.MOVIE
-					? IoFilmOutline
+					? IconName.FILM
 					: mediaType === MediaType.TV
-						? IoTvOutline
-						: IoCompassOutline;
+						? IconName.TV
+						: IconName.COMPASS;
 
 	const showArt = info.kind === LoadErrorKind.NOT_FOUND;
 	// Not-found is a dead end: back + its own buttons are the way out, no tab bar
@@ -55,7 +49,7 @@ export default function ErrorState({ info, mediaType, primary, secondary }: Prop
 			>
 				{!showArt && (
 					<div className={styles.iconRing}>
-						<Icon size={44} color={colors.textSecondary} />
+						<Icon name={icon} size={44} color={colors.textSecondary} />
 					</div>
 				)}
 				<h1 className={styles.title}>{info.title}</h1>

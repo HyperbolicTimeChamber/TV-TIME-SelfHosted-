@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { WatchStatus, MediaType } from "../../types";
-import { ADD_TO_WATCHLIST_LABELS, CircleButtonTone, MARK_WATCHED_LABELS } from "../../enums";
+import { ADD_TO_WATCHLIST_LABELS, CircleButtonTone, MARK_WATCHED_LABELS, IconName } from "../../enums";
 import CircleButton from "../../components/CircleButton";
 import { resumeRewatchLabels, rewatchLabels } from "../../utils/format";
-import { HiCheck } from "../../components/HiIcons";
 
 const TICK = 20;
 
@@ -111,6 +110,19 @@ export default function ActionPills({
 	const rewatchNth = isTv ? runs + 2 : movieWatchCount + 1;
 	const startLabels = useMemo(() => rewatchLabels(rewatchNth), [rewatchNth]);
 	const resumeLabels = useMemo(() => resumeRewatchLabels(runs), [runs]);
+	const markWatched = (
+		<TouchableOpacity
+			style={[styles.pill, styles.pillWatched, adding && styles.pillDisabled]}
+			onPress={onMarkMovieWatched}
+			disabled={adding}
+		>
+			{adding ? (
+				<ActivityIndicator size="small" color={colors.text} />
+			) : (
+				<FitLabel labels={MARK_WATCHED_LABELS} icon={<Icon name={IconName.CHECKMARK} size={TICK} color={colors.text} />} />
+			)}
+		</TouchableOpacity>
+	);
 	return (
 		<View style={styles.pillRow}>
 			{!watchlistItem ? (
@@ -126,35 +138,11 @@ export default function ActionPills({
 							<FitLabel labels={ADD_TO_WATCHLIST_LABELS} />
 						)}
 					</TouchableOpacity>
-					{mediaType === MediaType.MOVIE && (
-						<TouchableOpacity
-							style={[styles.pill, styles.pillWatched, adding && styles.pillDisabled]}
-							onPress={onMarkMovieWatched}
-							disabled={adding}
-						>
-							{adding ? (
-								<ActivityIndicator size="small" color={colors.text} />
-							) : (
-								<FitLabel labels={MARK_WATCHED_LABELS} icon={<HiCheck size={TICK} />} />
-							)}
-						</TouchableOpacity>
-					)}
+					{!isTv && markWatched}
 				</>
 			) : (
 				<>
-					{mediaType === MediaType.MOVIE && watchlistItem.status !== WatchStatus.COMPLETED && (
-						<TouchableOpacity
-							style={[styles.pill, styles.pillWatched, adding && styles.pillDisabled]}
-							onPress={onMarkMovieWatched}
-							disabled={adding}
-						>
-							{adding ? (
-								<ActivityIndicator size="small" color={colors.text} />
-							) : (
-								<FitLabel labels={MARK_WATCHED_LABELS} icon={<HiCheck size={TICK} />} />
-							)}
-						</TouchableOpacity>
-					)}
+					{!isTv && !completed && markWatched}
 					{(watchlistItem.status === WatchStatus.COMPLETED ||
 						watchlistItem.status === WatchStatus.PAUSED ||
 						watchlistItem.status === WatchStatus.PAUSED_REWATCH) && (
@@ -188,7 +176,7 @@ export default function ActionPills({
 							{removing ? (
 								<ActivityIndicator size="small" color={colors.destructiveRed} />
 							) : (
-								<Text style={styles.pillRemoveText}>Remove</Text>
+								<Text style={styles.pillText}>Remove</Text>
 							)}
 						</TouchableOpacity>
 					)}
@@ -203,8 +191,8 @@ export default function ActionPills({
 						: "Add to List"
 				}
 			>
-				<Ionicons
-					name={listCount > 0 ? "bookmark" : "bookmark-outline"}
+				<Icon
+					name={IconName.BOOKMARK} filled={listCount > 0}
 					size={28}
 					color={colors.text}
 				/>
@@ -216,7 +204,7 @@ export default function ActionPills({
 					onPress={onWatchSheetOpen}
 					accessibilityLabel="Watch count options"
 				>
-					<Ionicons name="ellipsis-vertical" size={24} color={colors.text} />
+					<Icon name={IconName.ELLIPSIS_VERTICAL} size={24} color={colors.text} />
 				</CircleButton>
 			)}
 		</View>
@@ -265,11 +253,6 @@ const styles = themedStyles(() => StyleSheet.create({
 		opacity: 0.6,
 	},
 	pillText: {
-		...typography.subtitle,
-		fontSize: 13,
-		color: colors.onPrimary,
-	},
-	pillRemoveText: {
 		...typography.subtitle,
 		fontSize: 13,
 		color: colors.onPrimary,

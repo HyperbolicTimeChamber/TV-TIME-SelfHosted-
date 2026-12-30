@@ -11,10 +11,8 @@ import BottomSheet, {
 	SheetCollapse,
 	SheetGroup,
 	SheetIcon,
-	type SheetIconName,
 } from "./BottomSheet";
-import { HiCheck } from "../HiIcons";
-import { ExportContent, ExportFilter, ExportPart, ExportScope } from "../../enums";
+import { ExportContent, ExportFilter, ExportPart, ExportScope, IconName } from "../../enums";
 import {
 	EXPORT_FILTERS,
 	EXPORT_TITLE_PARTS,
@@ -22,6 +20,7 @@ import {
 	type AccountExportOptions,
 } from "../../utils/accountExport";
 import { colors, spacing, typography, themedStyles } from "../../theme";
+import Icon from "../Icon";
 
 interface Props {
 	visible: boolean;
@@ -32,14 +31,14 @@ interface Props {
 
 const SCOPES: Array<{
 	scope: ExportScope;
-	icon: SheetIconName;
+	icon: IconName;
 	color: `#${string}`;
 	title: string;
 	hint: string;
 }> = [
 	{
 		scope: ExportScope.ALL,
-		icon: "albums-outline",
+		icon: IconName.ALBUMS,
 		get color() {
 			return colors.primary as `#${string}`;
 		},
@@ -48,7 +47,7 @@ const SCOPES: Array<{
 	},
 	{
 		scope: ExportScope.MOVIES,
-		icon: "film-outline",
+		icon: IconName.FILM,
 		get color() {
 			return colors.moviePurple as `#${string}`;
 		},
@@ -57,7 +56,7 @@ const SCOPES: Array<{
 	},
 	{
 		scope: ExportScope.TV,
-		icon: "tv-outline",
+		icon: IconName.TV,
 		get color() {
 			return colors.watchedGreen as `#${string}`;
 		},
@@ -66,7 +65,7 @@ const SCOPES: Array<{
 	},
 	{
 		scope: ExportScope.LISTS,
-		icon: "bookmarks-outline",
+		icon: IconName.BOOKMARKS,
 		get color() {
 			return colors.warningAmber as `#${string}`;
 		},
@@ -101,14 +100,14 @@ const FILTER_LABELS: Record<ExportFilter, { movies: [string, string]; tv: [strin
 
 const CONTENTS: Array<{
 	content: ExportContent;
-	icon: SheetIconName;
+	icon: IconName;
 	color: `#${string}`;
 	title: string;
 	hint: string;
 }> = [
 	{
 		content: ExportContent.EVERYTHING,
-		icon: "cube-outline",
+		icon: IconName.CUBE,
 		get color() {
 			return colors.primary as `#${string}`;
 		},
@@ -118,7 +117,7 @@ const CONTENTS: Array<{
 	},
 	{
 		content: ExportContent.CHOSEN,
-		icon: "options-outline",
+		icon: IconName.OPTIONS,
 		get color() {
 			return colors.warningAmber as `#${string}`;
 		},
@@ -127,7 +126,7 @@ const CONTENTS: Array<{
 	},
 	{
 		content: ExportContent.TITLES,
-		icon: "list-outline",
+		icon: IconName.LIST,
 		get color() {
 			return colors.moviePurple as `#${string}`;
 		},
@@ -169,7 +168,7 @@ function StepIn({ from, children }: Readonly<{ from: 1 | -1; children: React.Rea
 function Mark({ on, square = false }: Readonly<{ on: boolean; square?: boolean }>) {
 	return (
 		<View style={[styles.mark, square && styles.markSquare, on && styles.markOn]}>
-			{on && <HiCheck size={14} color={colors.onPrimary} />}
+			{on && <Icon name={IconName.CHECKMARK} size={14} color={colors.onPrimary} />}
 		</View>
 	);
 }
@@ -184,7 +183,7 @@ function ChoiceRow({
 	square = false,
 	sub = false,
 }: Readonly<{
-	icon?: SheetIconName;
+	icon?: IconName;
 	color?: `#${string}`;
 	title: string;
 	hint?: string;

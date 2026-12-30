@@ -1,0 +1,115 @@
+@use "../../theme/tokens" as *;
+
+/* Takes the click outside the pills, so it doesn't also open the card under it */
+.backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+}
+
+/* Bottom left of Home's 700px column, just above the tab bar */
+.anchor {
+	position: fixed;
+	left: calc(max(0px, (100% - 700px) / 2) + 16px);
+	bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 16px);
+	z-index: 41;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	pointer-events: none;
+
+	/* The column starts past the side rail (.content: 1100px + 88px) */
+	@include desktop {
+		left: calc(88px + max(0px, (100% - 788px) / 2) + 16px);
+		bottom: 16px;
+	}
+
+	--edge: #4a4a4a;
+	--shadow: 0 12px 28px 4px rgba(0, 0, 0, 0.75), 0 3px 8px rgba(0, 0, 0, 0.65);
+}
+
+.light {
+	--edge: var(--border);
+	--shadow: 0 8px 20px 2px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+.button,
+.pill {
+	border: 1px solid var(--edge);
+	background: var(--surface-light);
+	color: var(--text);
+	box-shadow: var(--shadow);
+	cursor: pointer;
+	pointer-events: auto;
+}
+
+.button {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 56px;
+	height: 56px;
+	padding: 0;
+	border-radius: 28px;
+}
+
+/* The picked type's red face and icon, over the dark button */
+.face,
+.typeIcon {
+	position: absolute;
+	inset: -1px;
+	border-radius: 28px;
+}
+
+.face {
+	background: var(--primary);
+}
+
+.typeIcon {
+	display: grid;
+	place-items: center;
+	color: var(--on-primary);
+}
+
+.glyph {
+	position: relative;
+}
+
+.pills {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 10px;
+	margin-bottom: 10px;
+}
+
+/* Grows out of the button: scaled about the button's centre line */
+.pillSlot {
+	transform-origin: 28px 50%;
+}
+
+.pill {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	height: 48px;
+	padding: 0 18px 0 14px;
+	border-radius: 24px;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.selected {
+	border-color: var(--primary);
+	background: var(--primary);
+	color: var(--on-primary);
+}
+
+.announce {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

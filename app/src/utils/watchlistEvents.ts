@@ -28,7 +28,7 @@ export function emitShowPaused(tmdbId: number) {
 }
 
 // --- Show added event (optimistic insert into watchlist) ---
-import type { EnrichedTrackingItem } from "../hooks/useWatchlist";
+import type { EnrichedTrackingItem } from "../types";
 
 type AddedListener = (item: EnrichedTrackingItem) => void;
 const addedListeners = new Set<AddedListener>();

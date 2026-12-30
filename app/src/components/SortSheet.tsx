@@ -17,7 +17,8 @@ import SheetDoneFooter, { DONE_FOOTER_HEIGHT } from "./modals/SheetDoneFooter";
 import SegmentedControl from "./SegmentedControl";
 import { useSheetMargins } from "../hooks/useLayout";
 import { colors, spacing, themedStyles } from "../theme";
-import { HiCheck } from "./HiIcons";
+import Icon from "./Icon";
+import { IconName } from "../enums";
 
 export interface SortOption<T> {
 	value: T;
@@ -190,7 +191,7 @@ export default function SortSheet<T>({
 												>
 													{option.label}
 												</Text>
-												{active && <HiCheck size={20} color={colors.text} />}
+												{active && <Icon name={IconName.CHECKMARK} size={20} color={colors.text} />}
 											</Pressable>
 										);
 									})}

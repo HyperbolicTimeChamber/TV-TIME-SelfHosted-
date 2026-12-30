@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from "react-native";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useNavigation, CompositeNavigationProp } from "@react-navigation/native";
@@ -14,6 +14,14 @@ import HomeEmpty, { UPCOMING_EMPTY_ART } from "../HomeEmpty";
 import { todayStr } from "../../../utils";
 import { useListGlide } from "../../../hooks/useListGlide";
 import JumpPill from "../../../components/JumpPill";
+import {
+	FILTER_BUTTON_CLEARANCE,
+	HomeList,
+	MediaFilter,
+	UPCOMING_EMPTY_CARD_TEXT,
+	UPCOMING_EMPTY_CARD_TITLE,
+} from "../../../enums";
+import { useMediaFilterStore } from "../../../stores/mediaFilterStore";
 
 /** A date header's and an episode card's height (card + its gap). Guessed at the one estimated size,
  *  the past days above today were re-measured after the list opened and its scroll corrected —
@@ -52,6 +60,8 @@ export default function UpcomingTab() {
 		setDrawerVisible,
 		drawerShow,
 		setDrawerShow,
+		episodes,
+		filter,
 		listData,
 		firstUpcomingIndex,
 		handleEpisodePress,
@@ -108,6 +118,13 @@ export default function UpcomingTab() {
 		);
 	}, [firstUpcomingIndex, jumpTo]);
 
+	// Another type: the list remounts at its own opening place (below)
+	useEffect(() => setFarUp(false), [filter]);
+	const hasTitles = isLoading ? null : !!episodes?.length;
+	useEffect(() => {
+		useMediaFilterStore.getState().setHasTitles(HomeList.UPCOMING, hasTitles);
+	}, [hasTitles]);
+
 	if (isLoading) {
 		return (
 			<View style={styles.center}>
@@ -133,14 +150,24 @@ export default function UpcomingTab() {
 	const nothingUpcoming = !listData.some((i) => i.type === "header" && i.date >= todayStr());
 	const opensOn = listData[firstUpcomingIndex];
 	const opensOnToday = opensOn?.type === "header" && opensOn.date === todayStr();
+	const emptyText = UPCOMING_EMPTY_CARD_TEXT[filter];
 	const emptyState = (
 		<HomeEmpty
 			art={UPCOMING_EMPTY_ART}
 			framed
-			title="Nothing Upcoming to Watch?"
-			subtitle="Aw. Who saw that coming?"
-			tagline="Your schedule's as empty as a cancelled show's future. Add something now. Trust us."
-			onAddShows={() => navigation.navigate(Route.SWIPE_TABS, { screen: Route.SEARCH })}
+			title={UPCOMING_EMPTY_CARD_TITLE}
+			subtitle={emptyText.subtitle}
+			tagline={emptyText.tagline}
+			buttonLabel={emptyText.button}
+			onAddShows={() => {
+				useMediaFilterStore.getState().requestSearch(filter);
+				navigation.navigate(Route.SWIPE_TABS, { screen: Route.SEARCH });
+			}}
+			onShowAll={
+				filter === MediaFilter.ALL
+					? undefined
+					: () => useMediaFilterStore.getState().setFilter(MediaFilter.ALL)
+			}
 		/>
 	);
 	if (listData.length === 0) return emptyState;
@@ -148,6 +175,7 @@ export default function UpcomingTab() {
 	return (
 		<>
 			<LegendList
+				key={filter}
 				data={listData}
 				ref={listRef}
 				keyExtractor={upcomingRowKey}
@@ -224,7 +252,8 @@ const styles = themedStyles(() => StyleSheet.create({
 		backgroundColor: colors.background,
 	},
 	listContent: {
-		paddingBottom: spacing.xl,
+		// The last card clears the filter button
+		paddingBottom: FILTER_BUTTON_CLEARANCE,
 	},
 	center: {
 		flex: 1,

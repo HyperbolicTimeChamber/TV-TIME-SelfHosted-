@@ -3,7 +3,8 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import { MediaType, TrailerState, YOUTUBE_ANDROID_PACKAGE } from "../enums";
+import Icon from "./Icon";
+import { MediaType, TrailerState, YOUTUBE_ANDROID_PACKAGE, IconName } from "../enums";
 import { useTitleExtras } from "../hooks/useTitleExtras";
 import { useTrailer } from "../hooks/useTrailer";
 import { colors, spacing, themedStyles, typography } from "../theme";
@@ -106,7 +107,7 @@ function Card({
 				</View>
 			) : (
 				<View style={styles.ring}>
-					<Ionicons name="play" size={30} color={colors.onImage} style={styles.play} />
+					<Icon name={IconName.PLAY} size={30} color={colors.onImage} />
 				</View>
 			)}
 			<Image source={TAGS[mediaType]} style={styles.tag} contentFit="contain" />
@@ -145,7 +146,6 @@ const styles = themedStyles(() =>
 			justifyContent: "center",
 		},
 		// The triangle's weight sits left of its box
-		play: { marginLeft: 4 },
 		outside: {
 			flexDirection: "row",
 			alignItems: "center",

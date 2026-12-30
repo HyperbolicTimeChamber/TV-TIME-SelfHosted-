@@ -1,5 +1,6 @@
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 import { CalendarDayAction } from "../../utils/calendarRange";
 
@@ -22,7 +23,7 @@ export default function DayLoad({ action, loading, month, onLoad }: DayLoadState
 		<View style={refresh ? styles.refresh : styles.container}>
 			{!refresh && (
 				<>
-					<Ionicons name="cloud-download-outline" size={44} color={colors.textMuted} />
+					<Icon name={IconName.CLOUD_DOWNLOAD} size={44} color={colors.textMuted} />
 					<Text style={styles.title}>This date isn't loaded.</Text>
 					<Text style={styles.hint}>It's outside the days set in Settings, Calendar.</Text>
 				</>

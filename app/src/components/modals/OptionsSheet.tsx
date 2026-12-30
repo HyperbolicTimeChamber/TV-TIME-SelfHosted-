@@ -11,7 +11,8 @@ import {
 	useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../Icon";
+import { IconName } from "../../enums";
 import { useSheetMargins } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
@@ -20,7 +21,7 @@ export interface SheetOption {
 	label: string;
 	/** A smaller line under the label */
 	hint?: string;
-	icon: React.ComponentProps<typeof Ionicons>["name"];
+	icon: IconName;
 	destructive?: boolean;
 	onPress: () => void;
 }
@@ -115,12 +116,13 @@ export default function OptionsSheet({ visible, title, subtitle, options, onClos
 								// Closes first, then runs: an option that opens another modal needs this one gone
 								onPress={() => slideOut(o.onPress)}
 							>
-								<Ionicons
-									name={o.icon}
-									size={22}
-									color={o.destructive ? colors.destructiveRed : colors.text}
-									style={styles.icon}
-								/>
+								<View style={styles.icon}>
+									<Icon
+										name={o.icon}
+										size={22}
+										color={o.destructive ? colors.destructiveRed : colors.text}
+									/>
+								</View>
 								<View style={styles.optionTextWrap}>
 									<Text style={[styles.optionText, o.destructive && { color: colors.destructiveRed }]}>
 										{o.label}

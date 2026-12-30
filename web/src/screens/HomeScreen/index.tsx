@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Route as AppRoute } from "@app/enums";
+import { HomeList, Route as AppRoute } from "@app/enums";
+import { useMediaFilterStore } from "@app/stores/mediaFilterStore";
+import FilterButton from "../../components/FilterButton";
 import { useAppPrefsStore } from "@app/stores/appPrefsStore";
 import WatchlistTab from "./WatchlistTab";
 import UpcomingTab from "./UpcomingTab";
@@ -33,6 +35,14 @@ export default function HomeScreen() {
 	useEffect(() => {
 		homeOpened = true;
 	}, []);
+	// The filter button: once a list has loaded, unless neither has anything at all
+	const hasTitles = useMediaFilterStore((s) => s.hasTitles);
+	const showFilter =
+		hasTitles[HomeList.WATCHLIST] !== null || hasTitles[HomeList.UPCOMING] !== null
+			? !!(hasTitles[HomeList.WATCHLIST] || hasTitles[HomeList.UPCOMING])
+			: false;
+	// Its pills close on a tab change
+	useEffect(() => useMediaFilterStore.getState().setMenuOpen(false), [active]);
 	useEffect(() => {
 		const onHide = () => {
 			if (document.visibilityState !== "hidden" || active === startPath) return;
@@ -76,6 +86,7 @@ export default function HomeScreen() {
 					<Route path="upcoming" element={<UpcomingTab />} />
 				</Routes>
 			</motion.div>
+			{showFilter && <FilterButton />}
 		</div>
 	);
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { IoChevronBack, IoChevronForward } from "react-icons/io5";
+import Icon from "../Icon";
+import { IconName } from "@app/enums";
 import type { CarouselEpisode, EnrichedEpisode, EpisodeDetailModalProps } from "@app/types";
 import ConfirmModal from "../ConfirmModal";
 import { ModalArt, SPEEDSTER_ART } from "../ModalArt";
@@ -18,6 +19,7 @@ import {
 	depthOf,
 } from "@app/utils/carouselDepth";
 import { todayStr } from "@app/utils/todayStr";
+import { skipsUnwatched } from "@app/utils/backfillCheck";
 import { requireOnline } from "@app/utils/requireOnline";
 import { epKey } from "./helpers";
 import styles from "./styles/EpisodeDetailModal.module.scss";
@@ -193,19 +195,8 @@ export default function EpisodeDetailModal({
 	const handleMark = (ep: CarouselEpisode) => {
 		// Offline: nothing is marked, the card stays as it is (popup from requireOnline)
 		if (!requireOnline()) return;
-		if (!currentNextEpisode) return markOne(ep);
-		const isAhead =
-			ep.season > currentNextEpisode.season ||
-			(ep.season === currentNextEpisode.season && ep.episode > currentNextEpisode.episode);
-		if (!isAhead) return markOne(ep);
-		const hasGaps = episodes.some((e) => {
-			const between =
-				(e.season > currentNextEpisode.season ||
-					(e.season === currentNextEpisode.season && e.episode >= currentNextEpisode.episode)) &&
-				(e.season < ep.season || (e.season === ep.season && e.episode < ep.episode));
-			return between && (localWatched.get(epKey(e.season, e.episode)) ?? 0) <= runBase;
-		});
-		if (hasGaps) setConfirmTarget({ season: ep.season, episode: ep.episode });
+		if (skipsUnwatched(ep, currentNextEpisode, episodes, localWatched, runBase))
+			setConfirmTarget({ season: ep.season, episode: ep.episode });
 		else markOne(ep);
 	};
 
@@ -358,7 +349,7 @@ export default function EpisodeDetailModal({
 										scrollTo(activeIndex - 1);
 									}}
 								>
-									<IoChevronBack size={22} />
+									<Icon name={IconName.CHEVRON_BACK} size={22} />
 								</button>
 								<button
 									className={`${styles.arrow} ${styles.arrowRight}`}
@@ -369,7 +360,7 @@ export default function EpisodeDetailModal({
 										scrollTo(activeIndex + 1);
 									}}
 								>
-									<IoChevronForward size={22} />
+									<Icon name={IconName.CHEVRON_FORWARD} size={22} />
 								</button>
 								<div className={styles.dotRow}>
 									{activeIndex > 0 && <span className={styles.dot} />}

@@ -27,6 +27,31 @@ export function entryFromSearchResult(item: TMDBShow): CustomListEntry {
 	};
 }
 
+/** A listed title as the search flows take it (cards, add to watchlist); `info`: its catalog facts, once loaded */
+export function showFromListItem(
+	item: Pick<CustomListItem, "tmdbId" | "mediaType" | "title" | "posterPath">,
+	info?: {
+		posterPath?: string | null;
+		backdropPath?: string | null;
+		releaseDate?: string | null;
+	} | null,
+): TMDBShow {
+	const isMovie = item.mediaType === MediaType.MOVIE;
+	const date = info?.releaseDate ?? undefined;
+	return {
+		id: item.tmdbId,
+		media_type: item.mediaType,
+		...(isMovie ? { title: item.title } : { name: item.title }),
+		poster_path: item.posterPath ?? info?.posterPath ?? null,
+		backdrop_path: info?.backdropPath ?? null,
+		overview: "",
+		vote_average: 0,
+		genre_ids: [],
+		// A movie's release date decides whether it is added as unreleased
+		...(isMovie ? { release_date: date } : { first_air_date: date }),
+	};
+}
+
 /** Trimmed, inner whitespace collapsed, capped — "" when nothing usable is left */
 export function cleanListName(raw: string): string {
 	return raw.replace(/\s+/g, " ").trim().slice(0, CUSTOM_LIST_NAME_MAX).trim();

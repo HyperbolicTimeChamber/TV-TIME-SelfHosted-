@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { IoSettingsSharp } from "react-icons/io5";
+import Icon from "../../components/Icon";
 import {
 	CircleButtonTone,
 	GEAR_OPEN_AFTER_MS,
 	GEAR_SPIN_DEG,
 	GEAR_SPIN_EASING,
 	GEAR_SPIN_MS,
+	IconName,
 } from "@app/enums";
 import CircleButton from "../../components/CircleButton";
 
@@ -47,7 +48,7 @@ export default function SettingsGear({ onOpen }: Readonly<{ onOpen: () => void }
 				transition={{ duration: GEAR_SPIN_MS / 1000, ease: [...GEAR_SPIN_EASING] }}
 			>
 				{/* ~55% of the 56px circle */}
-				<IoSettingsSharp size={31} />
+				<Icon name={IconName.SETTINGS} size={31} />
 			</motion.span>
 		</CircleButton>
 	);

@@ -1,11 +1,11 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "../../components/Icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Reorder, motion, useDragControls } from "motion/react";
-import { IoAdd, IoPlay, IoReorderThree } from "react-icons/io5";
 import { Spin } from "antd";
-import { MediaType } from "@app/enums";
+import { MediaType, IconName } from "@app/enums";
 import type { CustomListItem, TMDBShow } from "@app/types";
 import { useShowDetails } from "@app/hooks/useShowDetails";
+import { showFromListItem } from "@app/utils/customLists";
 import { useTitleInfo } from "@app/hooks/useTitleInfo";
 import { useTitleLogo } from "@app/hooks/useTitleLogo";
 import { useTrackingEntry } from "@app/hooks/useTrackingEntry";
@@ -54,25 +54,6 @@ interface RowProps extends ItemProps {
 	onAddToWatchlist: (show: TMDBShow) => void;
 }
 
-/** What the shared add flow takes (Search's): a movie's release date decides whether it is added
- *  as unreleased (app addShow) */
-function toShow(item: CustomListItem, info: ReturnType<typeof useTitleInfo>["data"]): TMDBShow {
-	const isMovie = item.mediaType === MediaType.MOVIE;
-	return {
-		id: item.tmdbId,
-		media_type: item.mediaType,
-		...(isMovie ? { title: item.title } : { name: item.title }),
-		poster_path: item.posterPath ?? info?.posterPath ?? null,
-		backdrop_path: info?.backdropPath ?? null,
-		overview: "",
-		vote_average: 0,
-		genre_ids: [],
-		...(isMovie
-			? { release_date: info?.releaseDate ?? undefined }
-			: { first_air_date: info?.releaseDate ?? undefined }),
-	};
-}
-
 /**
  * Grid view (app ListGridCard): Search's own result card for a saved title, minus the Add to List
  * button (it is in a list already). Year and release date come from the title's info.
@@ -97,7 +78,7 @@ export function ListGridCard({
 	const { data: info } = useTitleInfo(item.tmdbId, item.mediaType);
 	// The same state pills as a list card, one per row over the poster's top-left
 	const { tags } = useListTags(item.tmdbId, item.mediaType);
-	const show = useMemo(() => toShow(item, info), [item, info]);
+	const show = useMemo(() => showFromListItem(item, info), [item, info]);
 	return (
 		<SearchCard
 			item={show}
@@ -115,22 +96,6 @@ export function ListGridCard({
 			onAdd={onAdd}
 			onRemove={onRemove}
 		/>
-	);
-}
-
-/** Grid view: just the poster */
-export function ListCell({ item, onPress, onLongPress }: ItemProps) {
-	const press = useLongPress(onLongPress, onPress);
-	return (
-		<button className={styles.posterButton} aria-label={item.title} {...press}>
-			<PosterImage
-				posterPath={item.posterPath}
-				mediaType={item.mediaType}
-				className={styles.poster}
-				title={!item.posterPath ? item.title : undefined}
-				width={180}
-			/>
-		</button>
 	);
 }
 
@@ -303,12 +268,12 @@ export function ListRow({
 								doResume();
 							}}
 						>
-							{resuming ? <Spin size="small" /> : <IoPlay size={12} />}
+							{resuming ? <Spin size="small" /> : <Icon name={IconName.PLAY} size={12} />}
 							{!resuming && "Resume"}
 						</span>
 					) : tracked ? (
 						<span className={styles.trackingTag}>
-							<HiCheck size={14} />
+							<Icon name={IconName.CHECKMARK} size={14} />
 							Watchlist
 						</span>
 					) : (
@@ -323,17 +288,17 @@ export function ListRow({
 							onClick={(e) => {
 								e.stopPropagation();
 								if (adding || infoLoading) return;
-								onAddToWatchlist(toShow(item, info));
+								onAddToWatchlist(showFromListItem(item, info));
 							}}
 							onKeyDown={(e) => {
 								if (e.key !== "Enter" && e.key !== " ") return;
 								e.preventDefault();
 								e.stopPropagation();
 								if (adding || infoLoading) return;
-								onAddToWatchlist(toShow(item, info));
+								onAddToWatchlist(showFromListItem(item, info));
 							}}
 						>
-							{adding ? <Spin size="small" /> : <IoAdd size={14} />}
+							{adding ? <Spin size="small" /> : <Icon name={IconName.ADD} size={14} />}
 							{!adding && "Watchlist"}
 						</span>
 					)}
@@ -389,7 +354,7 @@ export function ReorderRow({
 							role="button"
 							aria-label={`Move ${item.title}`}
 						>
-							<IoReorderThree size={24} />
+							<Icon name={IconName.REORDER} size={24} />
 						</span>
 					</div>
 				</motion.div>

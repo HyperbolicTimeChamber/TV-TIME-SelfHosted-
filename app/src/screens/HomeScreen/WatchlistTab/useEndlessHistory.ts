@@ -19,6 +19,7 @@ export function useEndlessHistory({
 	load,
 	reveal,
 	cancelGlide,
+	resetKey,
 }: {
 	/** The list's scroll offset and where "What's Up Next" sits in it, on the UI thread */
 	scroll: SharedValue<number>;
@@ -32,6 +33,8 @@ export function useEndlessHistory({
 	load: () => void;
 	reveal: () => void;
 	cancelGlide: () => void;
+	/** Another set of history (the filter): what was asked for before doesn't count */
+	resetKey?: string;
 }) {
 	/** The user has scrolled: until then the offset may still be the list's unset 0 (its opening scroll sends no
 	 *  event), which reads as the very top */
@@ -61,6 +64,9 @@ export function useEndlessHistory({
 		busyUntil.current = Date.now() + SETTLE_MS;
 		stepIn(SETTLE_MS);
 	}, [stepIn]);
+	useEffect(() => {
+		askedAt.current = null;
+	}, [resetKey]);
 	useEffect(() => {
 		step.current = () => {
 			const settling = Date.now() < busyUntil.current;

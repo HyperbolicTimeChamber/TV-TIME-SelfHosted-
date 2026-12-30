@@ -7,6 +7,7 @@ import { tmdbBackdropUri, tmdbLogoUri } from "../../hooks/useTmdbImage";
 import { useTitleLogo } from "../../hooks/useTitleLogo";
 import SkeletonLine from "../SkeletonLine";
 import type { MediaType } from "../../types";
+import { REMOVE_CROSS_PATH } from "../../utils/removeCross";
 import { usePaneWidth } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
@@ -67,9 +68,6 @@ const PAUSE_MASK = "rgba(160, 160, 160, 0.45)";
 const REMOVE_MASK = "rgba(229, 9, 20, 0.45)";
 /** The cross is bulkier than the pause bars: it takes this share of the free height */
 const REMOVE_ICON_SCALE = 0.6;
-/** IcoMoon's ImCross (react-icons/im), 16×16 */
-const IM_CROSS_PATH =
-	"M15.854 12.854c-0-0-0-0-0-0l-4.854-4.854 4.854-4.854c0-0 0-0 0-0 0.052-0.052 0.090-0.113 0.114-0.178 0.066-0.178 0.028-0.386-0.114-0.529l-2.293-2.293c-0.143-0.143-0.351-0.181-0.529-0.114-0.065 0.024-0.126 0.062-0.178 0.114 0 0-0 0-0 0l-4.854 4.854-4.854-4.854c-0-0-0-0-0-0-0.052-0.052-0.113-0.090-0.178-0.114-0.178-0.066-0.386-0.029-0.529 0.114l-2.293 2.293c-0.143 0.143-0.181 0.351-0.114 0.529 0.024 0.065 0.062 0.126 0.114 0.178 0 0 0 0 0 0l4.854 4.854-4.854 4.854c-0 0-0 0-0 0-0.052 0.052-0.090 0.113-0.114 0.178-0.066 0.178-0.029 0.386 0.114 0.529l2.293 2.293c0.143 0.143 0.351 0.181 0.529 0.114 0.065-0.024 0.126-0.062 0.178-0.114 0-0 0-0 0-0l4.854-4.854 4.854 4.854c0 0 0 0 0 0 0.052 0.052 0.113 0.090 0.178 0.114 0.178 0.066 0.386 0.029 0.529-0.114l2.293-2.293c0.143-0.143 0.181-0.351 0.114-0.529-0.024-0.065-0.062-0.126-0.114-0.178z";
 /** Dark shade behind a title laid over the top of a backdrop */
 const BACKDROP_HEADING_SHADE = "45%";
 /** Logo strip at the bottom of a backdrop (logo height + bottom inset) */
@@ -120,11 +118,11 @@ function PauseBars({ size }: { size: number }) {
 	);
 }
 
-/** ImCross in the pause bars' colour — the big icon on a backdrop being removed */
+/** A cross in the pause bars' colour — the big icon on a backdrop being removed */
 function RemoveCross({ size }: { size: number }) {
 	return (
 		<Svg width={size} height={size} viewBox="0 0 16 16">
-			<Path d={IM_CROSS_PATH} fill={colors.background} opacity={PAUSE_OPACITY} />
+			<Path d={REMOVE_CROSS_PATH} fill={colors.background} opacity={PAUSE_OPACITY} />
 		</Svg>
 	);
 }

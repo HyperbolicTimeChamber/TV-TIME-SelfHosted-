@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 import { SETTINGS_PAD, SETTINGS_RADIUS, colors, spacing, themedStyles, typography } from "../../theme";
 
 /** Settings -> Appearance: a small watch list drawn with the theme and accent in use */
@@ -20,7 +21,7 @@ export default function ThemePreview() {
 			</View>
 			<View style={styles.card}>
 				<View style={styles.poster}>
-					<Ionicons name="film" size={22} color={colors.onPrimary} />
+					<Icon name={IconName.FILM} filled size={22} color={colors.onPrimary} />
 				</View>
 				<View style={styles.info}>
 					<Text style={styles.title}>Your next show</Text>
@@ -28,7 +29,7 @@ export default function ThemePreview() {
 					<Text style={styles.link}>See all episodes</Text>
 				</View>
 				<View style={styles.check}>
-					<Ionicons name="checkmark" size={18} color={colors.onPrimary} />
+					<Icon name={IconName.CHECKMARK} size={18} color={colors.onPrimary} />
 				</View>
 			</View>
 		</View>

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { WhereToWatchCompact, WhereToWatchPlacement } from "./WhereToWatch";
 import { formatIsoDate } from "@app/utils/format";
-import { MediaType } from "@app/enums";
+import { MediaType, IconName } from "@app/enums";
 import { LocalReleaseInline } from "./LocalReleaseLine";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Spin } from "antd";
-import { IoBookmark, IoBookmarkOutline } from "react-icons/io5";
+import Icon from "./Icon";
 import type { ShowDrawerData } from "@app/types";
 import { tmdbBackdropUri, tmdbLogoUri, tmdbPosterUri } from "@app/hooks/useTmdbImage";
 import { useTitleLogo } from "@app/hooks/useTitleLogo";
@@ -16,7 +16,6 @@ import { useAppSelector } from "../store";
 import styles from "./styles/ShowDrawer.module.scss";
 import SkeletonBlock from "./SkeletonBlock";
 import AddToListSheet from "./AddToListSheet";
-import type { IconType } from "react-icons";
 import { SheetGroup, SheetOption } from "./BottomSheet";
 import { colors } from "../theme";
 
@@ -26,7 +25,7 @@ export interface ShowDrawerAction {
 	label: string;
 	/** Second line under the label */
 	hint?: string;
-	icon: IconType;
+	icon: IconName;
 	destructive?: boolean;
 	onClick: () => void;
 }
@@ -164,7 +163,7 @@ export default function ShowDrawer({
 													onClick={() => setListSheetOpen(true)}
 													aria-label="Add to List"
 												>
-													{isListed ? <IoBookmark size={18} /> : <IoBookmarkOutline size={18} />}
+													<Icon name={IconName.BOOKMARK} filled={isListed} size={18} />
 												</button>
 											)}
 										</div>

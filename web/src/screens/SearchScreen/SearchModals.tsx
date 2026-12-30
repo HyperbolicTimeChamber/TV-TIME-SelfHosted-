@@ -1,6 +1,4 @@
-import { HiCheck } from "react-icons/hi";
-import type { AddFailure, TMDBShow } from "@app/types";
-import { IoAdd } from "react-icons/io5";
+import type { TMDBShow } from "@app/types";
 import BottomSheet, { SheetGroup, SheetHeader, SheetOption } from "../../components/BottomSheet";
 import ConfirmModal from "../../components/ConfirmModal";
 import AddFailedModal from "../../components/AddFailedModal";
@@ -8,8 +6,9 @@ import UnreleasedMovieModal from "../../components/UnreleasedMovieModal";
 import { colors } from "../../theme/index";
 import { ModalBackdrop, ModalLogo } from "../../components/ModalArt";
 import { getCachedCatalogShow } from "@app/hooks/useWatchlist";
-import { MediaType, WatchProgress } from "@app/enums";
+import { MediaType, WatchProgress, IconName } from "@app/enums";
 import { searchMediaType as mediaTypeOf } from "@app/utils/customLists";
+import type { SearchModalsProps } from "@app/screens/SearchScreen/searchModalProps";
 import MovieSheetInfo from "./MovieSheetInfo";
 
 /** Title logo when the catalog has the title cached (name otherwise) */
@@ -20,37 +19,8 @@ const yearOf = (item: TMDBShow) => item.release_date?.slice(0, 4) || null;
 
 const pad = (n?: number) => String(n).padStart(2, "0");
 
-interface Props {
-	movieModal: TMDBShow | null;
-	onMovieModalClose: () => void;
-	onMovieAddOnly: () => void;
-	onMovieAddAndWatch: () => void;
-	removeModal: TMDBShow | null;
-	removeError: string | null;
-	removing: boolean;
-	onConfirmRemove: () => void;
-	onRemoveModalClose: () => void;
-	/** Remove refused — already watched */
-	watchedBlock: { item: TMDBShow; progress: WatchProgress } | null;
-	onGoToShow: (item: TMDBShow) => void;
-	onWatchedBlockClose: () => void;
-	unreleasedModal: { title: string } | null;
-	onUnreleasedClose: () => void;
-	resumeModal: {
-		item: TMDBShow;
-		highestEp: { season: number; episode: number };
-		nextEp: { season: number; episode: number };
-	} | null;
-	onResumeFromWhere: () => void;
-	onStartFresh: () => void;
-	onResumeModalClose: () => void;
-	addFailure: AddFailure | null;
-	onRetryAdd: () => void;
-	onAddFailureClose: () => void;
-}
-
 /** Same four modals as the app's SearchModals */
-export default function SearchModals(p: Props) {
+export default function SearchModals(p: SearchModalsProps) {
 	const blocked = p.watchedBlock?.item ?? null;
 	const blockedMediaType = mediaTypeOf(blocked);
 	const started = p.watchedBlock?.progress === WatchProgress.STARTED;
@@ -85,14 +55,14 @@ export default function SearchModals(p: Props) {
 				{p.movieModal && <MovieSheetInfo tmdbId={p.movieModal.id} year={yearOf(p.movieModal)} />}
 				<SheetGroup>
 					<SheetOption
-						icon={IoAdd}
+						icon={IconName.ADD}
 						color={colors.primary}
 						title="Add to Watchlist"
 						hint="Track it, not watched yet"
 						onClick={p.onMovieAddOnly}
 					/>
 					<SheetOption
-						icon={HiCheck}
+						icon={IconName.CHECKMARK}
 						color={colors.watchedGreen}
 						title="Add & Mark as Watched"
 						hint="Already seen it"

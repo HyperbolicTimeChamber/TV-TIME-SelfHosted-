@@ -13,8 +13,9 @@ import {
 } from "../enums";
 
 /** The viewer's country — looked up once per session, shared by every info page */
-export function useUserRegion() {
+export function useUserRegion(enabled = true) {
 	return useQuery({
+		enabled,
 		queryKey: [QueryKey.USER_REGION],
 		queryFn: getUserRegion,
 		staleTime: USER_REGION_TTL_MS,

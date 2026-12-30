@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
 	ActivityIndicator,
 	Alert,
@@ -8,36 +8,20 @@ import {
 	Text,
 	useWindowDimensions,
 } from "react-native";
-import Animated, {
-	Easing,
-	interpolate,
-	runOnJS,
-	useAnimatedStyle,
-	useSharedValue,
-	withTiming,
-} from "react-native-reanimated";
+import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useZoomFromThumb, type ScreenRect } from "../../hooks/useZoomFromThumb";
 import { chooseProfilePhoto, PhotoPickResult, removeProfilePhoto } from "../../services/profilePhoto";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
-const OPEN_MS = 280;
-const CLOSE_MS = 220;
-/** iOS drawer curve, as the app's sheets */
-const EASE = Easing.bezier(0.32, 0.72, 0, 1);
 const HEADER_H = 56;
 const PHOTO_FADE_MS = 150;
 /** The viewer is black whatever the theme, as chat apps show a picture */
 const BLACK = "#000000";
 const WHITE = "#FFFFFF";
-
-export interface ThumbRect {
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-}
 
 const PICK_ERRORS: Partial<Record<PhotoPickResult, string>> = {
 	[PhotoPickResult.TOO_LARGE]: "That picture is too big. Choose one under 15 MB.",
@@ -63,7 +47,7 @@ export default function ProfilePhotoViewer({
 	/** A photo chosen on this device is set */
 	canRemove: boolean;
 	/** The avatar's place on screen */
-	origin: ThumbRect;
+	origin: ScreenRect;
 	onClose: () => void;
 }>) {
 	const { width, height } = useWindowDimensions();
@@ -73,29 +57,11 @@ export default function ProfilePhotoViewer({
 	const size = Math.min(width, height - insets.top - insets.bottom - HEADER_H * 3);
 	const left = (width - size) / 2;
 	const top = (height - size) / 2;
-	const startScale = origin.width / size;
-	const startX = origin.x + origin.width / 2 - (left + size / 2);
-	const startY = origin.y + origin.height / 2 - (top + size / 2);
-
-	const progress = useSharedValue(0);
-	useEffect(() => {
-		progress.value = withTiming(1, { duration: OPEN_MS, easing: EASE });
-	}, [progress]);
-	const close = () => {
-		progress.value = withTiming(0, { duration: CLOSE_MS, easing: EASE }, (finished) => {
-			if (finished) runOnJS(onClose)();
-		});
-	};
-
-	const fade = useAnimatedStyle(() => ({ opacity: progress.value }));
+	const frame = { left, top, width: size, height: size };
+	const { progress, fade, zoom, close } = useZoomFromThumb(origin, frame, onClose);
 	const photo = useAnimatedStyle(() => ({
 		// A circle on the avatar, a square once open
 		borderRadius: interpolate(progress.value, [0, 1], [size / 2, 0]),
-		transform: [
-			{ translateX: interpolate(progress.value, [0, 1], [startX, 0]) },
-			{ translateY: interpolate(progress.value, [0, 1], [startY, 0]) },
-			{ scale: interpolate(progress.value, [0, 1], [startScale, 1]) },
-		],
 	}));
 
 	const choose = async () => {
@@ -131,7 +97,7 @@ export default function ProfilePhotoViewer({
 					accessibilityRole="button"
 					accessibilityLabel="Back"
 				>
-					<Ionicons name="arrow-back" size={24} color={WHITE} />
+					<Icon name={IconName.ARROW_BACK} size={24} color={WHITE} />
 				</Pressable>
 				<Text allowFontScaling={false} style={styles.headerName} numberOfLines={1}>
 					{name}
@@ -146,13 +112,13 @@ export default function ProfilePhotoViewer({
 					{busy ? (
 						<ActivityIndicator size="small" color={WHITE} />
 					) : (
-						<Ionicons name="pencil" size={22} color={WHITE} />
+						<Icon name={IconName.PENCIL} size={22} color={WHITE} />
 					)}
 				</Pressable>
 			</Animated.View>
 			<Animated.View
 				pointerEvents="none"
-				style={[styles.frame, { width: size, height: size, left, top }, photo]}
+				style={[styles.frame, frame, photo, zoom]}
 			>
 				{uri ? (
 					<Image
@@ -163,7 +129,7 @@ export default function ProfilePhotoViewer({
 						accessibilityLabel={`${name}'s profile photo`}
 					/>
 				) : (
-					<Ionicons name="person" size={size / 2} color={colors.textMuted} />
+					<Icon name={IconName.PERSON} filled size={size / 2} color={colors.textMuted} />
 				)}
 			</Animated.View>
 			<Animated.View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }, fade]}>
@@ -173,7 +139,7 @@ export default function ProfilePhotoViewer({
 					disabled={busy}
 					accessibilityRole="button"
 				>
-					<Ionicons name="images-outline" size={18} color={colors.onPrimary} />
+					<Icon name={IconName.IMAGES} size={18} color={colors.onPrimary} />
 					<Text style={styles.primaryText}>{uri ? "Change Photo" : "Add Photo"}</Text>
 				</Pressable>
 				{canRemove && (

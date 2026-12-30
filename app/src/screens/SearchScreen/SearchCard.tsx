@@ -2,14 +2,15 @@ import { memo, type ReactNode } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import { colors } from "../../theme";
 import { TMDBShow, MediaType } from "../../types";
-import { CustomListView } from "../../enums";
+import { CustomListView, IconName } from "../../enums";
 import PosterImage from "../../components/PosterImage";
 import { tmdbBlurredBackdropUri } from "../../hooks/useTmdbImage";
+import { searchMediaType } from "../../utils";
+import type { ReleaseBadge } from "../../utils/upcomingReleases";
 import { styles } from "./styles";
-import { HiCheck } from "../../components/HiIcons";
 
 /** List rows: the backdrop washes in instead of popping (as on the list page's cards) */
 const BACKDROP_FADE_MS = 200;
@@ -37,6 +38,8 @@ interface Props {
 	/** Without it the card has no Add to List button (a list's own grid) */
 	onAddToList?: (item: TMDBShow) => void;
 	onLongPress?: (item: TMDBShow) => void;
+	/** Not out yet (Upcoming): when it comes, in place of the year */
+	release?: ReleaseBadge;
 }
 
 function TypeBadge({ mediaType }: Readonly<{ mediaType: MediaType }>) {
@@ -60,12 +63,11 @@ function SearchCard({
 	onLongPress,
 	overlay,
 	footer,
+	release,
 }: Readonly<Props>) {
 	const title = item.name || item.title || "";
 	const year = (item.first_air_date || item.release_date || "").substring(0, 4);
-	const mediaType: MediaType =
-		item.media_type ||
-		(item.first_air_date || (item.name && !item.title) ? MediaType.TV : MediaType.MOVIE);
+	const mediaType = searchMediaType(item);
 	const isList = layout === CustomListView.LIST;
 
 	const watchlistBadge = onAdd && onRemove && (
@@ -93,9 +95,9 @@ function SearchCard({
 				<ActivityIndicator size="small" color={colors.onImage} />
 			) : // Vector glyphs sit in the middle of their box — a text "+" rode high and off centre
 			isInWatchlist ? (
-				<HiCheck size={18} color={colors.onImage} />
+				<Icon name={IconName.CHECKMARK} size={18} color={colors.onImage} />
 			) : (
-				<Ionicons name="add" size={18} color={colors.onImage} />
+				<Icon name={IconName.ADD} size={18} color={colors.onImage} />
 			)}
 		</TouchableOpacity>
 	);
@@ -115,7 +117,7 @@ function SearchCard({
 			activeOpacity={0.7}
 			accessibilityLabel="Add to List"
 		>
-			<Ionicons name={isListed ? "bookmark" : "bookmark-outline"} size={14} color={colors.onImage} />
+			<Icon name={IconName.BOOKMARK} filled={isListed} size={14} color={colors.onImage} />
 		</TouchableOpacity>
 	);
 
@@ -144,18 +146,32 @@ function SearchCard({
 					<Text style={styles.rowTitle} numberOfLines={2}>
 						{title}
 					</Text>
-					<View style={styles.rowMeta}>
-						<TypeBadge mediaType={mediaType} />
-						{year ? <Text style={styles.rowMetaText}>{year}</Text> : null}
-						{item.vote_average > 0 ? (
-							<Text style={styles.rowMetaText}>★ {item.vote_average.toFixed(1)}</Text>
-						) : null}
-					</View>
-					{item.overview ? (
-						<Text style={styles.rowOverview} numberOfLines={2}>
-							{item.overview}
-						</Text>
-					) : null}
+					{release ? (
+						<>
+							<View style={styles.rowMeta}>
+								<TypeBadge mediaType={mediaType} />
+								<Text style={styles.rowNote} numberOfLines={1}>
+									{release.note}
+								</Text>
+							</View>
+							<Text style={styles.rowDate}>{release.date}</Text>
+						</>
+					) : (
+						<>
+							<View style={styles.rowMeta}>
+								<TypeBadge mediaType={mediaType} />
+								{year ? <Text style={styles.rowMetaText}>{year}</Text> : null}
+								{item.vote_average > 0 ? (
+									<Text style={styles.rowMetaText}>★ {item.vote_average.toFixed(1)}</Text>
+								) : null}
+							</View>
+							{item.overview ? (
+								<Text style={styles.rowOverview} numberOfLines={2}>
+									{item.overview}
+								</Text>
+							) : null}
+						</>
+					)}
 				</View>
 				{(watchlistBadge || listBadge) && (
 					<View style={styles.rowBadges}>
@@ -176,6 +192,16 @@ function SearchCard({
 			activeOpacity={0.7}
 		>
 			<PosterImage posterPath={item.poster_path} mediaType={mediaType} style={styles.poster} />
+			{release && (
+				<View style={styles.dateChip} pointerEvents="none">
+					<Text allowFontScaling={false} style={styles.dateChipMonth}>
+						{release.month}
+					</Text>
+					<Text allowFontScaling={false} style={styles.dateChipDay}>
+						{release.day}
+					</Text>
+				</View>
+			)}
 			{watchlistBadge}
 			{listBadge}
 			{overlay && (
@@ -198,9 +224,10 @@ function SearchCard({
 						{/* The year under the pill, beside the title — no line of its own */}
 						<View style={styles.bannerSide}>
 							<TypeBadge mediaType={mediaType} />
-							{year ? <Text style={styles.cardYear}>{year}</Text> : null}
+							{year && !release ? <Text style={styles.cardYear}>{year}</Text> : null}
 						</View>
 					</View>
+					{release && <Text style={styles.cardNote}>{release.note}</Text>}
 				</View>
 			)}
 		</TouchableOpacity>

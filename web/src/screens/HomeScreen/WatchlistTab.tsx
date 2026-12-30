@@ -1,9 +1,18 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Spin } from "antd";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import { useWatchlistScreen } from "@app/screens/HomeScreen/WatchlistTab/useWatchlistScreen";
-import { MediaType, WatchStatus } from "@app/enums";
+import {
+	END_OF_LIST_TEXT,
+	FILTER_OFFLINE_TEXT,
+	HomeList,
+	MediaFilter,
+	MediaType,
+	WatchStatus,
+} from "@app/enums";
+import { useMediaFilterStore } from "@app/stores/mediaFilterStore";
+import { filterType } from "@app/utils/mediaFilter";
 import type { WatchlistListItem } from "@app/types/watchlist";
 import ShowCard from "../../components/ShowCard";
 import WatchCountSheet from "../../components/WatchCountSheet";
@@ -64,11 +73,20 @@ export default function WatchlistTab() {
 		setSeenPromotions(w.promotions);
 		setCardsMoving(true);
 	}
+	const filter = useMediaFilterStore((s) => s.filter);
+	const setFilter = useMediaFilterStore((s) => s.setFilter);
+	const activeType = filterType(filter);
 	// A card a mark / unwatch took off or brought back → the cards around it glide
 	const showIds = w.listData.flatMap((i) => (i.type === "show" ? [i.item.tmdbId] : []));
 	const showIdsKey = showIds.join(",");
 	const [seenShowIds, setSeenShowIds] = useState(showIdsKey);
-	if (seenShowIds !== showIdsKey) {
+	// Another type picked: one swap, nothing glides
+	const [seenFilter, setSeenFilter] = useState(filter);
+	if (seenFilter !== filter) {
+		setSeenFilter(filter);
+		setSeenShowIds(showIdsKey);
+		setCardsMoving(false);
+	} else if (seenShowIds !== showIdsKey) {
 		setSeenShowIds(showIdsKey);
 		const now = new Set(showIds);
 		const before = new Set(seenShowIds.split(",").filter(Boolean).map(Number));
@@ -106,13 +124,25 @@ export default function WatchlistTab() {
 	// Web shows only the active watchlist — no "Previously Watched" section above it
 	const items = useMemo(
 		() =>
-			withCaughtUp(w.listData, w.listSettled).filter((i) =>
+			withCaughtUp(w.listData, w.listSettled, filter, !w.accountEmpty).filter((i) =>
 				i.type === "sectionHeader"
 					? i.title === UP_NEXT
 					: i.type !== "watchedEpisode" && i.type !== "watchedMovie",
 			),
-		[w.listData, w.listSettled],
+		[w.listData, w.listSettled, filter, w.accountEmpty],
 	);
+	// A switched list starts at its top
+	const openedFor = useRef(filter);
+	useEffect(() => {
+		if (openedFor.current === filter) return;
+		openedFor.current = filter;
+		window.scrollTo?.({ top: 0 });
+	}, [filter]);
+	// The filter button waits for a list, and stays away from an account with nothing on either
+	const hasTitles = w.isLoading ? null : !w.accountEmpty;
+	useEffect(() => {
+		useMediaFilterStore.getState().setHasTitles(HomeList.WATCHLIST, hasTitles);
+	}, [hasTitles]);
 	// Caught up: nothing more to page in (scrolling the empty state kept refetching)
 	const caughtUp = items.some((i) => i.type === "caughtUp");
 	const sentinel = useInfiniteScroll(w.loadMoreTracking, !w.loadingMoreTracking && !caughtUp);
@@ -125,8 +155,14 @@ export default function WatchlistTab() {
 			compact
 			plainTitle
 			title="Yay!"
-			subtitle="You're all caught up."
-			tagline="Now don't go getting productive on us. Add some more things to watch."
+			subtitle={END_OF_LIST_TEXT[filter].subtitle}
+			tagline={END_OF_LIST_TEXT[filter].tagline}
+			buttonLabel={END_OF_LIST_TEXT[filter].button}
+			searchType={filter}
+			// Nothing up next (not under the last card)
+			onShowAll={
+				caughtUp && filter !== MediaFilter.ALL ? () => setFilter(MediaFilter.ALL) : undefined
+			}
 		/>
 	);
 
@@ -172,7 +208,7 @@ export default function WatchlistTab() {
 				{/* No wrapper per item: a sticky section header can only stick within its parent. Show
 				    cards get one: a card changing places (a mark lifts it to the top) glides there
 				    (app CARD_MOVE) */}
-				<AnimatePresence initial={false}>
+				<AnimatePresence key={filter} initial={false}>
 					{items.map((item) =>
 						item.type === "show" ? (
 							<motion.div
@@ -197,12 +233,17 @@ export default function WatchlistTab() {
 			<div ref={sentinel} />
 			{!w.listSettled ? (
 				// Skeletons until it's confirmed nothing more is coming, then the image + message
-				<div className={`${styles.center} min-h-20!`}>
-					<Spin />
-				</div>
+				activeType !== null && w.typeOffline ? (
+					<p className={styles.offline}>{FILTER_OFFLINE_TEXT[activeType]}</p>
+				) : (
+					<div className={`${styles.center} min-h-20!`}>
+						<Spin />
+					</div>
+				)
 			) : (
 				caughtUpFooter && <div className="py-8">{caughtUpView}</div>
 			)}
+			{!caughtUp && <div className={styles.filterClearance} />}
 
 			<ConfirmModal
 				visible={!!pauseTarget}

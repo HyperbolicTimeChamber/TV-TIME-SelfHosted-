@@ -22,6 +22,7 @@ import {
 	onAddTrackingError,
 } from "../../services";
 import {
+	searchMediaType,
 	showDocId,
 	emitShowAdded,
 	emitShowRemoved,
@@ -39,7 +40,12 @@ import {
 } from "../../types";
 import { WatchProgress } from "../../enums";
 import { Alert } from "react-native";
-import { fetchFirstEpisodeInfo, buildOptimisticItem } from "./helpers";
+import {
+	fetchFirstEpisodeInfo,
+	buildOptimisticItem,
+	upcomingFromEpInfo,
+	type EpInfo,
+} from "./helpers";
 
 /**
  * Search add/remove/resume logic, shared by the mobile SearchScreen and the web
@@ -144,13 +150,43 @@ export function useSearchActions() {
 		[],
 	);
 
+	/** Track a show from S1E1, and put its episodes still to air in Upcoming and the Calendar */
+	const addShowFromStart = useCallback(
+		async (item: TMDBShow, epInfo: EpInfo) => {
+			const title = item.title || item.name || "";
+			const poster = item.poster_path || null;
+			if (!user?.uid) return;
+			await addToTracking(user.uid, item.id, MediaType.TV, undefined, {
+				title,
+				posterPath: poster,
+				nextEpisodeName: epInfo.name,
+				nextEpisodeAirDate: epInfo.airDate,
+			});
+			emitShowAdded(
+				buildOptimisticItem(
+					item.id,
+					MediaType.TV,
+					title,
+					poster,
+					{ season: 1, episode: 1 },
+					epInfo.name,
+					epInfo.airDate,
+					epInfo.catalog,
+				),
+			);
+			const upcoming = upcomingFromEpInfo(item, epInfo, todayStr());
+			if (upcoming.length === 0) return;
+			addShowToUpcoming(item.id, upcoming);
+			for (const ep of upcoming) addMovieToCalendarGlobal(ep);
+		},
+		[user?.uid, addShowToUpcoming],
+	);
+
 	const handleAddToWatchlist = useCallback(
 		async (item: TMDBShow) => {
 			if (!requireOnline()) return;
 			if (!user?.uid) return;
-			const mediaType: MediaType =
-				item.media_type ||
-				(item.first_air_date || (item.name && !item.title) ? MediaType.TV : MediaType.MOVIE);
+			const mediaType = searchMediaType(item);
 			retryItem.current = item;
 			setAddFailure(null);
 			const addFailed = failureFor(item, mediaType);
@@ -226,83 +262,15 @@ export function useSearchActions() {
 						return;
 					}
 
-					const title = item.title || item.name || "";
-					const poster = item.poster_path || null;
 					const epInfo = await fetchFirstEpisodeInfo(item.id, apiKey, item);
 					// Full catalog from the add's addShow response — the watchlist heal has nothing left
 					prefillCatalog(item.id, MediaType.TV);
-
-					await addToTracking(user.uid!, item.id, mediaType, undefined, {
-						title,
-						posterPath: poster,
-						nextEpisodeName: epInfo.name,
-						nextEpisodeAirDate: epInfo.airDate,
-					});
-
-					emitShowAdded(
-						buildOptimisticItem(
-							item.id,
-							MediaType.TV,
-							title,
-							poster,
-							{ season: 1, episode: 1 },
-							epInfo.name,
-							epInfo.airDate,
-							epInfo.catalog,
-						),
-					);
-
-					const todayLocal = todayStr();
-					const upcomingEps: UpcomingEpisode[] = [];
-
-					if (epInfo.catalog?.seasons?.length) {
-						for (const s of epInfo.catalog.seasons) {
-							if (s.seasonNumber === 0) continue;
-							for (const ep of s.episodes) {
-								if (ep.airDate && ep.airDate >= todayLocal) {
-									upcomingEps.push({
-										tmdbShowId: item.id,
-										showTitle: title,
-										posterPath: poster,
-										season: s.seasonNumber,
-										episode: ep.episodeNumber,
-										episodeTitle: ep.title || "",
-										airDate: ep.airDate,
-										runtime: ep.runtime ?? null,
-										mediaType: MediaType.TV,
-									});
-								}
-							}
-						}
-					} else if (epInfo.tmdbEpisodes.length > 0) {
-						for (const ep of epInfo.tmdbEpisodes) {
-							if (ep.airDate && ep.airDate >= todayLocal) {
-								upcomingEps.push({
-									tmdbShowId: item.id,
-									showTitle: title,
-									posterPath: poster,
-									season: ep.season,
-									episode: ep.episode,
-									episodeTitle: ep.name || title,
-									airDate: ep.airDate,
-									runtime: ep.runtime ?? null,
-									mediaType: MediaType.TV,
-								});
-							}
-						}
-					}
-
-					if (upcomingEps.length > 0) {
-						addShowToUpcoming(item.id, upcomingEps);
-						for (const ep of upcomingEps) {
-							addMovieToCalendarGlobal(ep);
-						}
-					}
+					await addShowFromStart(item, epInfo);
 				},
 				addFailed,
 			);
 		},
-		[user?.uid, apiKey, withLoadingId, addShowToUpcoming, failureFor],
+		[user?.uid, apiKey, withLoadingId, addShowToUpcoming, addShowFromStart, failureFor],
 	);
 
 	/** Retry the add the failure popup is about */
@@ -319,9 +287,7 @@ export function useSearchActions() {
 		async (item: TMDBShow) => {
 			if (!requireOnline()) return;
 			if (!user?.uid) return;
-			const mediaType: MediaType =
-				item.media_type ||
-				(item.first_air_date || (item.name && !item.title) ? MediaType.TV : MediaType.MOVIE);
+			const mediaType = searchMediaType(item);
 			// Can't tell (offline, no cached doc) → the normal confirm; history is kept either way
 			const progress = await getWatchProgress(user.uid, item.id, mediaType).catch(
 				() => WatchProgress.NONE,
@@ -342,12 +308,7 @@ export function useSearchActions() {
 		setRemoving(true);
 		setRemoveError(null);
 		try {
-			const removeMediaType: MediaType =
-				removeModal.media_type ||
-				(removeModal.first_air_date || (removeModal.name && !removeModal.title)
-					? MediaType.TV
-					: MediaType.MOVIE);
-			await removeFromTracking(user.uid, removeModal.id, removeMediaType);
+			await removeFromTracking(user.uid, removeModal.id, searchMediaType(removeModal));
 			removeShowFromUpcoming(removeModal.id);
 			removeShowFromCalendarGlobal(removeModal.id);
 			emitShowRemoved(removeModal.id);
@@ -517,73 +478,11 @@ export function useSearchActions() {
 		await withLoadingId(
 			item.id,
 			async () => {
-				const title = item.title || item.name || "";
-				const poster = item.poster_path || null;
-				const epInfo = await fetchFirstEpisodeInfo(item.id, apiKey, item);
-				await addToTracking(user.uid!, item.id, MediaType.TV, undefined, {
-					title,
-					posterPath: poster,
-					nextEpisodeName: epInfo.name,
-					nextEpisodeAirDate: epInfo.airDate,
-				});
-				emitShowAdded(
-					buildOptimisticItem(
-						item.id,
-						MediaType.TV,
-						title,
-						poster,
-						{ season: 1, episode: 1 },
-						epInfo.name,
-						epInfo.airDate,
-						epInfo.catalog,
-					),
-				);
-				const todayFresh = todayStr();
-				const freshEps: UpcomingEpisode[] = [];
-				if (epInfo.catalog?.seasons?.length) {
-					for (const s of epInfo.catalog.seasons) {
-						if (s.seasonNumber === 0) continue;
-						for (const ep of s.episodes) {
-							if (ep.airDate && ep.airDate >= todayFresh) {
-								freshEps.push({
-									tmdbShowId: item.id,
-									showTitle: title,
-									posterPath: poster,
-									season: s.seasonNumber,
-									episode: ep.episodeNumber,
-									episodeTitle: ep.title || "",
-									airDate: ep.airDate,
-									runtime: ep.runtime ?? null,
-									mediaType: MediaType.TV,
-								});
-							}
-						}
-					}
-				} else if (epInfo.tmdbEpisodes.length > 0) {
-					for (const ep of epInfo.tmdbEpisodes) {
-						if (ep.airDate && ep.airDate >= todayFresh) {
-							freshEps.push({
-								tmdbShowId: item.id,
-								showTitle: title,
-								posterPath: poster,
-								season: ep.season,
-								episode: ep.episode,
-								episodeTitle: ep.name || title,
-								airDate: ep.airDate,
-								runtime: ep.runtime ?? null,
-								mediaType: MediaType.TV,
-							});
-						}
-					}
-				}
-				if (freshEps.length > 0) {
-					addShowToUpcoming(item.id, freshEps);
-					for (const ep of freshEps) addMovieToCalendarGlobal(ep);
-				}
+				await addShowFromStart(item, await fetchFirstEpisodeInfo(item.id, apiKey, item));
 			},
 			failureFor(item, MediaType.TV),
 		);
-	}, [user?.uid, apiKey, resumeModal, withLoadingId, addShowToUpcoming, failureFor]);
+	}, [user?.uid, apiKey, resumeModal, withLoadingId, addShowFromStart, failureFor]);
 
 	return {
 		user,

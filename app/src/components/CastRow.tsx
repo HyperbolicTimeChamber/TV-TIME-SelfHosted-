@@ -3,7 +3,7 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import Reanimated, { Easing, FadeIn } from "react-native-reanimated";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
 import { useTitleExtras } from "../hooks/useTitleExtras";
 import CastSheet from "./modals/CastSheet";
 import PhotoTrigger from "./PhotoViewer";
@@ -12,7 +12,7 @@ import { useSharedShimmer } from "./SkeletonLine";
 import { colors, spacing, typography, themedStyles } from "../theme";
 import { fillRows } from "../utils/layout";
 import { personSubject } from "../utils/subjectLink";
-import { FEATURED_CAST_MAX, type MediaType } from "../enums";
+import { FEATURED_CAST_MAX, type MediaType, IconName } from "../enums";
 
 /** Portrait photo card (TMDB profiles are 2:3) */
 const CARD_W = 104;
@@ -140,7 +140,7 @@ export default function CastRow({
 										/>
 									) : (
 										<View style={styles.noPhoto}>
-											<Ionicons name="person" size={40} color={colors.textMuted} />
+											<Icon name={IconName.PERSON} filled size={40} color={colors.textMuted} />
 										</View>
 									)}
 									<LinearGradient
@@ -173,7 +173,7 @@ export default function CastRow({
 							accessibilityLabel={`View all ${extras?.castTotal} cast`}
 						>
 							<View style={styles.viewAllArrow}>
-								<Ionicons name="chevron-forward" size={24} color={colors.text} />
+								<Icon name={IconName.CHEVRON_FORWARD} size={24} color={colors.text} />
 							</View>
 							<Text style={styles.viewAllText}>View All</Text>
 							<Text style={styles.viewAllCount}>{extras?.castTotal} people</Text>

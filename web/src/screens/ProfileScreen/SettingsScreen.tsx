@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
-import { motion } from "motion/react";
 import { App as AntApp } from "antd";
 
 import { useNavigate } from "react-router-dom";
 import { getFunctions, httpsCallable } from "../../platform/functions";
-import { ACCOUNT_IMPORT_MAX_BYTES, CloudFunction } from "@app/enums";
+import { ACCOUNT_IMPORT_MAX_BYTES, CloudFunction, IconName } from "@app/enums";
 import { foregroundCall } from "@app/services/callQueue";
 import {
 	describeAccountExport,
@@ -29,7 +28,6 @@ import {
 import { resetPassword, signOut } from "../../services/auth";
 import { useAppSelector } from "../../store";
 import { Paths } from "../../routes/paths";
-import { CircleBackButton, CircleButtonSpacer } from "../../components/CircleButton";
 import ConfirmModal from "../../components/ConfirmModal";
 import ExportingModal from "../../components/ExportingModal";
 import ImportingScreen from "../../components/ImportingScreen";
@@ -52,23 +50,10 @@ import { useAppPrefsStore } from "@app/stores/appPrefsStore";
 import { calendarSummary, homeSummary } from "@app/utils/appPrefs";
 import { displayNameOf } from "@app/utils/localProfile";
 import { themeSummary } from "@app/theme";
-import {
-	IoCalendarOutline,
-	IoColorPaletteOutline,
-	IoDocumentOutline,
-	IoDownloadOutline,
-	IoHomeOutline,
-	IoKeyOutline,
-	IoNotificationsOutline,
-	IoPersonOutline,
-	IoSyncOutline,
-} from "react-icons/io5";
 import { useThemePrefs } from "../../theme/applyTheme";
 import { SettingsLink, SettingsSection } from "./SettingsParts";
+import SettingsPage from "./SettingsPage";
 import styles from "./styles/SettingsScreen.module.scss";
-
-/** Swipe right farther than this to go back (as on the app) */
-const SWIPE_BACK_PX = 60;
 
 /** Why a picked import file can't be read */
 const IMPORT_FILE_ERRORS = {
@@ -284,33 +269,17 @@ export default function SettingsScreen() {
 	};
 
 	return (
-		// Swipe right goes back (vertical scroll stays native)
-		<motion.div
-			drag="x"
-			dragDirectionLock
-			dragConstraints={{ left: 0, right: 0 }}
-			dragElastic={0.2}
-			className={`${styles.container} touch-pan-y`}
-			onDragEnd={(_, info) => {
-				if (info.offset.x > SWIPE_BACK_PX) navigate(-1);
-			}}
-		>
-			<div className={styles.headerRow}>
-				<CircleBackButton onClick={() => navigate(-1)} />
-				<h1 className={styles.headerTitle}>Settings</h1>
-				<CircleButtonSpacer />
-			</div>
-
+		<SettingsPage title="Settings" className={styles.page}>
 			<SettingsSection title="Preferences">
 				<SettingsLink
-					icon={IoColorPaletteOutline}
+					icon={IconName.PALETTE}
 					label="Appearance"
 					value={themeSummary(themePrefs)}
 					opens
 					onClick={() => navigate(Paths.APPEARANCE)}
 				/>
 				<SettingsLink
-					icon={IoNotificationsOutline}
+					icon={IconName.NOTIFICATIONS}
 					label="Notifications"
 					value="Android app"
 					opens
@@ -320,21 +289,21 @@ export default function SettingsScreen() {
 
 			<SettingsSection title="Pages">
 				<SettingsLink
-					icon={IoHomeOutline}
+					icon={IconName.HOME}
 					label="Home"
 					value={homeSummary(appPrefs)}
 					opens
 					onClick={() => navigate(Paths.HOME_PREFS)}
 				/>
 				<SettingsLink
-					icon={IoCalendarOutline}
+					icon={IconName.CALENDAR}
 					label="Calendar"
 					value={calendarSummary(appPrefs)}
 					opens
 					onClick={() => navigate(Paths.CALENDAR_PREFS)}
 				/>
 				<SettingsLink
-					icon={IoPersonOutline}
+					icon={IconName.PERSON}
 					label="Profile"
 					value={displayNameOf(localProfile, user?.displayName)}
 					opens
@@ -344,21 +313,21 @@ export default function SettingsScreen() {
 
 			<SettingsSection title="Your data">
 				<SettingsLink
-					icon={IoSyncOutline}
+					icon={IconName.SYNC}
 					label={hasCompletedImport ? "Re-sync TV Time Data" : "Import TV Time Data"}
 					hint="Bring in what you watched on TV Time"
 					opens
 					onClick={() => navigate(Paths.IMPORT)}
 				/>
 				<SettingsLink
-					icon={IoDownloadOutline}
+					icon={IconName.DOWNLOAD}
 					label="Export My Data"
 					hint="Save your titles, history and lists to a file"
 					disabled={!!exporting}
 					onClick={() => requireOnline() && setExportSheetVisible(true)}
 				/>
 				<SettingsLink
-					icon={IoDocumentOutline}
+					icon={IconName.DOCUMENT}
 					label="Import Data"
 					hint="Add titles and lists from a Watchloom export"
 					disabled={importing}
@@ -381,7 +350,7 @@ export default function SettingsScreen() {
 			{isEmailUser && (
 				<SettingsSection title="Account">
 					<SettingsLink
-						icon={IoKeyOutline}
+						icon={IconName.KEY}
 						label="Change Password"
 						hint={`Emails a reset link to ${user?.email}`}
 						onClick={() => requireOnline() && setPasswordVisible(true)}
@@ -525,6 +494,6 @@ export default function SettingsScreen() {
 				onConfirm={() => setImportCancelled(false)}
 				onClose={() => setImportCancelled(false)}
 			/>
-		</motion.div>
+		</SettingsPage>
 	);
 }

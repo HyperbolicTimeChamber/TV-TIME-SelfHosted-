@@ -9,6 +9,7 @@ import {
 	listIdsContaining,
 	removeItemFromList,
 	searchMediaType,
+	showFromListItem,
 	sortLists,
 	sheetListOrder,
 	listCoverItem,
@@ -216,4 +217,22 @@ test("profileLists follows the user's order, skips empty lists and keeps the fir
 		profileLists([sized("x", 0), sized("y", 2)]).map((l) => l.id),
 		["y"],
 	);
+});
+
+test("showFromListItem: a movie keeps its release date, a show its first air date", () => {
+	const item = { tmdbId: 7, mediaType: MediaType.MOVIE, title: "Lowtide", posterPath: null };
+	const info = { posterPath: "/p.jpg", backdropPath: "/b.jpg", releaseDate: "2027-01-08" };
+	const movie = showFromListItem(item, info);
+	assert.equal(movie.title, "Lowtide");
+	assert.equal(movie.release_date, "2027-01-08");
+	assert.equal(movie.poster_path, "/p.jpg");
+	assert.equal(movie.backdrop_path, "/b.jpg");
+	assert.equal(searchMediaType(movie), MediaType.MOVIE);
+
+	const show = showFromListItem({ ...item, mediaType: MediaType.TV, posterPath: "/own.jpg" }, info);
+	assert.equal(show.name, "Lowtide");
+	assert.equal(show.first_air_date, "2027-01-08");
+	assert.equal(show.release_date, undefined);
+	assert.equal(show.poster_path, "/own.jpg");
+	assert.equal(showFromListItem(item, undefined).backdrop_path, null);
 });
