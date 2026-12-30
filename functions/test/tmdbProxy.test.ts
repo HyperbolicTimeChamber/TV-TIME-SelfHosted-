@@ -37,7 +37,7 @@ test("allows country names (Where to Watch); its services go through the callabl
 
 test("rejects anything else", () => {
   assert.equal(fail("/api/tmdb/account/1").status, 404);
-  assert.equal(fail("/api/tmdb/discover/tv").status, 404);
+  assert.equal(fail("/api/tmdb/discover/person").status, 404);
   assert.equal(fail("/api/tmdb/tv/abc").status, 404);
   assert.equal(fail("/api/tmdb/tv/1/season/1/episode/1").status, 404);
   assert.equal(
@@ -70,4 +70,55 @@ test("validates params", () => {
 test("CDN cache lifetimes: search short, details long", () => {
   assert.equal(ok("/api/tmdb/search/multi", { query: "x" }).sMaxAge, 3600);
   assert.equal(ok("/api/tmdb/tv/1").sMaxAge, 86400);
+});
+
+const DATES = { gte: "2027-01-01", lte: "2027-01-30" };
+const FIXED = { sort_by: "popularity.desc", include_adult: "false" };
+const MOVIES = {
+  ...FIXED,
+  region: "IN",
+  "release_date.gte": DATES.gte,
+  "release_date.lte": DATES.lte,
+  with_release_type: "2|3",
+};
+const SHOWS = {
+  ...FIXED,
+  "first_air_date.gte": DATES.gte,
+  "first_air_date.lte": DATES.lte,
+};
+
+test("Upcoming's two discover requests pass as sent, cached 6 hours", () => {
+  const movies = ok("/api/tmdb/discover/movie", MOVIES);
+  assert.deepEqual(movies.params, MOVIES);
+  assert.equal(movies.sMaxAge, 6 * 3600);
+  const shows = ok("/api/tmdb/discover/tv", SHOWS);
+  assert.deepEqual(shows.params, SHOWS);
+  assert.equal(shows.sMaxAge, 6 * 3600);
+});
+
+test("discover takes exactly its own params, strictly", () => {
+  const movie = "/api/tmdb/discover/movie";
+  for (const bad of [
+    { region: "in" },
+    { region: "IND" },
+    { "release_date.gte": "2027-1-1" },
+    { "release_date.lte": "soon" },
+    { with_release_type: "4" },
+    { sort_by: "vote_average.desc" },
+    { include_adult: "true" },
+    { page: "2" },
+    { with_genres: "27" },
+    { "first_air_date.gte": DATES.gte },
+    { region: ["IN", "US"] },
+  ])
+    assert.equal(fail(movie, { ...MOVIES, ...bad }).status, 400, JSON.stringify(bad));
+  assert.equal(fail("/api/tmdb/discover/tv", { ...SHOWS, region: "IN" }).status, 400);
+  assert.equal(fail(movie, FIXED).status, 400, "no open-ended discover");
+  assert.equal(fail("/api/tmdb/discover/tv", FIXED).status, 400);
+});
+
+test("discover params are rejected on other paths", () => {
+  assert.equal(fail("/api/tmdb/trending/all/week", { region: "IN" }).status, 400);
+  assert.equal(fail("/api/tmdb/tv/1", { sort_by: "popularity.desc" }).status, 400);
+  assert.equal(fail("/api/tmdb/tv/1", { constructor: "x" }).status, 400);
 });
