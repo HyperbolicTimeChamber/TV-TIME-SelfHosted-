@@ -358,7 +358,8 @@ export default memo(function ShowCard({
 					    corner clips it) */}
 					{rewatching && (
 						<View style={styles.cornerTag}>
-							<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={styles.cornerTagText}>
+							{/* Unscaled: the poster it sits on doesn't grow with the system font either */}
+							<Text maxFontSizeMultiplier={1} numberOfLines={1} style={styles.cornerTagText}>
 								REWATCH {item.rewatchCount}
 							</Text>
 						</View>
@@ -583,8 +584,10 @@ const styles = themedStyles(() => StyleSheet.create({
 		position: "absolute",
 		left: 0,
 		bottom: 0,
+		// Never past the poster ("REWATCH 10" is about 98 wide)
+		maxWidth: CARD_POSTER_WIDTH,
 		backgroundColor: colors.accent,
-		paddingHorizontal: spacing.md,
+		paddingHorizontal: 10,
 		paddingVertical: 3,
 		borderTopRightRadius: CARD_RADIUS,
 	},
@@ -592,7 +595,7 @@ const styles = themedStyles(() => StyleSheet.create({
 		fontSize: 12,
 		fontWeight: "700",
 		color: colors.onPrimary,
-		letterSpacing: 0.5,
+		letterSpacing: 0.3,
 	},
 	// NEW uses the default tag look (yellow, dark text); FINALE and LATEST are solid blue
 	finaleBadge: {
