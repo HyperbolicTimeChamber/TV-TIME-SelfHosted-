@@ -136,6 +136,8 @@ export interface AlertImage {
 	picturePath: string;
 	/** The picture is an episode still (sized differently from a backdrop) */
 	still?: boolean;
+	/** The picture is the poster: no backdrop yet (the card shows it whole) */
+	poster?: boolean;
 	logoPath?: string;
 	caption?: string[];
 }
@@ -631,6 +633,24 @@ function episodeAlerts(episodes: AirEpisode[], prefs: NotifyPrefs, now: number, 
 
 // ---- movies, digests, backlog, nudge ------------------------------------------------------------
 
+/** A movie's picture card: its backdrop, else its poster (often all there is before the release) */
+export function movieImage(
+	t: Pick<PlanTitle, "backdropPath" | "posterPath" | "logoPath"> | undefined,
+	look: NotifyPrefs["look"],
+	caption: string[],
+): { image?: AlertImage } {
+	const picturePath = t?.backdropPath ?? t?.posterPath;
+	if (!t || !picturePath || look.picture !== PictureStyle.RICH) return {};
+	return {
+		image: {
+			picturePath,
+			...(t.backdropPath ? {} : { poster: true }),
+			...(t.logoPath ? { logoPath: t.logoPath } : {}),
+			caption,
+		},
+	};
+}
+
 function movieAlerts(movies: PlanTitle[], prefs: NotifyPrefs, now: number, horizon: number): PlannedAlert[] {
 	const out: PlannedAlert[] = [];
 	const hour = prefs.timing.defaultHour;
@@ -648,15 +668,7 @@ function movieAlerts(movies: PlanTitle[], prefs: NotifyPrefs, now: number, horiz
 				body: "Out today",
 				type: AlertType.MOVIE,
 				...ref,
-				...(t.backdropPath && prefs.look.picture === PictureStyle.RICH
-					? {
-							image: {
-								picturePath: t.backdropPath,
-								...(t.logoPath ? { logoPath: t.logoPath } : {}),
-								caption: ["Out today"],
-							},
-						}
-					: {}),
+				...movieImage(t, prefs.look, ["Out today"]),
 				list: { ...poster, rows: [] },
 				mark: { label: "Mark watched" },
 			});
@@ -665,14 +677,16 @@ function movieAlerts(movies: PlanTitle[], prefs: NotifyPrefs, now: number, horiz
 		for (const days of new Set(prefs.movies.remindDays)) {
 			const remind = localAt(date, hour, -days);
 			if (!(remind > now && remind <= horizon)) continue;
+			const body = days === 1 ? "Out tomorrow" : `Out in ${days} days`;
 			out.push({
 				// The week-before reminder keeps its original id
 				id: `${ALERT_ID.REMINDER}${t.docId}-${date}${days === 7 ? "" : `-${days}`}`,
 				fireAt: remind,
 				title: t.title,
-				body: days === 1 ? "Out tomorrow" : `Out in ${days} days`,
+				body,
 				type: AlertType.MOVIE_REMINDER,
 				...ref,
+				...movieImage(t, prefs.look, [body, dayLabel(date)]),
 				list: { ...poster, rows: [], text: `Out ${dayLabel(date)}` },
 			});
 		}

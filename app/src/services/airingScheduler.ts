@@ -23,6 +23,7 @@ import {
 	newEpisodes,
 	premiereText,
 	mergeOverrides,
+	movieImage,
 	oneOffTime,
 	pruneOverrides,
 	toPlanTitle,
@@ -36,6 +37,8 @@ import {
 import { weekAhead, type WeekCard, type WeekEntry } from "../utils/weekAhead";
 import { parseAiringPush } from "../utils/airingPush";
 import { showDocId } from "../utils/docId";
+import { dayLabel } from "../utils/dayLabel";
+import { localDateStr } from "../utils/todayStr";
 import { titleSilenced, type NotifyPrefs } from "../utils/notifyConfig";
 import { diffTitles, movedEpisodes, parseSeen, type TitleEvent } from "../utils/notifyEvents";
 import { loadNotifyPrefs } from "./notifyPrefs";
@@ -223,7 +226,7 @@ function alertData(
 		...(a.mediaType ? { mediaType: a.mediaType } : {}),
 		...(a.lines?.length ? { lines: JSON.stringify(a.lines) } : {}),
 		...(a.image
-			? { bigPicture: `${TMDB_IMAGE_BASE}/${a.image.still ? "original" : "w1280"}${a.image.picturePath}` }
+			? { bigPicture: `${TMDB_IMAGE_BASE}/${a.image.still ? "original" : a.image.poster ? "w780" : "w1280"}${a.image.picturePath}` }
 			: {}),
 		...(a.image?.logoPath ? { bigPictureLogo: `${TMDB_IMAGE_BASE}/w500${a.image.logoPath}` } : {}),
 		...(a.image?.caption?.length ? { bigPictureCaption: a.image.caption.join("\n") } : {}),
@@ -458,6 +461,8 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 		titles.find((t) => t.mediaType === MediaType.MOVIE && t.backdropPath) ??
 		titles.find((t) => t.mediaType === MediaType.MOVIE);
 	const spoiler = prefs.look.spoilerSafe;
+	const inAWeek = new Date();
+	inAWeek.setDate(inAWeek.getDate() + 7);
 	const plain = prefs.look.picture === PictureStyle.PLAIN;
 	const name = (i: number, fallback: string) => shows[i]?.title ?? fallback;
 	const epName = (t: PlanTitle | undefined, s: number, e: number) => {
@@ -620,22 +625,15 @@ export async function buildSampleAlerts(prefs: NotifyPrefs): Promise<{ samples: 
 			type: AlertType.MOVIE,
 			title: movieTitle,
 			body: "Out today",
-			...(!plain && movie?.backdropPath
-				? {
-						image: {
-							picturePath: movie.backdropPath,
-							...(movie.logoPath ? { logoPath: movie.logoPath } : {}),
-							caption: ["Out today"],
-						},
-					}
-				: {}),
+			...movieImage(movie, prefs.look, ["Out today"]),
 			list: { rows: [] },
 			mark: { label: "Mark watched" },
 		}),
-		make("reminder", "Movie reminder", "A week before release", {
+		make("reminder", "Movie reminder", "A week before, with the date on its picture", {
 			type: AlertType.MOVIE_REMINDER,
 			title: movieTitle,
 			body: "Out in 7 days",
+			...movieImage(movie, prefs.look, ["Out in 7 days", dayLabel(localDateStr(inAWeek))]),
 			list: { ...(!plain && movie?.posterPath ? { posterPath: movie.posterPath } : {}), rows: [] },
 		}),
 		make("headsup", "Premiere heads-up", "The day before", {
