@@ -334,12 +334,15 @@ jobs:
           WT="$RUNNER_TEMP/staging-wt"
           git fetch origin staging
           git worktree add -B staging-bump "$WT" origin/staging
+          # Staging's own build number: right after a staging -> main merge, merging main back is a fast-forward and
+          # -X ours keeps nothing
+          STAGING_BUILD=$(node -p "require('$WT/app/app.json').expo.android.versionCode")
           if ! git -C "$WT" merge -X ours --no-edit -m "chore: merge main into staging [skip ci]" "$MAIN_SHA"; then
             git -C "$WT" merge --abort || true
             echo "::error::Merging main into staging conflicted beyond -X ours (delete/modify or binary). Merge main into staging by hand."
             exit 1
           fi
-          STAGING_VERSION=$(node scripts/release-version.cjs staging --main "$MAIN_VERSION" --dir "$WT")
+          STAGING_VERSION=$(node scripts/release-version.cjs staging --main "$MAIN_VERSION" --dir "$WT" --build "$STAGING_BUILD")
           git -C "$WT" add app/app.json app/package.json app/package-lock.json
           git -C "$WT" diff --cached --quiet || git -C "$WT" commit -m "chore: staging moves to $STAGING_VERSION [skip ci]"
           if ! git -C "$WT" push origin HEAD:staging; then

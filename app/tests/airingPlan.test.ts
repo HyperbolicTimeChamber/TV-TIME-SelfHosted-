@@ -14,7 +14,7 @@ import {
 	type PlanTitle,
 	type PlanInput,
 } from "../src/utils/airingPlan";
-import { AIRING_CAP, AlertType, ALERT_ID, MediaType, WatchStatus } from "../src/enums";
+import { AIRING_CAP, AlertType, ALERT_ID, DigestLayout, MediaType, PictureStyle, WatchStatus } from "../src/enums";
 /** The old five-switch names: `prefs()` migrates them (the saved format before the detailed settings) */
 const NotificationKind = {
 	PREMIERES: "premieres",
@@ -308,14 +308,23 @@ test("weekly digest: Sunday 9 am lists Monday-Saturday ahead, skips empty weeks 
 	const t = show(1, "Scrubs", [ep(2, "2026-11-23", 20), ep(3, "2026-11-28", 20), ep(4, "2026-11-29", 20)]);
 	const m = movie(9, "Film", "2026-11-25");
 	const digests = plan([t, m]).filter((a) => a.type === AlertType.DIGEST);
-	assert.equal(digests.length, 1); // Nov 29's week (30th - Dec 5) has nothing
-	assert.equal(digests[0].id, `${ALERT_ID.DIGEST}2026-11-22`);
-	assert.equal(digests[0].fireAt, at("2026-11-22", 9));
-	assert.equal(digests[0].body, "Scrubs, Film");
+	// Shows and movies apart; Nov 29's week (30th - Dec 5) has nothing
+	assert.deepEqual(digests.map((a) => [a.id, a.title, a.fireAt, a.body]), [
+		[`${ALERT_ID.DIGEST}2026-11-22`, "Your Week Ahead: Shows", at("2026-11-22", 9), "3 episodes · first tomorrow"],
+		[`${ALERT_ID.DIGEST}movies-2026-11-22`, "Your Week Ahead: Movies", at("2026-11-22", 9), "1 movie · on Wed"],
+	]);
+	assert.deepEqual(digests[0].lines, ["Mon 23 · Scrubs · S1 E2 · 8:00 pm", "Sat 28 · Scrubs · S1 E3 · 8:00 pm", "Sun 29 · Scrubs · S1 E4 · Finale"]);
+	assert.deepEqual(digests[1].lines, ["Wed 25 · Film · Movie"]);
+	assert.deepEqual(plan([m]).filter((a) => a.type === AlertType.DIGEST).map((a) => a.title), ["Your Week Ahead: Movies"]);
+	assert.equal(digests[0].week?.layout, DigestLayout.DAYS);
+	const look = { ...DEFAULT_NOTIFY_PREFS.look, weekLayout: DigestLayout.STRIP };
+	const strip = plan([t, m], { prefs: { ...DEFAULT_NOTIFY_PREFS, look } }).find((a) => a.type === AlertType.DIGEST);
+	assert.equal(strip?.week?.layout, DigestLayout.STRIP);
+	// Posters need pictures: without them the day list, whatever is picked
+	const plain = plan([t, m], { prefs: { ...DEFAULT_NOTIFY_PREFS, look: { ...look, picture: PictureStyle.PLAIN } } }).find((a) => a.type === AlertType.DIGEST);
+	assert.equal(plain?.week?.layout, DigestLayout.DAYS);
+	assert.ok(plain?.week?.days.every((d) => d.tiles.every((x) => !x.poster)));
 	assert.equal(plan([t, m], { prefs: prefs(noDigest) }).some((a) => a.type === AlertType.DIGEST), false);
-	// more than 3 names are folded
-	const many = [1, 2, 3, 4, 5].map((n) => show(n, `S${n}`, [ep(2, "2026-11-24", 20)]));
-	assert.equal(plan(many).find((a) => a.type === AlertType.DIGEST)?.body, "S1, S2, S3, +2 more");
 });
 
 test("reopen nudge: 9 am, 25 days after the last open, never in the past", () => {

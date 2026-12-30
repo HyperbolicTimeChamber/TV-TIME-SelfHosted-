@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Keyboard } from "react-native";
 import { Section } from "./NotificationControls";
-import { colors, spacing, typography, themedStyles } from "../../theme";
+import { SETTINGS_PAD, colors, spacing, typography, themedStyles } from "../../theme";
 import { DISPLAY_NAME_MAX } from "../../enums";
 import { useAuthStore } from "../../stores";
 import { useLocalProfile, useLocalProfileStore } from "../../stores/localProfileStore";
@@ -63,7 +63,7 @@ export default function NameSection() {
 
 const styles = themedStyles(() =>
 	StyleSheet.create({
-		body: { padding: spacing.md },
+		body: { padding: SETTINGS_PAD },
 		inputRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 		input: {
 			// Gives way to Save on a narrow page

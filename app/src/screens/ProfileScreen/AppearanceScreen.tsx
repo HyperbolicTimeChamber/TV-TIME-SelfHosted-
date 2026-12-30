@@ -8,6 +8,7 @@ import {
 	TouchableOpacity,
 } from "react-native";
 import {
+	SETTINGS_PAD,
 	colors,
 	spacing,
 	typography,
@@ -106,8 +107,7 @@ const styles = themedStyles(() =>
 			flexDirection: "row",
 			alignItems: "center",
 			justifyContent: "space-between",
-			paddingVertical: spacing.lg,
-			paddingHorizontal: spacing.md,
+			padding: SETTINGS_PAD,
 		},
 		rowPressed: { backgroundColor: colors.surfaceLight },
 		rowDivider: { borderTopWidth: 1, borderTopColor: colors.border },
@@ -129,7 +129,7 @@ const styles = themedStyles(() =>
 			flexDirection: "row",
 			flexWrap: "wrap",
 			gap: spacing.lg,
-			padding: spacing.md,
+			padding: SETTINGS_PAD,
 		},
 		swatchWrap: { alignItems: "center", gap: spacing.xs },
 		swatch: {
