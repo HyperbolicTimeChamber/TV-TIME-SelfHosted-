@@ -6,7 +6,7 @@
 
 .title {
 	margin: 0 0 8px;
-	padding: 0 12px;
+	padding: 0 $settings-pad;
 	font-size: 12px;
 	font-weight: 400;
 	letter-spacing: 0.8px;
@@ -33,7 +33,7 @@
 	gap: 12px;
 	width: 100%;
 	min-height: 52px;
-	padding: 12px;
+	padding: $settings-pad;
 	border: none;
 	border-top: 1px solid var(--border);
 	background: none;

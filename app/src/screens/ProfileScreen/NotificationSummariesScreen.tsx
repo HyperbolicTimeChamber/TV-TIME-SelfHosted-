@@ -1,20 +1,31 @@
 import React from "react";
+import { DigestLayout, PictureStyle } from "../../enums";
+import { weekLayoutOf } from "../../utils/airingPlan";
 import { LIMITS } from "../../utils/notifyConfig";
 import { useNotifyPrefs } from "../../hooks/useNotifyPrefs";
 import { Collapse } from "../../components/AccordionArrow";
 import SettingsPage from "./SettingsPage";
-import { Detail, HourRow, NumberSlider, Section, SwitchRow, WeekdayChoice } from "./NotificationControls";
+import WeekCardPreview from "./WeekCardPreview";
+import { Choices, Detail, HourRow, NumberSlider, Section, SwitchRow, WeekdayChoice } from "./NotificationControls";
+
+/** How the weekly digest looks */
+const WEEK_CARDS = [
+	{ value: DigestLayout.DAYS, label: "Day list" },
+	{ value: DigestLayout.STRIP, label: "Poster strip" },
+];
 
 /** Settings → Notifications → Summaries & reminders: the digests, and the nudges to come back */
 export default function NotificationSummariesScreen() {
 	const { prefs, edit } = useNotifyPrefs();
+	const pictures = prefs.look.picture === PictureStyle.RICH;
+	const layout = weekLayoutOf(prefs.look);
 	return (
 		<SettingsPage title="Summaries & reminders">
 			<Section title="Summaries">
 				<SwitchRow
 					first
 					label="Weekly digest"
-					hint="What is coming up in the days ahead"
+					hint="What is coming up in the days ahead: one alert for shows, one for movies"
 					value={prefs.weeklyDigest.on}
 					onChange={(v) => edit((p) => void (p.weeklyDigest.on = v))}
 				/>
@@ -29,6 +40,15 @@ export default function NotificationSummariesScreen() {
 							unit="day"
 							onChange={(v) => edit((p) => void (p.weeklyDigest.windowDays = v))}
 						/>
+					</Detail>
+					<Detail
+						label="Card style"
+						note={pictures ? undefined : "Pictures are off for alerts, so the day list is used, without covers"}
+					>
+						{pictures ? (
+							<Choices options={WEEK_CARDS} value={layout} onChange={(v) => edit((p) => void (p.look.weekLayout = v))} />
+						) : null}
+						<WeekCardPreview layout={layout} />
 					</Detail>
 				</Collapse>
 				<SwitchRow

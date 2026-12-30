@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
-index 610d303..2cb9681 100644
+index 610d303..1dc19d6 100644
 --- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
 +++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
 @@ -24,6 +24,7 @@ import expo.modules.notifications.service.NotificationsService
@@ -22,7 +22,7 @@ index 610d303..2cb9681 100644
  
      color?.let { builder.color = it.toInt() }
      notificationContent.badgeCount?.toInt()?.let { builder.setNumber(it) }
-@@ -147,15 +151,43 @@ open class ExpoNotificationBuilder(
+@@ -147,15 +151,44 @@ open class ExpoNotificationBuilder(
        )
      )
  
@@ -50,7 +50,8 @@ index 610d303..2cb9681 100644
 +  // PATCH(watchloom): rich styles for airing alerts; false → the default BigText style
 +  private suspend fun applyWatchloomStyle(builder: NotificationCompat.Builder, content: INotificationContent): Boolean {
 +    val data = content.body ?: return false
-+    if (WatchloomAlertCards.apply(context, builder, data, content.title, content.text)) return true
++    val weekTap = { open: String -> NotificationsService.createWeekTapIntent(context, notification, open) }
++    if (WatchloomAlertCards.apply(context, builder, data, content.title, content.text, weekTap)) return true
 +    val lines = data.optString("lines", "")
 +    if (lines.isNotEmpty()) {
 +      val list = runCatching { JSONArray(lines) }.getOrNull()
@@ -69,12 +70,13 @@ index 610d303..2cb9681 100644
      val shouldVibrate = shouldVibrate()
 diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomAlertCards.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomAlertCards.kt
 new file mode 100644
-index 0000000..83cf4e0
+index 0000000..c7dcbb3
 --- /dev/null
 +++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomAlertCards.kt
-@@ -0,0 +1,327 @@
+@@ -0,0 +1,337 @@
 +package expo.modules.notifications.notifications.presentation.builders
 +
++import android.app.PendingIntent
 +import android.content.Context
 +import android.graphics.Bitmap
 +import android.graphics.BitmapFactory
@@ -111,6 +113,7 @@ index 0000000..83cf4e0
 + *    caption at its bottom left, on a dark fade
 + *  - list card (`list` rows, `listText`, `listPoster`): title and text beside the cover, then the episodes; also
 + *    what a picture card becomes when its picture can't be downloaded
++ *  - week card (`week`): the weekly digest, drawn by WatchloomWeekCard
 + *  - `bar`, under either: the season, one segment per episode (w = watched, n = new, o = the rest)
 + *
 + * Android cuts an expanded card at 256dp, button row included: the picture and the row count are kept under that.
@@ -160,8 +163,16 @@ index 0000000..83cf4e0
 +  }
 +
 +  /** Downloads what the card needs and puts it on `builder`; false → the caller's plain styles */
-+  suspend fun apply(context: Context, builder: NotificationCompat.Builder, data: JSONObject, title: String?, text: String?): Boolean {
++  suspend fun apply(
++    context: Context,
++    builder: NotificationCompat.Builder,
++    data: JSONObject,
++    title: String?,
++    text: String?,
++    weekTap: (String) -> PendingIntent? = { null },
++  ): Boolean {
 +    val card = parse(data, title, text)
++    if (WatchloomWeekCard.apply(context, builder, data, card, weekTap)) return true
 +    val pictureUrl = data.optString("bigPicture", "")
 +    if (pictureUrl.isNotEmpty()) {
 +      val (picture, logo) = coroutineScope {
@@ -179,7 +190,7 @@ index 0000000..83cf4e0
 +  }
 +
 +  /** Drawing must never cost the alert itself: out of memory or a broken image → the next simpler style */
-+  private inline fun draws(block: () -> Unit): Boolean = try {
++  internal inline fun draws(block: () -> Unit): Boolean = try {
 +    block()
 +    true
 +  } catch (e: Exception) {
@@ -188,7 +199,7 @@ index 0000000..83cf4e0
 +    false
 +  }
 +
-+  private suspend fun download(url: String): Bitmap? {
++  internal suspend fun download(url: String): Bitmap? {
 +    if (!url.startsWith("https://")) return null
 +    return withTimeoutOrNull(IMAGE_TIMEOUT_MS.toLong()) {
 +      withContext(Dispatchers.IO) {
@@ -256,14 +267,14 @@ index 0000000..83cf4e0
 +    setViews(builder, collapsed(context, card, cover, null), expanded)
 +  }
 +
-+  private fun setViews(builder: NotificationCompat.Builder, small: RemoteViews, big: RemoteViews) {
++  internal fun setViews(builder: NotificationCompat.Builder, small: RemoteViews, big: RemoteViews) {
 +    builder.setCustomContentView(small)
 +    builder.setCustomHeadsUpContentView(small)
 +    builder.setCustomBigContentView(big)
 +    builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
 +  }
 +
-+  private fun collapsed(context: Context, card: Card, cover: Bitmap?, still: Bitmap?) =
++  internal fun collapsed(context: Context, card: Card, cover: Bitmap?, still: Bitmap?) =
 +    RemoteViews(context.packageName, R.layout.watchloom_alert_collapsed).apply {
 +      setTextViewText(R.id.watchloom_title, card.title)
 +      setTextViewText(R.id.watchloom_text, card.text)
@@ -323,7 +334,7 @@ index 0000000..83cf4e0
 +
 +  // ---- bitmaps -------------------------------------------------------------------------------------
 +
-+  private fun thumb(context: Context, source: Bitmap, wDp: Float, hDp: Float, radiusDp: Float): Bitmap {
++  internal fun thumb(context: Context, source: Bitmap, wDp: Float, hDp: Float, radiusDp: Float): Bitmap {
 +    val metrics = context.resources.displayMetrics
 +    val d = metrics.density
 +    return rounded(source, max(1, (wDp * d).roundToInt()), max(1, (hDp * d).roundToInt()), radiusDp * d).apply {
@@ -402,10 +413,10 @@ index 0000000..83cf4e0
 +}
 diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomMarkFeedback.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomMarkFeedback.kt
 new file mode 100644
-index 0000000..341e9a3
+index 0000000..67bbd27
 --- /dev/null
 +++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomMarkFeedback.kt
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,103 @@
 +package expo.modules.notifications.notifications.presentation.builders
 +
 +import android.annotation.SuppressLint
@@ -441,6 +452,8 @@ index 0000000..341e9a3
 +  private fun shown(context: Context, tag: String): Notification? =
 +    (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
 +      .activeNotifications.firstOrNull { it.tag == tag && it.id == ID }?.notification
++
++  fun isShown(context: Context, tag: String) = shown(context, tag) != null
 +
 +  /** Still waiting for an answer */
 +  fun isWorking(context: Context, tag: String) = shown(context, tag)?.extras?.getBoolean(WORKING) == true
@@ -507,8 +520,392 @@ index 0000000..341e9a3
 +    }
 +  }
 +}
+diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomWeekCard.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomWeekCard.kt
+new file mode 100644
+index 0000000..dbfbdde
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomWeekCard.kt
+@@ -0,0 +1,378 @@
++package expo.modules.notifications.notifications.presentation.builders
++
++import android.app.PendingIntent
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.BitmapFactory
++import android.graphics.Canvas
++import android.graphics.Paint
++import android.graphics.PorterDuff
++import android.graphics.PorterDuffXfermode
++import android.graphics.RectF
++import android.graphics.Typeface
++import android.text.Layout
++import android.text.StaticLayout
++import android.text.TextPaint
++import android.text.TextUtils
++import android.util.TypedValue
++import android.view.View as AndroidView
++import android.widget.RemoteViews
++import androidx.core.app.NotificationCompat
++import expo.modules.notifications.R
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.async
++import kotlinx.coroutines.awaitAll
++import kotlinx.coroutines.coroutineScope
++import kotlinx.coroutines.withContext
++import org.json.JSONArray
++import org.json.JSONObject
++import java.io.File
++import kotlin.math.max
++import kotlin.math.min
++import kotlin.math.roundToInt
++
++/**
++ * PATCH(watchloom): the weekly digest's card ("Your Week Ahead"), from the JSON in `week` (app/src/utils/weekAhead.ts):
++ *
++ *  - `strip`: a column per day: its name in a capsule, its posters piled up
++ *  - `days`: a row per day, its covers fanned out
++ *
++ * A day with several titles opens when tapped: the card is drawn again with that day alone, a poster per title
++ * (`opened`). What doesn't fit is counted ("+3 more") and opens the same way; "‹" and the title lead back. The taps go
++ * through NotificationsService (WEEK_TAP_TYPE), which posts the alert again with OPEN in its data.
++ * A poster that can't be downloaded becomes a plain cover with the title on it.
++ * Same height budget as WatchloomAlertCards (256dp); malformed data → false, and the caller's plain styles
++ */
++object WatchloomWeekCard {
++  /** In the alert's data: what a tap opened, see `View`. None: the week from its start */
++  const val OPEN = "weekOpen"
++  /** Columns of the strip (WEEK_STRIP_DAYS) */
++  private const val COLUMNS = 5
++  private const val MAX_DAYS = 3
++  private const val COVERS = 3
++  /** The strip's posters, and how far each one behind another looks out: three fill a column of the narrowest phones */
++  private const val POSTER_W = 48f
++  private const val POSTER_H = 72f
++  private const val PEEK = 7f
++
++  private const val CACHE = "watchloom_week"
++  private const val CACHE_MS = 10L * 24 * 60 * 60 * 1000
++
++  /** What the card shows: the week from day `from` on, or day `day` alone (`from`: the page it was opened on) */
++  class View(val from: Int, val day: Int?) {
++    override fun toString() = if (day == null) (if (from == 0) "" else "p$from") else "d$day-$from"
++
++    companion object {
++      fun of(value: String, week: Week): View {
++        val day = Regex("""^d(\d{1,3})-(\d{1,3})$""").find(value)?.groupValues
++        val from = (day?.get(2) ?: Regex("""^p(\d{1,3})$""").find(value)?.groupValues?.get(1))?.toInt() ?: 0
++        return View(if (from < week.days.size) from else 0, day?.get(1)?.toInt()?.takeIf { it < week.days.size })
++      }
++    }
++  }
++
++  class Tile(val name: String, val poster: String, val code: String, val special: Boolean)
++
++  class Day(
++    val day: String,
++    val date: String,
++    val tiles: List<Tile>,
++    val code: String,
++    val special: Boolean,
++    val names: String,
++    val detail: String,
++    val count: Int,
++  )
++
++  class Week(val strip: Boolean, val days: List<Day>, val total: Int)
++
++  fun parse(data: JSONObject): Week? = runCatching {
++    val json = JSONObject(data.optString("week", "").ifEmpty { return null })
++    val days = json.getJSONArray("days").objects().map { day ->
++      val tiles = day.getJSONArray("tiles").objects().map {
++        Tile(it.optString("name"), it.optString("poster"), it.optString("code"), it.optBoolean("special"))
++      }
++      Day(
++        day.getString("day"),
++        day.getString("date"),
++        tiles,
++        day.optString("code"),
++        day.optBoolean("special"),
++        day.optString("names"),
++        day.optString("detail"),
++        max(day.optInt("count"), tiles.size),
++      )
++    }.filter { it.tiles.isNotEmpty() }
++    if (days.isEmpty()) null else Week(json.optString("layout") != "days", days, json.optInt("total"))
++  }.getOrNull()
++
++  private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
++
++  /** `tap`: the intent that opens a `View` (as text) */
++  suspend fun apply(
++    context: Context,
++    builder: NotificationCompat.Builder,
++    data: JSONObject,
++    card: WatchloomAlertCards.Card,
++    tap: (String) -> PendingIntent?,
++  ): Boolean {
++    val week = parse(data) ?: return false
++    val view = View.of(data.optString(OPEN, ""), week)
++    val urls = (covers(week) + shown(context, week, view)).map { it.poster }.filter { it.isNotEmpty() }.distinct()
++    val posters = coroutineScope { urls.map { url -> async { url to poster(context, url) } }.awaitAll() }.toMap()
++    // Drawn again after a tap: no sound
++    if (data.has(OPEN)) builder.setOnlyAlertOnce(true)
++    return WatchloomAlertCards.draws { draw(context, builder, card, week, posters, view, tap) }
++  }
++
++  /** Posters are kept for the taps: each one draws the card anew, often in a new process */
++  private suspend fun poster(context: Context, url: String): Bitmap? {
++    val dir = File(context.cacheDir, CACHE)
++    val file = File(dir, url.substringAfterLast('/').filter { it.isLetterOrDigit() || it == '.' })
++    withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() }?.let { return it }
++    val poster = WatchloomAlertCards.download(url) ?: return null
++    withContext(Dispatchers.IO) {
++      runCatching {
++        dir.mkdirs()
++        dir.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - CACHE_MS }?.forEach { it.delete() }
++        // Written aside first: a half-written poster would stay
++        val part = File.createTempFile("poster", null, dir)
++        part.outputStream().use { poster.compress(Bitmap.CompressFormat.JPEG, 90, it) }
++        part.renameTo(file)
++      }
++    }
++    return poster
++  }
++
++  /** The folded alert's covers: always the week's first ones */
++  private fun covers(week: Week) = week.days.flatMap { it.tiles.take(COVERS) }.distinctBy { it.poster }.take(COVERS)
++
++  private fun page(context: Context, week: Week, from: Int): List<Day> {
++    val left = week.days.drop(from)
++    if (week.strip) return left.take(if (left.size > COLUMNS) COLUMNS - 1 else COLUMNS)
++    val scale = fontScale(context)
++    return left.take(if (scale >= 1.5f) 1 else if (scale > 1.15f) 2 else MAX_DAYS)
++  }
++
++  private fun shown(context: Context, week: Week, view: View) =
++    view.day?.let { week.days[it].tiles } ?: page(context, week, view.from).flatMap { it.tiles.take(COVERS) }
++
++  fun draw(
++    context: Context,
++    builder: NotificationCompat.Builder,
++    card: WatchloomAlertCards.Card,
++    week: Week,
++    posters: Map<String, Bitmap?>,
++    view: View = View(0, null),
++    tap: (String) -> PendingIntent? = { null },
++  ) {
++    val covers = covers(week).mapNotNull { posters[it.poster] }
++    val fan = if (covers.isEmpty()) null else fan(context, covers, 32f, 48f)
++    val expanded = when {
++      view.day != null -> opened(context, week.days[view.day], posters)
++      week.strip -> strip(context, card, week, posters, view.from, tap)
++      else -> dayList(context, card, week, posters, view.from, tap)
++    }
++    if (view.day != null) back(expanded, tap(View(view.from, null).toString()))
++    else if (view.from > 0) back(expanded, tap(""))
++    WatchloomAlertCards.setViews(builder, WatchloomAlertCards.collapsed(context, card, fan, null), expanded)
++  }
++
++  /** "‹" before the title; both lead back */
++  private fun back(views: RemoteViews, intent: PendingIntent?) {
++    views.setViewVisibility(R.id.watchloom_week_back, AndroidView.VISIBLE)
++    if (intent == null) return
++    views.setOnClickPendingIntent(R.id.watchloom_week_back, intent)
++    views.setOnClickPendingIntent(R.id.watchloom_title, intent)
++  }
++
++  // ---- poster strip --------------------------------------------------------------------------------
++
++  private fun strip(
++    context: Context,
++    card: WatchloomAlertCards.Card,
++    week: Week,
++    posters: Map<String, Bitmap?>,
++    from: Int,
++    tap: (String) -> PendingIntent?,
++  ) = frame(context, card.title, card.text).apply {
++    val days = page(context, week, from)
++    val more = left(week, from + days.size)
++    days.forEachIndexed { i, day ->
++      val covers = day.tiles.take(COVERS).map { posters[it.poster] ?: cover(it.name, 13f) }
++      val column = column(context, pile(context, covers), day.names, day.code, day.special)
++      label(context, column, day.day, from + i == 0)
++      if (day.count > 1) tap(View(from, from + i).toString())?.let { column.setOnClickPendingIntent(R.id.watchloom_week_column, it) }
++      addView(R.id.watchloom_week, column)
++    }
++    if (more > 0 && days.size < COLUMNS) {
++      val rest = column(context, pile(context, listOf(cover("+$more", 30f))), "$more more", "", false)
++      label(context, rest, "Later", false)
++      // Days beyond the ones sent can be counted, not opened
++      if (from + days.size < week.days.size) tap(View(from + days.size, null).toString())?.let { rest.setOnClickPendingIntent(R.id.watchloom_week_column, it) }
++      addView(R.id.watchloom_week, rest)
++    }
++  }
++
++  /** One day alone: a poster per title, with its name and episode */
++  private fun opened(context: Context, day: Day, posters: Map<String, Bitmap?>) =
++    frame(context, "${day.day} ${day.date}", day.detail).apply {
++      val tiles = day.tiles.take(if (day.count > COLUMNS) COLUMNS - 1 else COLUMNS)
++      for (tile in tiles) {
++        val poster = posters[tile.poster] ?: cover(tile.name, 13f)
++        val column = column(context, pile(context, listOf(poster)), tile.name, tile.code, tile.special)
++        column.setViewVisibility(R.id.watchloom_week_day, AndroidView.GONE)
++        column.setViewVisibility(R.id.watchloom_row_name, AndroidView.VISIBLE)
++        column.setTextViewText(R.id.watchloom_row_name, tile.name)
++        column.setTextViewTextSize(R.id.watchloom_row_name, TypedValue.COMPLEX_UNIT_DIP, smallText(context))
++        addView(R.id.watchloom_week, column)
++      }
++      val more = day.count - tiles.size
++      if (more > 0) {
++        val rest = column(context, pile(context, listOf(cover("+$more", 30f))), "$more more", "", false)
++        rest.setViewVisibility(R.id.watchloom_week_day, AndroidView.GONE)
++        addView(R.id.watchloom_week, rest)
++      }
++    }
++
++  private fun frame(context: Context, title: String, text: String) =
++    RemoteViews(context.packageName, R.layout.watchloom_week_strip).apply {
++      setTextViewText(R.id.watchloom_title, title)
++      setTextViewText(R.id.watchloom_text, text)
++      // Large system text: the posters need the room more than the count does
++      setViewVisibility(R.id.watchloom_text, if (fontScale(context) > 1.15f) AndroidView.GONE else AndroidView.VISIBLE)
++      removeAllViews(R.id.watchloom_week)
++    }
++
++  private fun column(context: Context, posters: Bitmap, words: String, code: String, special: Boolean) =
++    RemoteViews(context.packageName, R.layout.watchloom_week_column).apply {
++      setImageViewBitmap(R.id.watchloom_week_poster, posters)
++      setContentDescription(R.id.watchloom_week_poster, words)
++      setTextViewText(R.id.watchloom_week_code, code)
++      setTextViewTextSize(R.id.watchloom_week_code, TypedValue.COMPLEX_UNIT_DIP, smallText(context))
++      if (special) setTextColor(R.id.watchloom_week_code, context.getColor(R.color.watchloom_week_special))
++    }
++
++  private fun label(context: Context, column: RemoteViews, name: String, first: Boolean) {
++    column.setTextViewText(R.id.watchloom_week_day, name)
++    column.setTextViewTextSize(R.id.watchloom_week_day, TypedValue.COMPLEX_UNIT_DIP, smallText(context))
++    if (first) {
++      column.setInt(R.id.watchloom_week_day, "setBackgroundResource", R.drawable.watchloom_week_day_first)
++      column.setTextColor(R.id.watchloom_week_day, 0xFFFFFFFF.toInt())
++    }
++  }
++
++  // ---- day list ------------------------------------------------------------------------------------
++
++  private fun dayList(
++    context: Context,
++    card: WatchloomAlertCards.Card,
++    week: Week,
++    posters: Map<String, Bitmap?>,
++    from: Int,
++    tap: (String) -> PendingIntent?,
++  ) = RemoteViews(context.packageName, R.layout.watchloom_week_days).apply {
++    val days = page(context, week, from)
++    val more = left(week, from + days.size)
++    setTextViewText(R.id.watchloom_title, card.title)
++    setTextViewText(R.id.watchloom_week_more, "+$more more")
++    setViewVisibility(R.id.watchloom_week_more, if (more > 0) AndroidView.VISIBLE else AndroidView.GONE)
++    if (from + days.size < week.days.size) {
++      tap(View(from + days.size, null).toString())?.let { setOnClickPendingIntent(R.id.watchloom_week_more, it) }
++    }
++    // One place for the covers in every row, as wide as the widest fan: the names line up
++    val widest = days.maxOf { day -> day.tiles.take(COVERS).count { posters[it.poster] != null } }
++    removeAllViews(R.id.watchloom_week)
++    days.forEachIndexed { i, day ->
++      addView(
++        R.id.watchloom_week,
++        RemoteViews(context.packageName, R.layout.watchloom_week_day_row).apply {
++          setTextViewText(R.id.watchloom_week_day, day.day)
++          setTextViewText(R.id.watchloom_week_date, day.date)
++          setTextViewText(R.id.watchloom_row_name, day.names)
++          setTextViewText(R.id.watchloom_row_detail, day.detail)
++          val covers = day.tiles.take(COVERS).mapNotNull { posters[it.poster] }
++          setViewVisibility(R.id.watchloom_thumb, if (widest == 0) AndroidView.GONE else AndroidView.VISIBLE)
++          if (widest > 0) setImageViewBitmap(R.id.watchloom_thumb, fan(context, covers, 26f, 39f, widest))
++          if (day.count > 1) tap(View(from, from + i).toString())?.let { setOnClickPendingIntent(R.id.watchloom_week_row, it) }
++        },
++      )
++    }
++  }
++
++  /** Titles out from day `index` on */
++  private fun left(week: Week, index: Int) = week.total - week.days.take(index).sumOf { it.count }
++
++  // ---- bitmaps -------------------------------------------------------------------------------------
++
++  private fun fontScale(context: Context) = context.resources.configuration.fontScale
++
++  /** Words in a column (dp): with large system text they stop growing at what fits ("4 episodes") */
++  private fun smallText(context: Context) = 11f * min(fontScale(context), 1.15f)
++
++  /** Covers one behind the other, the first in front, each cut clear of the one before it. `places`: room for this many */
++  private fun fan(context: Context, covers: List<Bitmap>, wDp: Float, hDp: Float, places: Int = covers.size): Bitmap {
++    val d = context.resources.displayMetrics.density
++    val step = wDp * 0.42f * d
++    val w = wDp * d
++    val h = hDp * d
++    val radius = 5f * d
++    val out = Bitmap.createBitmap((w + step * (places - 1)).roundToInt(), h.roundToInt(), Bitmap.Config.ARGB_8888)
++    out.density = context.resources.displayMetrics.densityDpi
++    val canvas = Canvas(out)
++    val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
++    for (i in covers.indices.reversed()) {
++      val left = i * step
++      if (i < covers.lastIndex) canvas.drawRoundRect(RectF(left, 0f, left + w + 2 * d, h), radius, radius, clear)
++      // Drawn by pixels: canvas and cover have the screen's density
++      canvas.drawBitmap(WatchloomAlertCards.thumb(context, covers[i], wDp, hDp, 5f), left, 0f, null)
++    }
++    return out
++  }
++
++  /** A day's posters as a pile: the first in front, the others looking out at its right, each a little lower than the last */
++  private fun pile(context: Context, covers: List<Bitmap>): Bitmap {
++    val d = context.resources.displayMetrics.density
++    val radius = 7f * d
++    val out = Bitmap.createBitmap(((POSTER_W + PEEK * (covers.size - 1)) * d).roundToInt(), (POSTER_H * d).roundToInt(), Bitmap.Config.ARGB_8888)
++    out.density = context.resources.displayMetrics.densityDpi
++    val canvas = Canvas(out)
++    val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
++    for (i in covers.indices.reversed()) {
++      val inset = i * 5f
++      val left = i * PEEK * d
++      val card = WatchloomAlertCards.thumb(context, covers[i], POSTER_W, POSTER_H - inset * 2, 7f)
++      val top = (out.height - card.height) / 2f
++      // A thin gap between it and the one behind
++      if (i < covers.lastIndex) {
++        val gap = 1.5f * d
++        canvas.drawRoundRect(RectF(left, top - gap, left + card.width + gap, top + card.height + gap), radius + gap, radius + gap, clear)
++      }
++      canvas.drawBitmap(card, left, top, null)
++    }
++    return out
++  }
++
++  /** A plain cover with words on it: no poster, or "+N" */
++  private fun cover(words: String, size: Float): Bitmap {
++    val w = 168
++    val h = 252
++    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
++    val canvas = Canvas(out)
++    canvas.drawColor(0xFF3A3B41.toInt())
++    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
++      color = 0xFFFFFFFF.toInt()
++      textSize = size * w / 56f * 0.8f
++      typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
++    }
++    val pad = 12
++    val layout = StaticLayout.Builder.obtain(words, 0, words.length, paint, w - pad * 2)
++      .setAlignment(Layout.Alignment.ALIGN_CENTER)
++      .setMaxLines(4)
++      .setEllipsize(TextUtils.TruncateAt.END)
++      .build()
++    canvas.translate(pad.toFloat(), (h - layout.height) / 2f)
++    layout.draw(canvas)
++    return out
++  }
++}
 diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationsService.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationsService.kt
-index 74554be..9d57ebf 100644
+index 74554be..c83ac44 100644
 --- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationsService.kt
 +++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationsService.kt
 @@ -1,5 +1,6 @@
@@ -518,34 +915,59 @@ index 74554be..9d57ebf 100644
  import android.app.PendingIntent
  import android.content.BroadcastReceiver
  import android.content.ComponentName
-@@ -14,6 +15,8 @@ import expo.modules.core.interfaces.DoNotStrip
+@@ -14,6 +15,9 @@ import expo.modules.core.interfaces.DoNotStrip
  import expo.modules.notifications.BuildConfig
  import expo.modules.notifications.notifications.model.NotificationBehaviorRecord
  import expo.modules.notifications.notifications.model.*
 +import expo.modules.notifications.notifications.presentation.builders.ExpoNotificationBuilder
 +import expo.modules.notifications.notifications.presentation.builders.WatchloomMarkFeedback
++import expo.modules.notifications.notifications.presentation.builders.WatchloomWeekCard
  import expo.modules.notifications.service.delegates.ExpoCategoriesDelegate
  import expo.modules.notifications.service.delegates.ExpoHandlingDelegate
  import expo.modules.notifications.service.delegates.ExpoPresentationDelegate
-@@ -56,6 +59,8 @@ open class NotificationsService : BroadcastReceiver() {
+@@ -56,6 +60,10 @@ open class NotificationsService : BroadcastReceiver() {
      private const val GET_SCHEDULED_TYPE = "getScheduled"
      private const val REMOVE_SELECTED_TYPE = "removeSelected"
      private const val REMOVE_ALL_TYPE = "removeAll"
 +    // PATCH(watchloom)
 +    private const val MARK_EXPIRED_TYPE = "watchloomMarkExpired"
++    private const val WEEK_TAP_TYPE = "watchloomWeekTap"
++    private const val WEEK_OPEN_KEY = "watchloomWeekOpen"
  
      // Messages parts
      const val SUCCESS_CODE = 0
-@@ -686,6 +691,8 @@ open class NotificationsService : BroadcastReceiver() {
+@@ -439,6 +447,19 @@ open class NotificationsService : BroadcastReceiver() {
+       )
+     }
+ 
++    // PATCH(watchloom): a tap inside the weekly card, `open` = what it shows then (WatchloomWeekCard.View)
++    fun createWeekTapIntent(context: Context, notification: Notification, open: String): PendingIntent? {
++      val bytes = marshalObject(notification) ?: return null
++      val uri = getUriBuilder().appendPath(notification.notificationRequest.identifier).appendPath("week").appendPath("open-$open").build()
++      val intent = Intent(NOTIFICATION_EVENT_ACTION, uri).apply {
++        findDesignatedBroadcastReceiver(context, this)?.let { component = ComponentName(it.packageName, it.name) }
++        putExtra(EVENT_TYPE_KEY, WEEK_TAP_TYPE)
++        putExtra(WEEK_OPEN_KEY, open)
++        putExtra(NOTIFICATION_BYTES_KEY, bytes)
++      }
++      return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
++    }
++
+     /**
+      * Creates and returns a pending intent that will trigger [NotificationsService]'s "response received"
+      * event.
+@@ -686,6 +707,10 @@ open class NotificationsService : BroadcastReceiver() {
  
            TRIGGER_TYPE -> onNotificationTriggered(context, intent)
  
 +          MARK_EXPIRED_TYPE -> onMarkExpired(context, intent)
 +
++          WEEK_TAP_TYPE -> onWeekTap(context, intent)
++
            else -> throw IllegalArgumentException("Received event of unrecognized type: $eventType. Ignoring.")
          }
  
-@@ -744,9 +751,42 @@ open class NotificationsService : BroadcastReceiver() {
+@@ -744,9 +769,51 @@ open class NotificationsService : BroadcastReceiver() {
  
    open fun onReceiveNotificationResponse(context: Context, intent: Intent) {
      val response = getNotificationResponseFromBroadcastIntent(intent)
@@ -585,9 +1007,42 @@ index 74554be..9d57ebf 100644
 +    }
 +  }
 +
++  // PATCH(watchloom): the weekly card drawn again, with the tapped day or page open
++  private fun onWeekTap(context: Context, intent: Intent) {
++    val notification = unmarshalObject(Notification.CREATOR, intent.getByteArrayExtra(NOTIFICATION_BYTES_KEY)) ?: return
++    // Swiped away meanwhile: it stays away
++    if (!WatchloomMarkFeedback.isShown(context, notification.notificationRequest.identifier)) return
++    notification.notificationRequest.content.body?.put(WatchloomWeekCard.OPEN, intent.getStringExtra(WEEK_OPEN_KEY).orEmpty()) ?: return
++    getPresentationDelegate(context).presentNotification(notification, null)
++  }
++
    open fun onNotificationsDropped(context: Context, intent: Intent) =
      getHandlingDelegate(context).handleNotificationsDropped()
  
+diff --git a/node_modules/expo-notifications/android/src/main/res/drawable/watchloom_week_day.xml b/node_modules/expo-notifications/android/src/main/res/drawable/watchloom_week_day.xml
+new file mode 100644
+index 0000000..4a21626
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/drawable/watchloom_week_day.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): the capsule behind a day of the poster strip -->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <solid android:color="@color/watchloom_week_day" />
++    <corners android:radius="9dp" />
++</shape>
+diff --git a/node_modules/expo-notifications/android/src/main/res/drawable/watchloom_week_day_first.xml b/node_modules/expo-notifications/android/src/main/res/drawable/watchloom_week_day_first.xml
+new file mode 100644
+index 0000000..fc04115
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/drawable/watchloom_week_day_first.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): the capsule behind the first day of the poster strip -->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <solid android:color="@color/watchloom_bar_new" />
++    <corners android:radius="9dp" />
++</shape>
 diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_collapsed.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_alert_collapsed.xml
 new file mode 100644
 index 0000000..657d9aa
@@ -816,29 +1271,282 @@ index 0000000..a8e84d2
 +        android:alpha="0.7"
 +        android:maxLines="1" />
 +</LinearLayout>
+diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_column.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_column.xml
+new file mode 100644
+index 0000000..0bbca43
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_column.xml
+@@ -0,0 +1,54 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): one day of the poster strip: its name, its posters piled up, what is out -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/watchloom_week_column"
++    android:layout_width="0dp"
++    android:layout_height="wrap_content"
++    android:layout_weight="1"
++    android:orientation="vertical">
++
++    <TextView
++        android:id="@+id/watchloom_week_day"
++        style="@style/TextAppearance.Compat.Notification"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="2dp"
++        android:layout_marginEnd="2dp"
++        android:background="@drawable/watchloom_week_day"
++        android:gravity="center"
++        android:maxLines="1"
++        android:textSize="11sp"
++        android:textStyle="bold" />
++
++    <ImageView
++        android:id="@+id/watchloom_week_poster"
++        android:layout_width="match_parent"
++        android:layout_height="72dp"
++        android:layout_marginTop="6dp"
++        android:scaleType="fitCenter" />
++
++    <TextView
++        android:id="@+id/watchloom_row_name"
++        style="@style/TextAppearance.Compat.Notification.Title"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="2dp"
++        android:layout_marginTop="2dp"
++        android:layout_marginEnd="2dp"
++        android:ellipsize="end"
++        android:gravity="center"
++        android:maxLines="1"
++        android:textSize="11sp"
++        android:visibility="gone" />
++
++    <TextView
++        android:id="@+id/watchloom_week_code"
++        style="@style/TextAppearance.Compat.Notification"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="2dp"
++        android:ellipsize="end"
++        android:gravity="center"
++        android:maxLines="1"
++        android:textSize="11sp" />
++</LinearLayout>
+diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_day_row.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_day_row.xml
+new file mode 100644
+index 0000000..a70324f
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_day_row.xml
+@@ -0,0 +1,71 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): one day of the day list -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/watchloom_week_row"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:layout_marginTop="8dp"
++    android:gravity="center_vertical"
++    android:orientation="horizontal">
++
++    <LinearLayout
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:gravity="center_horizontal"
++        android:minWidth="32dp"
++        android:orientation="vertical">
++
++        <TextView
++            android:id="@+id/watchloom_week_day"
++            style="@style/TextAppearance.Compat.Notification"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:includeFontPadding="false"
++            android:maxLines="1"
++            android:textAllCaps="true"
++            android:textColor="@color/watchloom_week_special"
++            android:textSize="10sp"
++            android:textStyle="bold" />
++
++        <TextView
++            android:id="@+id/watchloom_week_date"
++            style="@style/TextAppearance.Compat.Notification.Title"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:includeFontPadding="false"
++            android:maxLines="1"
++            android:textSize="18sp" />
++    </LinearLayout>
++
++    <ImageView
++        android:id="@+id/watchloom_thumb"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="10dp"
++        android:importantForAccessibility="no" />
++
++    <LinearLayout
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="12dp"
++        android:layout_weight="1"
++        android:orientation="vertical">
++
++        <TextView
++            android:id="@+id/watchloom_row_name"
++            style="@style/TextAppearance.Compat.Notification.Title"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:ellipsize="end"
++            android:maxLines="1" />
++
++        <TextView
++            android:id="@+id/watchloom_row_detail"
++            style="@style/TextAppearance.Compat.Notification"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:ellipsize="end"
++            android:maxLines="1"
++            android:textSize="13sp" />
++    </LinearLayout>
++</LinearLayout>
+diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_days.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_days.xml
+new file mode 100644
+index 0000000..a5ab7b5
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_days.xml
+@@ -0,0 +1,48 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): weekly digest as a day list -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:orientation="vertical">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="horizontal">
++
++        <TextView
++            android:id="@+id/watchloom_week_back"
++            style="@style/TextAppearance.Compat.Notification.Title"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:contentDescription="Back"
++            android:maxLines="1"
++            android:paddingEnd="10dp"
++            android:text="‹"
++            android:visibility="gone" />
++
++        <TextView
++            android:id="@+id/watchloom_title"
++            style="@style/TextAppearance.Compat.Notification.Title"
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:ellipsize="end"
++            android:maxLines="1" />
++
++        <TextView
++            android:id="@+id/watchloom_week_more"
++            style="@style/TextAppearance.Compat.Notification"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:paddingStart="20dp"
++            android:alpha="0.7"
++            android:maxLines="1" />
++    </LinearLayout>
++
++    <LinearLayout
++        android:id="@+id/watchloom_week"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical" />
++</LinearLayout>
+diff --git a/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_strip.xml b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_strip.xml
+new file mode 100644
+index 0000000..91a27ab
+--- /dev/null
++++ b/node_modules/expo-notifications/android/src/main/res/layout/watchloom_week_strip.xml
+@@ -0,0 +1,50 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- PATCH(watchloom): weekly digest as a poster strip: five columns, a day each -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:orientation="vertical">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="horizontal">
++
++        <TextView
++            android:id="@+id/watchloom_week_back"
++            style="@style/TextAppearance.Compat.Notification.Title"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:contentDescription="Back"
++            android:maxLines="1"
++            android:paddingEnd="10dp"
++            android:text="‹"
++            android:visibility="gone" />
++
++        <TextView
++            android:id="@+id/watchloom_title"
++            style="@style/TextAppearance.Compat.Notification.Title"
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:ellipsize="end"
++            android:maxLines="1" />
++    </LinearLayout>
++
++    <TextView
++        android:id="@+id/watchloom_text"
++        style="@style/TextAppearance.Compat.Notification"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:ellipsize="end"
++        android:maxLines="1" />
++
++    <LinearLayout
++        android:id="@+id/watchloom_week"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="6dp"
++        android:baselineAligned="false"
++        android:orientation="horizontal"
++        android:weightSum="5" />
++</LinearLayout>
 diff --git a/node_modules/expo-notifications/android/src/main/res/values-night/watchloom_colors.xml b/node_modules/expo-notifications/android/src/main/res/values-night/watchloom_colors.xml
 new file mode 100644
-index 0000000..f2a88f4
+index 0000000..ec65e2a
 --- /dev/null
 +++ b/node_modules/expo-notifications/android/src/main/res/values-night/watchloom_colors.xml
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,10 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- PATCH(watchloom): season bar on the dark card -->
 +<resources>
 +  <color name="watchloom_bar_watched">#FFFFFF</color>
 +  <color name="watchloom_bar_new">#E50914</color>
 +  <color name="watchloom_bar_rest">#4A4A4F</color>
++  <!-- Weekly digest: a day's capsule; premieres, finales and day names -->
++  <color name="watchloom_week_day">#26FFFFFF</color>
++  <color name="watchloom_week_special">#FF6B70</color>
 +</resources>
 diff --git a/node_modules/expo-notifications/android/src/main/res/values/watchloom_colors.xml b/node_modules/expo-notifications/android/src/main/res/values/watchloom_colors.xml
 new file mode 100644
-index 0000000..17b9afb
+index 0000000..6695147
 --- /dev/null
 +++ b/node_modules/expo-notifications/android/src/main/res/values/watchloom_colors.xml
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,10 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- PATCH(watchloom): season bar (alerts sit on the system's light or dark card) -->
 +<resources>
 +  <color name="watchloom_bar_watched">#111114</color>
 +  <color name="watchloom_bar_new">#E50914</color>
 +  <color name="watchloom_bar_rest">#D4D4DB</color>
++  <!-- Weekly digest: a day's capsule; premieres, finales and day names -->
++  <color name="watchloom_week_day">#14000000</color>
++  <color name="watchloom_week_special">#C40812</color>
 +</resources>

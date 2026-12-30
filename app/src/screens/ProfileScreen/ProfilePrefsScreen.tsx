@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, spacing, typography, themedStyles } from "../../theme";
+import { SETTINGS_PAD, colors, spacing, typography, themedStyles } from "../../theme";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
 import SettingsScroll from "./SettingsScroll";
 import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN } from "../../enums";
@@ -90,8 +90,7 @@ const styles = themedStyles(() =>
 			flexDirection: "row",
 			alignItems: "center",
 			gap: spacing.md,
-			paddingVertical: spacing.md,
-			paddingHorizontal: spacing.md,
+			padding: SETTINGS_PAD,
 		},
 		rowTextWrap: { flex: 1 },
 		rowText: { ...typography.subtitle, fontSize: 15, color: colors.text },

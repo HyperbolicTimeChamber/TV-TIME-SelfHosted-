@@ -3,6 +3,7 @@ import {
 	ALERT_ID,
 	ALERT_LIST_ROWS,
 	AlertType,
+	DigestLayout,
 	EpisodeScope,
 	MediaType,
 	PictureStyle,
@@ -21,6 +22,7 @@ import {
 	type NotifyPrefs,
 } from "./notifyConfig";
 import { dayLabel } from "./dayLabel";
+import { weekAhead, type WeekCard, type WeekEntry } from "./weekAhead";
 import { localDateStr } from "./todayStr";
 
 export { anyAlertOn, DEFAULT_NOTIFY_PREFS, parseNotifyPrefs, type NotifyPrefs } from "./notifyConfig";
@@ -100,6 +102,8 @@ export interface PlannedAlert {
 	image?: AlertImage;
 	/** List card: title and text beside the cover, then the episode rows */
 	list?: AlertList;
+	/** The weekly digest's card */
+	week?: WeekCard;
 	/** The season at a glance, one SEASON_BAR letter per episode */
 	bar?: string;
 	/** What the alert's "Mark watched" button marks; none → no button */
@@ -693,6 +697,42 @@ function namesOn(episodes: AirEpisode[], movies: PlanTitle[], from: string, to: 
 	return [...names];
 }
 
+/** What is out on the local days `from`-`to`, for the weekly digest. Without pictures no posters: the day list then */
+function weekEntries(episodes: AirEpisode[], movies: PlanTitle[], from: string, to: string, prefs: NotifyPrefs): WeekEntry[] {
+	const rich = prefs.look.picture === PictureStyle.RICH;
+	const poster = (path?: string | null) => (rich && path ? { posterPath: path } : {});
+	const inside = (date: string) => date >= from && date <= to;
+	return [
+		...episodes
+			.filter((ep) => inside(localDateStr(new Date(ep.at))))
+			.map((ep) => ({
+				docId: ep.docId,
+				title: ep.show,
+				at: ep.at,
+				timed: ep.timed,
+				season: ep.season,
+				episode: ep.episode,
+				last: ep.last,
+				...poster(ep.posterPath),
+			})),
+		...movies.flatMap((m) =>
+			m.releaseDate && DATE_RE.test(m.releaseDate) && inside(m.releaseDate)
+				? [{ docId: m.docId, title: m.title, at: localAt(m.releaseDate, prefs.timing.defaultHour), timed: false, ...poster(m.posterPath) }]
+				: [],
+		),
+	];
+}
+
+/** The weekly digest's two alerts. The shows' keeps the id the single one had */
+export const DIGEST_KINDS = [
+	{ key: "", title: "Your Week Ahead: Shows", mine: (e: WeekEntry) => e.season != null },
+	{ key: "movies-", title: "Your Week Ahead: Movies", mine: (e: WeekEntry) => e.season == null },
+];
+
+/** The card's look: posters need pictures */
+export const weekLayoutOf = (look: NotifyPrefs["look"]) =>
+	look.picture === PictureStyle.RICH ? look.weekLayout : DigestLayout.DAYS;
+
 function digestAlerts(
 	episodes: AirEpisode[],
 	movies: PlanTitle[],
@@ -712,13 +752,19 @@ function digestAlerts(
 				// The days after the digest day (that day itself is excluded)
 				const from = localDateStr(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1));
 				const to = localDateStr(new Date(day.getFullYear(), day.getMonth(), day.getDate() + weekly.windowDays));
-				const names = namesOn(episodes, movies, from, to);
-				if (names.length > 0) {
+				const entries = weekEntries(episodes, movies, from, to, prefs);
+				// Shows and movies each on a card of their own; a kind with nothing out has none
+				for (const { key, title, mine } of DIGEST_KINDS) {
+					const own = entries.filter(mine);
+					if (own.length === 0) continue;
+					const week = weekAhead(own, weekLayoutOf(prefs.look), fireAt);
 					out.push({
-						id: `${ALERT_ID.DIGEST}${date}`,
+						id: `${ALERT_ID.DIGEST}${key}${date}`,
 						fireAt,
-						title: "Your Week Ahead",
-						body: nameList(names),
+						title,
+						body: week.body,
+						lines: capLines(week.lines, prefs.grouping.maxRows),
+						week: week.card,
 						type: AlertType.DIGEST,
 					});
 				}

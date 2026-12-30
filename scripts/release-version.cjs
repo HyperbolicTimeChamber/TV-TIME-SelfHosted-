@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Release version policy: staging's app version is always one patch above main's.
 //   main:    node scripts/release-version.cjs main --before <sha> [--flag minor|major]
-//   staging: node scripts/release-version.cjs staging --main <version> [--dir <path>]
+//   staging: node scripts/release-version.cjs staging --main <version> [--dir <path>] [--build <staging's build before the merge>]
 // Version strings only; build numbers (versionCode / buildNumber) climb separately per branch.
 const fs = require('fs');
 const path = require('path');
@@ -92,6 +92,8 @@ function cli(argv) {
     const cur = readApp(fs.readFileSync(path.join(dir, 'app/app.json'), 'utf8'));
     const version = nextStagingVersion({ main: opt.main, staging: cur.version });
     setVersions(dir, version);
+    // Main's build number comes in with the merge and is lower: phones on staging would refuse the next build
+    if (opt.build) setBuild(dir, Math.max(Number(opt.build) || 0, cur.code, cur.ios));
     console.log(version);
   } else {
     throw new Error('usage: release-version.cjs main --before <sha> [--flag minor|major] | staging --main <v> [--dir <path>]');

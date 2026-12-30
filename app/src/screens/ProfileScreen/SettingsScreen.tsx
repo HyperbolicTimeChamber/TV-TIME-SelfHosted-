@@ -14,7 +14,7 @@ import { getCrashlytics, recordError } from "@react-native-firebase/crashlytics"
 import { getAuth, sendPasswordResetEmail } from "@react-native-firebase/auth";
 import { useAuthStore } from "../../stores";
 import { foregroundCall } from "../../services/callQueue";
-import { SETTINGS_RADIUS, colors, spacing, typography, themedStyles, themeSummary } from "../../theme";
+import { SETTINGS_PAD, SETTINGS_RADIUS, colors, spacing, typography, themedStyles, themeSummary } from "../../theme";
 import SwipeBackView, { useSwipeBackPop } from "../../components/SwipeBackView";
 import { CircleBackButton, CIRCLE_BUTTON_SIZE } from "../../components/CircleButton";
 import { ConfirmModal } from "../../components";
@@ -642,7 +642,7 @@ const styles = themedStyles(() => StyleSheet.create({
 	page: { flex: 1 },
 	// Pushed to the bottom of the page by its auto top margin
 	credit: { marginTop: "auto", paddingTop: spacing.xl },
-	updateStatus: { ...typography.caption, padding: spacing.md },
+	updateStatus: { ...typography.caption, padding: SETTINGS_PAD },
 	version: { ...typography.caption, color: colors.textMuted, textAlign: "center", marginTop: spacing.md },
 	headerRow: {
 		flexDirection: "row",

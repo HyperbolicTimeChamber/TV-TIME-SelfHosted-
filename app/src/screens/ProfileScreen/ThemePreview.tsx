@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { SETTINGS_RADIUS, colors, spacing, themedStyles, typography } from "../../theme";
+import { SETTINGS_PAD, SETTINGS_RADIUS, colors, spacing, themedStyles, typography } from "../../theme";
 
 /** Settings -> Appearance: a small watch list drawn with the theme and accent in use */
 export default function ThemePreview() {
@@ -38,7 +38,7 @@ export default function ThemePreview() {
 const styles = themedStyles(() =>
 	StyleSheet.create({
 		page: {
-			padding: spacing.md,
+			padding: SETTINGS_PAD,
 			gap: spacing.md,
 			borderRadius: SETTINGS_RADIUS,
 			borderWidth: 1,
