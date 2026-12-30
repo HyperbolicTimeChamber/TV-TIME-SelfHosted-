@@ -1,7 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import type { PersistQueryClientOptions } from "@tanstack/react-query-persist-client";
-import { QueryKey } from "@app/enums";
+import { QueryKey, UPCOMING_CACHE_MS } from "@app/enums";
+import { trimUpcoming } from "@app/utils/upcomingReleases";
 
 // Same caching strategy as the mobile app (app/App.tsx)
 export const queryClient = new QueryClient({
@@ -23,18 +24,31 @@ export const queryClient = new QueryClient({
 // server before it could open
 queryClient.setQueryDefaults([QueryKey.WATCHED_EPISODES], { gcTime: Infinity });
 
+// A saved Upcoming list is restored before anything reads it: the default 5 min would drop it
+queryClient.setQueryDefaults([QueryKey.UPCOMING_RELEASES], { gcTime: UPCOMING_CACHE_MS });
+
 const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
 // Trending too: the Search page has something to show offline (cold start without a network)
-const PERSIST_PREFIXES: string[] = ["upcomingEpisodes", "catalog", QueryKey.TRENDING];
+const PERSIST_PREFIXES: string[] = [
+	"upcomingEpisodes",
+	"catalog",
+	QueryKey.TRENDING,
+	QueryKey.UPCOMING_RELEASES,
+];
 
 export const persistOptions: Omit<PersistQueryClientOptions, "queryClient"> = {
 	persister: createSyncStoragePersister({
 		storage: window.localStorage,
 		key: "tv-time-cache",
+		serialize: (client) => JSON.stringify(trimUpcoming(client)),
 	}),
 	maxAge: ONE_WEEK,
 	dehydrateOptions: {
-		shouldDehydrateQuery: (q) =>
-			PERSIST_PREFIXES.includes(q.queryKey[0] as string) && q.state.status === "success",
+		shouldDehydrateQuery: (q) => {
+			const key = q.queryKey[0] as string;
+			// Upcoming stays saved after a failed refresh: it is what an offline open shows
+			const kept = key === QueryKey.UPCOMING_RELEASES && q.state.data !== undefined;
+			return PERSIST_PREFIXES.includes(key) && (kept || q.state.status === "success");
+		},
 	},
 };

@@ -7,6 +7,7 @@ import { CustomListView, MediaType } from "@app/enums";
 import { tmdbBlurredBackdropUri } from "@app/hooks/useTmdbImage";
 import { useLongPress } from "../../hooks/useLongPress";
 import type { TMDBShow } from "@app/types";
+import type { ReleaseBadge } from "@app/utils/upcomingReleases";
 import PosterImage from "../../components/PosterImage";
 import styles from "./styles/SearchScreen.module.scss";
 import { mediaTypeOf } from "./mediaTypeOf";
@@ -32,6 +33,8 @@ interface Props {
 	/** Without it the card has no Add to List button (a list's own grid) */
 	onAddToList?: (item: TMDBShow) => void;
 	onLongPress?: (item: TMDBShow) => void;
+	/** Not out yet (Upcoming): when it comes, in place of the year */
+	release?: ReleaseBadge;
 }
 
 function SearchCard({
@@ -48,6 +51,7 @@ function SearchCard({
 	onLongPress,
 	overlay,
 	footer,
+	release,
 }: Props) {
 	const title = item.name || item.title || "";
 	const year = (item.first_air_date || item.release_date || "").substring(0, 4);
@@ -123,12 +127,24 @@ function SearchCard({
 				/>
 				<div className={styles.rowInfo}>
 					<span className={styles.rowTitle}>{title}</span>
-					<div className={styles.rowMeta}>
-						{typeBadge}
-						{year && <span>{year}</span>}
-						{item.vote_average > 0 && <span>★ {item.vote_average.toFixed(1)}</span>}
-					</div>
-					{item.overview && <span className={styles.rowOverview}>{item.overview}</span>}
+					{release ? (
+						<>
+							<div className={styles.rowMeta}>
+								{typeBadge}
+								<span>{release.note}</span>
+							</div>
+							<span className={styles.rowDate}>{release.date}</span>
+						</>
+					) : (
+						<>
+							<div className={styles.rowMeta}>
+								{typeBadge}
+								{year && <span>{year}</span>}
+								{item.vote_average > 0 && <span>★ {item.vote_average.toFixed(1)}</span>}
+							</div>
+							{item.overview && <span className={styles.rowOverview}>{item.overview}</span>}
+						</>
+					)}
 				</div>
 				{(watchlistBadge || listBadge) && (
 					<div className={styles.rowBadges}>
@@ -154,6 +170,12 @@ function SearchCard({
 				className={styles.poster}
 				width={180}
 			/>
+			{release && (
+				<div className={styles.dateChip}>
+					<span className={styles.dateChipMonth}>{release.month}</span>
+					<span className={styles.dateChipDay}>{release.day}</span>
+				</div>
+			)}
 			{watchlistBadge}
 			{listBadge}
 			{overlay && <div className={styles.overlayTags}>{overlay}</div>}
@@ -163,9 +185,10 @@ function SearchCard({
 						<span className={styles.cardTitle}>{title}</span>
 						<div className={styles.bannerSide}>
 							{typeBadge}
-							{year && <span className={styles.cardYear}>{year}</span>}
+							{year && !release && <span className={styles.cardYear}>{year}</span>}
 						</div>
 					</div>
+					{release && <span className={styles.cardNote}>{release.note}</span>}
 				</div>
 			)}
 		</motion.div>

@@ -5,9 +5,11 @@ import { Button } from "antd";
 import { IoChevronBackCircleOutline, IoGrid, IoList, IoSearch } from "react-icons/io5";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { encodeText } from "@app/utils/subjectLink";
-import { SEARCH_MAX_QUERY_LENGTH } from "@app/enums";
+import { SEARCH_MAX_QUERY_LENGTH, SearchTab, UPCOMING_EMPTY_TEXT } from "@app/enums";
 import { useSearch } from "@app/hooks/useSearch";
 import { useTrending } from "@app/hooks/useTrending";
+import { useUpcomingReleases } from "@app/hooks/useUpcomingReleases";
+import { groupReleases, releaseBadge } from "@app/utils/upcomingReleases";
 import { useCustomLists } from "@app/hooks/useCustomLists";
 import { useCustomListView } from "@app/hooks/useCustomListView";
 import { entryFromSearchResult, listedTitleKeys, listItemKey } from "@app/utils/customLists";
@@ -22,7 +24,8 @@ import { describeSearchError } from "@app/utils/loadError";
 import { useCollapsingHeader } from "../../hooks/useCollapsingHeader";
 import { useInfiniteScroll } from "../../hooks/useInfiniteScroll";
 import { useElementHeight } from "../../hooks/useElementHeight";
-import { Paths, showPath, SEARCH_TYPE_PARAM } from "../../routes/paths";
+import { Paths, showPath, SEARCH_TAB_PARAM, SEARCH_TYPE_PARAM } from "../../routes/paths";
+import DiscoverSwitch from "./DiscoverSwitch";
 import AddToListSheet from "../../components/AddToListSheet";
 import SearchCard from "./SearchCard";
 import { mediaTypeOf } from "./mediaTypeOf";
@@ -59,16 +62,22 @@ export default function SearchScreen() {
 	const submittedQuery = (params.get("q") ?? "").slice(0, SEARCH_MAX_QUERY_LENGTH);
 	const mediaFilter =
 		Object.values(MediaFilter).find((f) => f === params.get(SEARCH_TYPE_PARAM)) ?? MediaFilter.ALL;
-	const setMediaFilter = (filter: MediaFilter) =>
+	const searchTab =
+		params.get(SEARCH_TAB_PARAM) === SearchTab.UPCOMING ? SearchTab.UPCOMING : SearchTab.TRENDING;
+	/** Filter and tab live in the URL (coming back from a title keeps them); the default is left out */
+	const setParam = (name: string, value: string, fallback: string) =>
 		setParams(
 			(prev) => {
 				const next = new URLSearchParams(prev);
-				if (filter === MediaFilter.ALL) next.delete(SEARCH_TYPE_PARAM);
-				else next.set(SEARCH_TYPE_PARAM, filter);
+				if (value === fallback) next.delete(name);
+				else next.set(name, value);
 				return next;
 			},
 			{ replace: true },
 		);
+	const setMediaFilter = (filter: MediaFilter) =>
+		setParam(SEARCH_TYPE_PARAM, filter, MediaFilter.ALL);
+	const setSearchTab = (tab: SearchTab) => setParam(SEARCH_TAB_PARAM, tab, SearchTab.TRENDING);
 	// Grid / List, remembered across visits (Trending and results share it)
 	const [view, setView] = useCustomListView(CacheKey.SEARCH_VIEW, CustomListView.GRID);
 	const isGrid = view === CustomListView.GRID;
@@ -97,61 +106,87 @@ export default function SearchScreen() {
 		hasNextPage,
 	} = useSearch(submittedQuery, mediaFilter);
 	const { data: trending, isLoading: trendingLoading } = useTrending("all");
+	const showUpcoming = !submittedQuery && searchTab === SearchTab.UPCOMING;
+	const upcoming = useUpcomingReleases(showUpcoming, mediaFilter);
+	const { today } = upcoming;
 
-	const items = useMemo(() => {
+	const items: (TMDBShow & { releaseOn?: string })[] = useMemo(() => {
 		if (submittedQuery) return searchData?.results ?? [];
+		if (showUpcoming) return upcoming.releases;
 		return (trending ?? []).filter(
 			(item) => mediaFilter === MediaFilter.ALL || (mediaTypeOf(item) as string) === mediaFilter,
 		);
-	}, [submittedQuery, searchData?.results, trending, mediaFilter]);
-	const isLoading = submittedQuery ? searchLoading : trendingLoading;
+	}, [submittedQuery, searchData?.results, showUpcoming, upcoming.releases, trending, mediaFilter]);
+	// Trending's skeletons and cards sit a little under the switch
+	const underSwitch = !submittedQuery && !showUpcoming ? styles.underSwitch : "";
+	let isLoading = trendingLoading;
+	if (submittedQuery) isLoading = searchLoading;
+	else if (showUpcoming) isLoading = upcoming.isLoading;
 
+	const loadMoreUpcoming = upcoming.loadMore;
 	const loadMore = useCallback(() => {
 		if (submittedQuery && hasNextPage) fetchNextPage();
-	}, [submittedQuery, hasNextPage, fetchNextPage]);
-	const sentinel = useInfiniteScroll(loadMore, !!submittedQuery && !!hasNextPage);
+		else if (showUpcoming) loadMoreUpcoming();
+	}, [submittedQuery, hasNextPage, fetchNextPage, showUpcoming, loadMoreUpcoming]);
+	// loadMoreUpcoming changes after each window, so the end still in sight asks for the next
+	const sentinel = useInfiniteScroll(loadMore, submittedQuery ? !!hasNextPage : showUpcoming);
 
 	// The input opens over this page, so backing out of it returns here, whatever was typed. A new
 	// search replaces these results (SearchInputScreen): back from it goes to Trending
 	const openInput = () =>
-		navigate(
-			`${Paths.SEARCH_INPUT}${submittedQuery ? `?q=${encodeText(submittedQuery)}` : ""}`,
-			{ state: { overResults: !!submittedQuery } },
-		);
+		navigate(`${Paths.SEARCH_INPUT}${submittedQuery ? `?q=${encodeText(submittedQuery)}` : ""}`, {
+			state: { overResults: !!submittedQuery },
+		});
 	const handlePress = useCallback(
 		(item: TMDBShow) => navigate(showPath(mediaTypeOf(item), item.id)),
 		[navigate],
 	);
 
-	const cards = useMemo(
-		() =>
-			items.map((item) => (
-				<SearchCard
-					key={`${item.media_type || "x"}_${item.id}`}
-					item={item}
-					canTrack={signedIn}
-					isInWatchlist={actions.trackedIds.has(item.id)}
-					isAdding={actions.addingIds.has(item.id)}
-					isListed={listedKeys.has(listItemKey(item.id, mediaTypeOf(item)))}
-					layout={view}
-					onPress={handlePress}
-					onAdd={actions.handleAddToWatchlist}
-					onRemove={actions.handleRemoveFromWatchlist}
-					onAddToList={setListTarget}
-				/>
-			)),
-		[
-			items,
-			signedIn,
-			listedKeys,
-			view,
-			actions.trackedIds,
-			actions.addingIds,
-			actions.handleAddToWatchlist,
-			actions.handleRemoveFromWatchlist,
-			handlePress,
-		],
-	);
+	const cards = useMemo(() => {
+		const card = (item: (typeof items)[number]) => (
+			<SearchCard
+				key={`${item.media_type || "x"}_${item.id}`}
+				item={item}
+				canTrack={signedIn}
+				isInWatchlist={actions.trackedIds.has(item.id)}
+				isAdding={actions.addingIds.has(item.id)}
+				isListed={listedKeys.has(listItemKey(item.id, mediaTypeOf(item)))}
+				layout={view}
+				onPress={handlePress}
+				onAdd={actions.handleAddToWatchlist}
+				onRemove={actions.handleRemoveFromWatchlist}
+				onAddToList={setListTarget}
+				release={
+					item.releaseOn ? releaseBadge(item.releaseOn, mediaTypeOf(item), today) : undefined
+				}
+			/>
+		);
+		// Upcoming: a heading and its own grid per section
+		if (showUpcoming)
+			return groupReleases(items, today).map((section) => (
+				<section key={section.key}>
+					<div className={styles.releaseHeading}>
+						<h2>{section.title}</h2>
+						<span>{section.range}</span>
+					</div>
+					<div className={layoutClass}>{section.items.map(card)}</div>
+				</section>
+			));
+		return items.map(card);
+	}, [
+		items,
+		showUpcoming,
+		today,
+		layoutClass,
+		signedIn,
+		listedKeys,
+		view,
+		actions.trackedIds,
+		actions.addingIds,
+		actions.handleAddToWatchlist,
+		actions.handleRemoveFromWatchlist,
+		handlePress,
+	]);
 
 	return (
 		<div
@@ -216,19 +251,34 @@ export default function SearchScreen() {
 								{isGrid ? <IoList size={20} /> : <IoGrid size={18} />}
 							</button>
 						</div>
-						<SlidingTabs
-							tabs={FILTER_TABS}
-							activeKey={mediaFilter}
-							onTabPress={setMediaFilter}
-						/>
+						<SlidingTabs tabs={FILTER_TABS} activeKey={mediaFilter} onTabPress={setMediaFilter} />
 					</div>
 				</div>
 			</motion.header>
 
-			{!submittedQuery && <h2 className={styles.sectionTitle}>Trending</h2>}
+			{!submittedQuery && <DiscoverSwitch active={searchTab} onChange={setSearchTab} />}
 
 			{isLoading ? (
-				<div className={layoutClass}>{skeletons(LOADING_CARDS, view)}</div>
+				<div className={`${layoutClass} ${underSwitch}`}>{skeletons(LOADING_CARDS, view)}</div>
+			) : showUpcoming && upcoming.error ? (
+				<ErrorState
+					info={describeSearchError(upcoming.error)}
+					primary={{ label: "Try Again", onPress: upcoming.retry }}
+				/>
+			) : showUpcoming && items.length === 0 ? (
+				<p className={styles.releaseEmpty}>{UPCOMING_EMPTY_TEXT}</p>
+			) : showUpcoming ? (
+				<>
+					{cards}
+					{upcoming.isLoadingMore && (
+						<div className={layoutClass}>{skeletons(MORE_CARDS, view)}</div>
+					)}
+					{upcoming.moreFailed && (
+						<button type="button" className={styles.moreButton} onClick={upcoming.retry}>
+							Couldn't load more. Try Again
+						</button>
+					)}
+				</>
 			) : submittedQuery && searchError && items.length === 0 ? (
 				// Failed (busy / offline), not empty: say so, with a retry
 				<ErrorState
@@ -259,15 +309,13 @@ export default function SearchScreen() {
 					{hasNextPage && skeletons(MORE_CARDS, view)}
 				</motion.div>
 			) : (
-				<div className={layoutClass}>{cards}</div>
+				<div className={`${layoutClass} ${underSwitch}`}>{cards}</div>
 			)}
 			<div ref={sentinel} />
 
 			{signedIn && <AddToListSheet entry={listEntry} onClose={() => setListTarget(null)} />}
 
-			{signedIn && (
-				<SearchModals {...searchModalProps(actions, handlePress)} />
-			)}
+			{signedIn && <SearchModals {...searchModalProps(actions, handlePress)} />}
 		</div>
 	);
 }

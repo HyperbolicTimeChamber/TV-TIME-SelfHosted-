@@ -4,6 +4,9 @@ import { MediaType } from "@app/enums";
 /** Search page URL param: the All / TV / Movies filter, so coming back from a title keeps it */
 export const SEARCH_TYPE_PARAM = "type";
 
+/** Search page URL param: the start page's Trending (left out) / Upcoming switch */
+export const SEARCH_TAB_PARAM = "tab";
+
 export const Paths = {
 	ROOT: "/",
 	LOGIN: "/login",
