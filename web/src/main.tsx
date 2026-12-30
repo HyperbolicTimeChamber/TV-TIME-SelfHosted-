@@ -8,8 +8,7 @@ import { initMixpanel, trackAppOpened, flushAnalytics } from "@app/services/mixp
 import { Paths } from "./routes/paths";
 import { useAppPrefsStore } from "@app/stores/appPrefsStore";
 import "./theme/nunito.css";
-import "@fontsource/smooch-sans/latin-400.css";
-import "@fontsource/smooch-sans/latin-500.css";
+import "./theme/smoochRound.css";
 import "@fontsource/handjet/latin-800.css";
 import "./theme/tailwind.css";
 import "./theme/global.scss";

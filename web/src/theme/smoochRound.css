@@ -1,0 +1,13 @@
+/* Smooch Sans with rounded corners (made by scripts/round-font.py), the same as the app's app/assets/fonts */
+@font-face {
+	font-family: "Smooch Sans Round";
+	font-display: swap;
+	font-weight: 400;
+	src: url("./fonts/SmoochSansRound_400Regular.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Smooch Sans Round";
+	font-display: swap;
+	font-weight: 500;
+	src: url("./fonts/SmoochSansRound_500Medium.woff2") format("woff2");
+}
