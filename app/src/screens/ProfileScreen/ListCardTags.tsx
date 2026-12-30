@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { HistoryPill, HistoryProgress, ListTagKind } from "../../enums";
+import { COMPACT_PILL_MAX_SCALE, HistoryPill, HistoryProgress, ListTagKind } from "../../enums";
 import type { ListTag } from "../../utils";
 import { colors, spacing, tint, themedStyles } from "../../theme";
 import ProgressPill from "./WatchHistory/ProgressPill";
@@ -54,7 +54,9 @@ function Tag({ tag }: Readonly<{ tag: ListTag }>) {
 			// Ongoing / Ended / Not Watched: plain grey
 			return (
 				<View style={[styles.tag, { backgroundColor: grey() }]}>
-					<Text style={styles.text}>{tag.label}</Text>
+					<Text maxFontSizeMultiplier={COMPACT_PILL_MAX_SCALE} style={styles.text}>
+						{tag.label}
+					</Text>
 				</View>
 			);
 	}

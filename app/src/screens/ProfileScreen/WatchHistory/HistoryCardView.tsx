@@ -123,18 +123,23 @@ function HistoryCardView({
 						<WatchCountPill count={card.watchCount} />
 					) : null}
 				</View>
+				{/* The big numbers stay unscaled: enlarged beside "Currently Watching" they ran off the card */}
 				{(card.lastWatched || card.timeSpent) && (
 					<View style={styles.timeBlock}>
 						{card.lastWatched && (
 							<>
 								<Text style={styles.timeLabel}>Last Watched</Text>
-								<Text style={[styles.timeSpent, styles.statGap]}>{card.lastWatched}</Text>
+								<Text maxFontSizeMultiplier={1} style={[styles.timeSpent, styles.statGap]}>
+									{card.lastWatched}
+								</Text>
 							</>
 						)}
 						{card.timeSpent && (
 							<>
 								<Text style={styles.timeLabel}>Total Time Spent</Text>
-								<Text style={styles.timeSpent}>{card.timeSpent}</Text>
+								<Text maxFontSizeMultiplier={1} style={styles.timeSpent}>
+									{card.timeSpent}
+								</Text>
 							</>
 						)}
 					</View>
