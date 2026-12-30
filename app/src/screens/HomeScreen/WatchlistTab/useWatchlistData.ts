@@ -63,11 +63,20 @@ import {
 	CARD_ENTRY_RUN_MS,
 	CardEntryMode,
 	HoldSource,
+	MediaFilter,
 	PENDING_CARD_LIMIT,
 	PREV_WATCHED_CACHE_SIZE,
 } from "../../../enums";
 import { HISTORY_REVEAL_ROWS } from "../../../utils/historyScroll";
 import { coldStartHistory, historyToLoad, revealFrom, safeHistory } from "../../../utils/watchedHistory";
+import {
+	filterSavedList,
+	filterType,
+	matchesFilter,
+	narrowHistory,
+} from "../../../utils/mediaFilter";
+import { useMediaFilterStore } from "../../../stores/mediaFilterStore";
+import { useRetryOnReconnect } from "../../../hooks/useRetryOnReconnect";
 import {
 	MediaType,
 	CacheKey,
@@ -260,9 +269,71 @@ function listShapeKey(list: readonly CacheableWatchlistListItem[]): string {
 		.join("|");
 }
 
+type PrevItem =
+	| { kind: MediaType.TV; ep: WatchedEpisode; time: number }
+	| { kind: MediaType.MOVIE; movie: WatchedMovie; time: number };
+
+/**
+ * The Previously Watched rows a list shows, from one set of history pages (all, or one type's).
+ * `windowKey` names the set: another one starts over at its own opening rows
+ */
+function useHistoryWindow(
+	pages: { eps: PrevItem[]; movies: PrevItem[]; hasMoreEps: boolean; hasMoreMovies: boolean },
+	allLoading: boolean,
+	windowKey: MediaFilter,
+) {
+	const { eps, movies, hasMoreEps, hasMoreMovies } = pages;
+	// Only rows whose chronological place is confirmed (see safeHistory), oldest first
+	const safe = useMemo(
+		() => safeHistory(eps, movies, hasMoreEps, hasMoreMovies),
+		[eps, movies, hasMoreEps, hasMoreMovies],
+	);
+	// The rows the list opens with: what a cold start has, as saved with it. More may be loaded (utils/historyScroll)
+	const openingRows = useMemo(
+		() =>
+			coldStartHistory(
+				eps,
+				movies,
+				hasMoreEps,
+				hasMoreMovies,
+				WATCHED_EPISODES_PAGE_SIZE,
+				WATCHED_MOVIES_PAGE_SIZE,
+			).slice(-PREV_WATCHED_CACHE_SIZE),
+		[eps, movies, hasMoreEps, hasMoreMovies],
+	);
+	// The oldest row shown stays the oldest: in a window of the newest rows an unwatched row pulled the next-older one
+	// in at the top (and a mark pushed the top one out) — a row appearing / going above the view, which the list
+	// answered by scrolling. Rows newer than this all show; it moves only when older ones are let in
+	const [shown, setShown] = useState<{ key: MediaFilter; from: number } | null>(null);
+	const shownFrom = shown?.key === windowKey ? shown.from : null;
+	if (shownFrom === null && !allLoading && openingRows.length > 0)
+		setShown({ key: windowKey, from: openingRows[0].time });
+	// Already ascending: newest at the bottom
+	const items = useMemo(
+		() => (shownFrom === null ? openingRows : safe.filter((i) => i.time >= shownFrom)),
+		[shownFrom, openingRows, safe],
+	);
+	const reveal = useCallback(
+		() =>
+			setShown((cur) =>
+				cur === null
+					? cur
+					: { key: cur.key, from: revealFrom(safe, cur.from, HISTORY_REVEAL_ROWS) },
+			),
+		[safe],
+	);
+	return { items, hidden: shownFrom === null ? 0 : safe.length - items.length, reveal };
+}
+
 export function useWatchlistData(userId: string | undefined) {
+	// The Home filter: one more input to this pipeline. "All" leaves every value as it was
+	const filter = useMediaFilterStore((s) => s.filter);
+	const activeType = filterType(filter);
 	const {
 		items,
+		pageItems,
+		typed,
+		requestType,
 		loading,
 		loadMore: loadMoreTracking,
 		loadingMore: loadingMoreTracking,
@@ -351,8 +422,14 @@ export function useWatchlistData(userId: string | undefined) {
 		(tmdbId: number) => Date.now() - (justMarked.current.get(tmdbId) ?? 0) < JUST_MARKED_MS,
 		[],
 	);
+	// Titles whose tracking doc has loaded this session (kept after a removal: it was reached).
+	// `reachedAny`: also the ones only the filter's sets hold
+	const reachedIds = useRef(new Set<number>());
+	const reachedAny = useRef(new Set<number>());
 	const noteLeftList = useCallback(
 		(tmdbId: number) => {
+			// Removed here: its saved copy must not come back, loaded page or not
+			reachedIds.current.add(tmdbId);
 			noteListChange(tmdbId);
 			justLeft.current.add(tmdbId);
 		},
@@ -549,19 +626,31 @@ export function useWatchlistData(userId: string | undefined) {
 		};
 	}, [items, airClock, noteListChange]);
 
+	// "All": the loaded pages' titles, plus any just marked from further down (a filtered view's
+	// card that the write is moving to the top)
+	const allItems = useMemo(() => {
+		if (pageItems === items || promoted.size === 0) return pageItems;
+		const onPages = new Set(pageItems.map((i) => i.id));
+		const lifted = items.filter((i) => !onPages.has(i.id) && promoted.has(i.tmdbId));
+		return lifted.length === 0 ? pageItems : [...pageItems, ...lifted];
+	}, [items, pageItems, promoted]);
 	const sortedActive = useMemo(() => {
-		const visible = items.filter((item) => isShowVisible(item));
+		const visible = allItems.filter((item) => isShowVisible(item));
 		return sortByPriority(visible);
 		// airClock: re-filter once an episode's air time passes
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [items, airClock]);
+	}, [allItems, airClock]);
+	// The picked type's titles, wherever they sort
+	const typeActive = useMemo(() => {
+		if (activeType === null) return null;
+		return sortByPriority(
+			items.filter((item) => matchesFilter(item.mediaType, filter) && isShowVisible(item)),
+		);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [items, airClock, filter]);
 
 	// --- Build the display list with all fields baked in ---
 	const today = todayStr();
-
-	type PrevItem =
-		| { kind: MediaType.TV; ep: WatchedEpisode; time: number }
-		| { kind: MediaType.MOVIE; movie: WatchedMovie; time: number };
 
 	const epHistory = useMemo<PrevItem[]>(
 		() => watchedEps.map((ep) => ({ kind: MediaType.TV, ep, time: ep.lastWatchedAt?.toMillis?.() || 0 })),
@@ -576,42 +665,22 @@ export function useWatchlistData(userId: string | undefined) {
 			})),
 		[watchedMovies],
 	);
-	// Only rows whose chronological place is confirmed (see safeHistory), oldest first
-	const safePrevItems = useMemo(
-		() => safeHistory(epHistory, movieHistory, hasMoreEps, hasMoreMovies),
-		[epHistory, movieHistory, hasMoreEps, hasMoreMovies],
-	);
-
 	const allLoading = loading || watchedEpsLoading || watchedMoviesLoading;
 
-	// The rows the list opens with: what a cold start has, as saved with it. More may be loaded (utils/historyScroll)
-	const openingRows = useMemo(
-		() =>
-			coldStartHistory(
-				epHistory,
-				movieHistory,
-				hasMoreEps,
-				hasMoreMovies,
-				WATCHED_EPISODES_PAGE_SIZE,
-				WATCHED_MOVIES_PAGE_SIZE,
-			).slice(-PREV_WATCHED_CACHE_SIZE),
+	const allHistory = useMemo(
+		() => ({ eps: epHistory, movies: movieHistory, hasMoreEps, hasMoreMovies }),
 		[epHistory, movieHistory, hasMoreEps, hasMoreMovies],
 	);
-	// The oldest row shown stays the oldest: in a window of the newest rows an unwatched row pulled the next-older one
-	// in at the top (and a mark pushed the top one out) — a row appearing / going above the view, which the list
-	// answered by scrolling. Rows newer than this all show; it moves only when older ones are let in
-	const [shownFrom, setShownFrom] = useState<number | null>(null);
-	if (shownFrom === null && !allLoading && openingRows.length > 0) setShownFrom(openingRows[0].time);
-	// Already ascending: newest at the bottom
-	const prevWatchedItems = useMemo(
-		() => (shownFrom === null ? openingRows : safePrevItems.filter((i) => i.time >= shownFrom)),
-		[shownFrom, openingRows, safePrevItems],
+	// The picked type's history alone: nothing waits for, or loads, the other type
+	const viewHistory = useMemo(
+		() => narrowHistory(epHistory, movieHistory, hasMoreEps, hasMoreMovies, filter),
+		[epHistory, movieHistory, hasMoreEps, hasMoreMovies, filter],
 	);
-	const hiddenPrevWatched = shownFrom === null ? 0 : safePrevItems.length - prevWatchedItems.length;
-	const revealPrevWatched = useCallback(
-		() => setShownFrom((from) => (from === null ? from : revealFrom(safePrevItems, from, HISTORY_REVEAL_ROWS))),
-		[safePrevItems],
-	);
+	const all = useHistoryWindow(allHistory, allLoading, MediaFilter.ALL);
+	const typeWindow = useHistoryWindow(viewHistory, allLoading, filter);
+	const view = activeType === null ? all : typeWindow;
+	const prevWatchedItems = all.items;
+	const viewPrevItems = view.items;
 
 	// Previously Watched rows of a title that's neither on a loaded watchlist page nor in the
 	// catalog cache drew a blank card (e.g. marked from its page, its tracking page not loaded).
@@ -619,7 +688,7 @@ export function useWatchlistData(userId: string | undefined) {
 	// rebuild the list
 	const [catalogFillTick, setCatalogFillTick] = useState(0);
 	useEffect(() => {
-		for (const item of prevWatchedItems) {
+		for (const item of new Set([...prevWatchedItems, ...viewPrevItems])) {
 			const [id, type] =
 				item.kind === MediaType.MOVIE
 					? [item.movie.tmdbId, MediaType.MOVIE]
@@ -629,49 +698,60 @@ export function useWatchlistData(userId: string | undefined) {
 				if (catalog) setCatalogFillTick((t) => t + 1);
 			});
 		}
-	}, [prevWatchedItems, showMap]);
+	}, [prevWatchedItems, viewPrevItems, showMap]);
 
-	const liveList: CacheableWatchlistListItem[] = useMemo(() => {
-		if (allLoading) return [];
-		const result: CacheableWatchlistListItem[] = [];
-		if (prevWatchedItems.length > 0) {
-			result.push({ type: "sectionHeader", title: "Previously Watched" });
-			for (const item of prevWatchedItems) {
-				if (item.kind === MediaType.MOVIE) {
-					const show = showMap.get(item.movie.tmdbId);
-					const cat = show ? null : getCachedCatalogShow(item.movie.tmdbId, MediaType.MOVIE);
-					result.push({
-						type: "watchedMovie",
-						movie: item.movie,
-						showTitle: show?.title ?? cat?.title ?? (item.movie as any).title ?? "",
-						posterPath:
-							show?.posterPath ?? cat?.posterPath ?? (item.movie as any).posterPath ?? null,
-						tmdbId: item.movie.tmdbId,
-					});
-				} else {
-					const show = showMap.get(item.ep.tmdbShowId);
-					const cat = show ? null : getCachedCatalogShow(item.ep.tmdbShowId, MediaType.TV);
-					result.push({
-						type: "watchedEpisode",
-						episode: item.ep,
-						showTitle: show?.title ?? cat?.title ?? "",
-						posterPath: show?.posterPath ?? cat?.posterPath ?? null,
-						tmdbId: item.ep.tmdbShowId,
-					});
+	const buildList = useCallback(
+		(history: PrevItem[], active: EnrichedTrackingItem[]): CacheableWatchlistListItem[] => {
+			const result: CacheableWatchlistListItem[] = [];
+			if (history.length > 0) {
+				result.push({ type: "sectionHeader", title: "Previously Watched" });
+				for (const item of history) {
+					if (item.kind === MediaType.MOVIE) {
+						const show = showMap.get(item.movie.tmdbId);
+						const cat = show ? null : getCachedCatalogShow(item.movie.tmdbId, MediaType.MOVIE);
+						result.push({
+							type: "watchedMovie",
+							movie: item.movie,
+							showTitle: show?.title ?? cat?.title ?? (item.movie as any).title ?? "",
+							posterPath:
+								show?.posterPath ?? cat?.posterPath ?? (item.movie as any).posterPath ?? null,
+							tmdbId: item.movie.tmdbId,
+						});
+					} else {
+						const show = showMap.get(item.ep.tmdbShowId);
+						const cat = show ? null : getCachedCatalogShow(item.ep.tmdbShowId, MediaType.TV);
+						result.push({
+							type: "watchedEpisode",
+							episode: item.ep,
+							showTitle: show?.title ?? cat?.title ?? "",
+							posterPath: show?.posterPath ?? cat?.posterPath ?? null,
+							tmdbId: item.ep.tmdbShowId,
+						});
+					}
 				}
 			}
-		}
-		if (sortedActive.length > 0) {
-			result.push({ type: "sectionHeader", title: "What's Up Next" });
-			for (const item of sortedActive.slice(0, ACTIVE_CACHE_LIMIT)) {
-				result.push({ type: "show", card: buildCardItem(item, today) });
+			if (active.length > 0) {
+				result.push({ type: "sectionHeader", title: "What's Up Next" });
+				for (const item of active.slice(0, ACTIVE_CACHE_LIMIT)) {
+					result.push({ type: "show", card: buildCardItem(item, today) });
+				}
 			}
-		}
-		return result;
+			return result;
+		},
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- catalogFillTick: rebuild once a fill lands
-	}, [allLoading, prevWatchedItems, sortedActive, showMap, today, catalogFillTick]);
+		[showMap, today, catalogFillTick],
+	);
+	const liveList = useMemo(
+		() => (allLoading ? [] : buildList(prevWatchedItems, sortedActive)),
+		[allLoading, buildList, prevWatchedItems, sortedActive],
+	);
 
 	const orderedLive = useMemo(() => promoteShows(liveList, promoted), [liveList, promoted]);
+	// What the filtered list is made of. Kept apart from orderedLive, which is what gets saved
+	const viewLive = useMemo(() => {
+		if (typeActive === null) return orderedLive;
+		return allLoading ? [] : promoteShows(buildList(viewPrevItems, typeActive), promoted);
+	}, [typeActive, orderedLive, allLoading, buildList, viewPrevItems, promoted]);
 
 	// Firestore's own order has caught up (priority at least the mark's) → drop the promotion
 	useEffect(() => {
@@ -685,11 +765,13 @@ export function useWatchlistData(userId: string | undefined) {
 
 	// The live pages have caught up with last session's list (or there are no more pages): the
 	// saved cards can stop holding the bottom of the list
-	// Titles whose tracking doc has loaded this session (kept after a removal: it was reached)
-	const reachedIds = useRef(new Set<number>());
 	const reachedCount = useMemo(() => {
-		for (const i of items) reachedIds.current.add(i.tmdbId);
+		for (const i of pageItems) reachedIds.current.add(i.tmdbId);
 		return reachedIds.current.size;
+	}, [pageItems]);
+	const reachedAnyCount = useMemo(() => {
+		for (const i of items) reachedAny.current.add(i.tmdbId);
+		return reachedAny.current.size;
 	}, [items]);
 	// Saved cards whose page hasn't loaded yet. Counted by id, not by how many cards are shown: a
 	// card marked off made the live list one short of the saved one for good, the session never
@@ -746,7 +828,7 @@ export function useWatchlistData(userId: string | undefined) {
 		}
 
 		// Cards not out yet, ready for a launch after they air
-		const pending: PendingCard[] = items
+		const pending: PendingCard[] = pageItems
 			.flatMap((item) => {
 				const release = pendingRelease(item);
 				if (!release) return [];
@@ -761,7 +843,18 @@ export function useWatchlistData(userId: string | undefined) {
 			JSON.stringify({ userId, date: todayStr(), list: cacheList, pending }),
 		).catch(() => {});
 		if (cachedList) setCachedList(null);
-	}, [userId, allLoading, orderedLive, items, cachedList, liveCaughtUp, epHistory, movieHistory, hasMoreEps, hasMoreMovies]);
+	}, [
+		userId,
+		allLoading,
+		orderedLive,
+		pageItems,
+		cachedList,
+		liveCaughtUp,
+		epHistory,
+		movieHistory,
+		hasMoreEps,
+		hasMoreMovies,
+	]);
 
 	// Confirmed by the live listeners: first load done, no page pending, none left
 	const liveExhausted = !allLoading && !loadingMoreTracking && !hasMoreTracking;
@@ -794,13 +887,27 @@ export function useWatchlistData(userId: string | undefined) {
 	// user's own mark / unwatch) is shown when the run is over, and the next card waits a further
 	// run if that changed the list. Five or more waiting come in at once (one swap). A queue that
 	// keeps restarting lets everything in after CARD_ENTRY_MAX_PENDING_MS
-	const liveCardIds = useMemo(() => showCardIds(orderedLive), [orderedLive]);
+	const liveCardIds = useMemo(
+		() => new Set([...showCardIds(orderedLive), ...showCardIds(viewLive)]),
+		[orderedLive, viewLive],
+	);
 	const pendingEntry = useMemo(() => {
 		const all = new Set(heldCards);
 		for (const id of airQueue) if (liveCardIds.has(id)) all.add(id);
 		return all;
 	}, [heldCards, airQueue, liveCardIds]);
-	const entryOrder = useMemo(() => cardEntryOrder(pendingEntry, orderedLive), [pendingEntry, orderedLive]);
+	// Top of the list on screen first; cards the filter hides still get their turn
+	const entryOrder = useMemo(
+		() => [
+			...new Set(
+				cardEntryOrder(
+					pendingEntry,
+					viewLive === orderedLive ? orderedLive : [...viewLive, ...orderedLive],
+				),
+			),
+		],
+		[pendingEntry, orderedLive, viewLive],
+	);
 	const entryKey = entryOrder.join();
 	const [entryRun, setEntryRun] = useState<number | null>(null);
 	const entryToken = useRef(0);
@@ -923,12 +1030,37 @@ export function useWatchlistData(userId: string | undefined) {
 	}, [cachedList, orderedLive, pendingEntry, reachedCount]);
 	const effectiveLoading = reordering || (allLoading && !cachedList);
 
+	// Every title of the picked type is here: no pages left, or its own set is in
+	const typeComplete = activeType !== null && (!hasMoreTracking || !!typed[activeType]?.ready);
+	const rawView = useMemo(() => {
+		if (activeType === null) return rawDisplayList;
+		const live =
+			pendingEntry.size === 0
+				? viewLive
+				: viewLive.filter((i) => i.type !== "show" || !pendingEntry.has(i.card.tmdbId));
+		if (!cachedList) return live;
+		const saved = filterSavedList(cachedList, filter);
+		if (allLoading) return saved;
+		return typeComplete ? live : mergeCachedShows(saved, live, reachedAny.current);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- reachedAny is versioned by reachedAnyCount
+	}, [
+		activeType,
+		rawDisplayList,
+		pendingEntry,
+		viewLive,
+		cachedList,
+		filter,
+		allLoading,
+		typeComplete,
+		reachedAnyCount,
+	]);
+
 	// Apply optimistic card patches (and hide cards a mark just took off — leftUpNext)
 	const latestList = useMemo(() => {
 		const shown =
 			leftUpNext.size === 0
-				? rawDisplayList
-				: rawDisplayList.filter((i) => i.type !== "show" || !leftUpNext.has(i.card.tmdbId));
+				? rawView
+				: rawView.filter((i) => i.type !== "show" || !leftUpNext.has(i.card.tmdbId));
 		if (optimisticCards.size === 0) return shown;
 		return shown.map((item) => {
 			if (item.type !== "show") return item;
@@ -936,7 +1068,7 @@ export function useWatchlistData(userId: string | undefined) {
 			if (!patch) return item;
 			return { ...item, card: { ...item.card, ...patch } };
 		});
-	}, [rawDisplayList, optimisticCards, leftUpNext]);
+	}, [rawView, optimisticCards, leftUpNext]);
 
 	// Kept still while the user is busy with it: a sync's cards moving under the finger got the wrong one marked.
 	// Worked out here, when the data changes, so touching the list renders nothing
@@ -946,10 +1078,16 @@ export function useWatchlistData(userId: string | undefined) {
 		else watchlistHold.end(HoldSource.SAVING);
 	}, [saving]);
 	useEffect(() => () => watchlistHold.end(HoldSource.SAVING), []);
-	const lastShown = useRef<{ userId?: string; list: typeof latestList }>({ list: [] });
+	const lastShown = useRef<{ userId?: string; filter?: MediaFilter; list: typeof latestList }>({
+		list: [],
+	});
 	const steadied = useRef({ from: latestList, list: latestList });
+	// Switching the filter is the user's own doing: it lands at once
 	const holdStill =
-		!effectiveLoading && lastShown.current.userId === userId && watchlistHold.quietIn() > 0;
+		!effectiveLoading &&
+		lastShown.current.userId === userId &&
+		lastShown.current.filter === filter &&
+		watchlistHold.quietIn() > 0;
 	if (!holdStill) {
 		steadied.current = { from: latestList, list: latestList };
 		if (goneCards.current.size > 0) goneCards.current = new Set();
@@ -977,6 +1115,11 @@ export function useWatchlistData(userId: string | undefined) {
 		if (leftUpNext.size === 0) return;
 		const drawn = new Set<number>();
 		for (const i of rawDisplayList) if (i.type === "show") drawn.add(i.card.tmdbId);
+		// A title off the loaded pages isn't on that list: hidden until it's no longer up next
+		if (pageItems !== items) {
+			const onPages = new Set(pageItems.map((i) => i.id));
+			for (const i of items) if (!onPages.has(i.id) && isShowVisible(i)) drawn.add(i.tmdbId);
+		}
 		const confirmed = [...leftUpNext].filter((id) => !drawn.has(id));
 		if (confirmed.length === 0) return;
 		setLeftUpNext((prev) => {
@@ -984,7 +1127,7 @@ export function useWatchlistData(userId: string | undefined) {
 			for (const id of confirmed) next.delete(id);
 			return next;
 		});
-	}, [rawDisplayList, leftUpNext]);
+	}, [rawDisplayList, leftUpNext, items, pageItems]);
 
 	// Clear optimistic patches when listener provides matching data
 	useEffect(() => {
@@ -1018,15 +1161,18 @@ export function useWatchlistData(userId: string | undefined) {
 	// A staged card's run: the list shown stays as it was when the card came in (with the
 	// promotions count the list animates marks by), so nothing lands mid-run; what changed
 	// meanwhile is shown when the run ends
-	const frozenRun = useRef<{ token: number; list: typeof displayList; promotions: number } | null>(
-		null,
-	);
+	const frozenRun = useRef<{
+		token: number;
+		filter: MediaFilter;
+		list: typeof displayList;
+		promotions: number;
+	} | null>(null);
 	if (entryRun === null) frozenRun.current = null;
-	else if (frozenRun.current?.token !== entryRun) {
-		frozenRun.current = { token: entryRun, list: displayList, promotions };
+	else if (frozenRun.current?.token !== entryRun || frozenRun.current.filter !== filter) {
+		frozenRun.current = { token: entryRun, filter, list: displayList, promotions };
 	}
 	const shownList = frozenRun.current?.list ?? displayList;
-	lastShown.current = { userId, list: shownList };
+	lastShown.current = { userId, filter, list: shownList };
 	const shownPromotions = frozenRun.current?.promotions ?? promotions;
 	const latestDisplay = useRef({ list: displayList, promotions });
 	latestDisplay.current = { list: displayList, promotions };
@@ -1105,7 +1251,7 @@ export function useWatchlistData(userId: string | undefined) {
 			hasMoreTracking &&
 			!loadingMoreTracking &&
 			(sortedActive.length < AUTO_LOAD_MIN_CARDS || unreachedSaved > 0) &&
-			items.length > 0
+			pageItems.length > 0
 		) {
 			loadMoreTracking();
 		}
@@ -1115,7 +1261,7 @@ export function useWatchlistData(userId: string | undefined) {
 		loadingMoreTracking,
 		sortedActive.length,
 		unreachedSaved,
-		items.length,
+		pageItems.length,
 		loadMoreTracking,
 	]);
 
@@ -1712,13 +1858,36 @@ export function useWatchlistData(userId: string | undefined) {
 		[userId, removeItem, removeShowFromUpcoming, noteLeftList],
 	);
 
-	const hasMorePrevWatched = hasMoreEps || hasMoreMovies;
-	const loadingMorePrevWatched = loadingMoreEps || loadingMoreMovies;
+	const hasMorePrevWatched = viewHistory.hasMoreEps || viewHistory.hasMoreMovies;
+	const loadingMorePrevWatched =
+		(filter !== MediaFilter.MOVIE && loadingMoreEps) ||
+		(filter !== MediaFilter.TV && loadingMoreMovies);
 	const loadMorePrevWatched = useCallback(() => {
-		const next = historyToLoad(epHistory, movieHistory, hasMoreEps, hasMoreMovies);
+		const next = historyToLoad(
+			viewHistory.eps,
+			viewHistory.movies,
+			viewHistory.hasMoreEps,
+			viewHistory.hasMoreMovies,
+		);
 		if (next.episodes) loadMoreEps();
 		if (next.movies) loadMoreMovies();
-	}, [epHistory, movieHistory, hasMoreEps, hasMoreMovies, loadMoreEps, loadMoreMovies]);
+	}, [viewHistory, loadMoreEps, loadMoreMovies]);
+
+	// A type picked: its own titles (one query, only while pages are left; see trackingStore)
+	useEffect(() => {
+		if (activeType !== null && !loading) requestType(activeType);
+	}, [activeType, loading, hasMoreTracking, requestType]);
+	const typeFailed = activeType !== null && !!typed[activeType]?.failed;
+	useRetryOnReconnect(typeFailed, () => activeType !== null && requestType(activeType));
+
+	const settled =
+		activeType === null
+			? liveExhausted || (allLoading && cachedExhausted)
+			: liveExhausted || (!allLoading && typeComplete) || (allLoading && cachedExhausted);
+	// A filtered list has everything of its type: scrolling it doesn't page the whole collection
+	const loadMorePages = useCallback(async () => {
+		if (activeType === null) await loadMoreTracking();
+	}, [activeType, loadMoreTracking]);
 
 	return {
 		removeItem,
@@ -1737,16 +1906,20 @@ export function useWatchlistData(userId: string | undefined) {
 		// Everything fetched (confirmed now, or by the last session while this one still loads):
 		// only then can an empty "What's Up Next" really mean "all caught up". Until then the
 		// footer is skeletons — never blank
-		listSettled: liveExhausted || (allLoading && cachedExhausted),
-		loadMoreTracking,
+		listSettled: settled,
+		/** The picked type's titles couldn't be read and none are saved: only what's loaded shows */
+		typeOffline: typeFailed && !settled,
+		/** Nothing on the unfiltered list either (the welcome screen, whatever is picked) */
+		accountEmpty: rawDisplayList.length === 0 && listData.length === 0,
+		loadMoreTracking: loadMorePages,
 		loadingMoreTracking,
 		loadMorePrevWatched,
 		loadingMorePrevWatched,
 		hasMorePrevWatched,
 		/** Loaded rows older than the ones shown, letting some in, and how many rows are loaded in all */
-		hiddenPrevWatched,
-		revealPrevWatched,
-		loadedPrevWatched: epHistory.length + movieHistory.length,
+		hiddenPrevWatched: view.hidden,
+		revealPrevWatched: view.reveal,
+		loadedPrevWatched: viewHistory.eps.length + viewHistory.movies.length,
 		prevWatchedOffset,
 		updatingShows,
 		handleMarkWatched,
