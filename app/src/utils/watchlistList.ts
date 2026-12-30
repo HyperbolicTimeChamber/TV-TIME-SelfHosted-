@@ -1,3 +1,4 @@
+import { MediaFilter } from "../enums";
 import type { WatchlistListItem } from "../types/watchlist";
 
 export const UP_NEXT_TITLE = "What's Up Next";
@@ -23,11 +24,18 @@ export function holdsPlace(item: WatchlistListItem): boolean {
 /**
  * Nothing (yet) up next but there's watch history: keep the "What's Up Next" heading, and once
  * everything has loaded (`settled` — no skeletons left) put the "all caught up" card under it.
- * A list with nothing at all gets the welcome screen instead.
+ * A list with nothing at all gets the welcome screen instead — unless it's one type's view of an
+ * account that has something (`hasTitles`): that keeps the heading and card, worded for `filter`
  */
-export function withCaughtUp(list: WatchlistListItem[], settled = true): WatchlistListItem[] {
-	if (list.length === 0 || list.some((i) => i.type === "show")) return list;
+export function withCaughtUp(
+	list: WatchlistListItem[],
+	settled = true,
+	filter: MediaFilter = MediaFilter.ALL,
+	hasTitles = list.length > 0,
+): WatchlistListItem[] {
+	if (!hasTitles || list.some((i) => i.type === "show")) return list;
 	const history = list.filter((i) => !(i.type === "sectionHeader" && i.title === UP_NEXT_TITLE));
 	const header: WatchlistListItem = { type: "sectionHeader", title: UP_NEXT_TITLE };
-	return settled ? [...history, header, { type: "caughtUp" }] : [...history, header];
+	const card: WatchlistListItem = { type: "caughtUp", filter };
+	return settled ? [...history, header, card] : [...history, header];
 }

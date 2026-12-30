@@ -1,5 +1,7 @@
 export * from "./iconName";
 
+import { IconName } from "./iconName";
+
 export enum WatchStatus {
 	WATCHING = "watching",
 	PLAN_TO_WATCH = "plan_to_watch",
@@ -81,6 +83,9 @@ export enum FreshTag {
 export const JUST_AIRED_WINDOW_DAYS = 7;
 
 export enum CacheKey {
+	/** Home filter: one type's active titles (chunked per user + type) and the sync point they are valid at */
+	TRACKING_TYPE_PAGE = "tracking_type_page_",
+	TRACKING_TYPE_SYNC = "tracking_type_sync_",
 	/** In-app update: the build "Not now" was tapped on (its drawer stays away until a newer one) */
 	UPDATE_SKIPPED_BUILD = "update_skipped_build",
 	/** Debug (dev / staging builds): a simulated update / force update for the test flow (JSON) */
@@ -1563,3 +1568,83 @@ export const HISTORY_PAGE_WEB = { episodes: 5, movies: 5 } as const;
 export const HISTORY_SAVED_ROWS = { episodes: 60, movies: 30 } as const;
 /** Previously Watched rows the Watch List opens with */
 export const PREV_WATCHED_CACHE_SIZE = 30;
+
+/** Statuses the Watch List shows */
+export const ACTIVE_WATCH_STATUSES: readonly WatchStatus[] = [
+	WatchStatus.WATCHING,
+	WatchStatus.REWATCHING,
+	WatchStatus.PLAN_TO_WATCH,
+];
+
+/** The Home lists the filter button serves */
+export enum HomeList {
+	WATCHLIST = "watchlist",
+	UPCOMING = "upcoming",
+}
+
+/** Home filter: docs per page of the one-type query (paged by document id) */
+export const TRACKING_TYPE_PAGE_SIZE = 200;
+
+/** Home filter button: one run of its morph, open ↔ closed (ms) */
+export const FILTER_ANIM_MS = 420;
+/** Room a list leaves at its end so the last card clears the filter button */
+export const FILTER_BUTTON_CLEARANCE = 80;
+
+/** The filter's choices, top to bottom (the nearest to the button last) */
+export const FILTER_CHOICES: ReadonlyArray<{ key: MediaFilter; label: string; icon: IconName }> = [
+	{ key: MediaFilter.ALL, label: "All", icon: IconName.GRID },
+	{ key: MediaFilter.TV, label: "TV", icon: IconName.TV },
+	{ key: MediaFilter.MOVIE, label: "Movies", icon: IconName.FILM },
+];
+
+interface EndOfListText {
+	subtitle: string;
+	tagline: string;
+	button: string;
+}
+
+/** "All caught up" card, by filter (title is "Yay!" for all) */
+export const END_OF_LIST_TEXT: Record<MediaFilter, EndOfListText> = {
+	[MediaFilter.ALL]: {
+		subtitle: "You're all caught up.",
+		tagline: "Now don't go getting productive on us. Add some more things to watch.",
+		button: "+ Add Shows & Movies",
+	},
+	[MediaFilter.TV]: {
+		subtitle: "You're all caught up on shows.",
+		tagline: "Whatever will you do with your evenings? Add some more shows to watch.",
+		button: "+ Add Shows",
+	},
+	[MediaFilter.MOVIE]: {
+		subtitle: "You're all caught up on movies.",
+		tagline: "The popcorn's getting cold. Add some more movies to watch.",
+		button: "+ Add Movies",
+	},
+};
+
+/** Upcoming with nothing (of the picked type), by filter */
+export const UPCOMING_EMPTY_CARD_TITLE = "Nothing Upcoming to Watch?";
+export const UPCOMING_EMPTY_CARD_TEXT: Record<MediaFilter, EndOfListText> = {
+	[MediaFilter.ALL]: {
+		subtitle: "Aw. Who saw that coming?",
+		tagline: "Your schedule's as empty as a cancelled show's future. Add something now. Trust us.",
+		button: "+ Add Shows & Movies",
+	},
+	[MediaFilter.TV]: {
+		subtitle: "Aw. No shows on the horizon.",
+		tagline: "Your schedule's as empty as a cancelled show's future. Add something now. Trust us.",
+		button: "+ Add Shows",
+	},
+	[MediaFilter.MOVIE]: {
+		subtitle: "Aw. No movies on the horizon.",
+		tagline:
+			"Your movie nights are as empty as a cancelled show's future. Add something now. Trust us.",
+		button: "+ Add Movies",
+	},
+};
+
+/** Offline with pages missing and nothing saved for the picked type */
+export const FILTER_OFFLINE_TEXT: Record<MediaType, string> = {
+	[MediaType.TV]: "Connect to see all your shows",
+	[MediaType.MOVIE]: "Connect to see all your movies",
+};

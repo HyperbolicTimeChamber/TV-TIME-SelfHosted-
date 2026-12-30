@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { useMediaFilterStore } from "./mediaFilterStore";
+import { clearTrackingTypes } from "../hooks/trackingStore";
 import {
 	GoogleAuthProvider,
 	signInWithCredential,
@@ -236,6 +238,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 			const isGoogleUser = currentUser?.providerData.some((p) => p.providerId === "google.com");
 			// Firebase sign-out is local — leave the app straight away. Revoking Google access is a
 			// network round trip: awaited first, it held the user on Settings on a slow connection
+			// The filter's choice and saved per-type lists don't outlive the session
+			useMediaFilterStore.getState().reset();
+			if (currentUser) await clearTrackingTypes(currentUser.uid);
 			await firebaseSignOut(auth);
 			if (isGoogleUser) GoogleSignin.revokeAccess().catch(() => {});
 			set({

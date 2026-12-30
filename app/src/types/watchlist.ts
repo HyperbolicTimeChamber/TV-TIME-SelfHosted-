@@ -1,5 +1,6 @@
 import type { CatalogShow } from "./catalog";
 import type { TrackingItem, WatchedEpisode, WatchedMovie } from "./user";
+import type { MediaFilter } from "../enums";
 export interface EnrichedTrackingItem extends TrackingItem {
 	title: string;
 	posterPath: string | null;
@@ -21,4 +22,4 @@ export type WatchlistListItem =
 			show: EnrichedTrackingItem;
 	  }
 	/** Nothing left up next (but there's watch history) — the "all caught up" card */
-	| { type: "caughtUp" };
+	| { type: "caughtUp"; filter?: MediaFilter };
