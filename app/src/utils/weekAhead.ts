@@ -1,4 +1,4 @@
-import { DigestLayout, WEEK_COVERS, WEEK_LIST_DAYS, WEEK_STRIP_DAYS } from "../enums";
+import { WEEK_DAY_TILES, WEEK_MAX_DAYS, type DigestLayout } from "../enums";
 import { DAY_NAMES } from "./notifyConfig";
 import { localDateStr } from "./todayStr";
 
@@ -20,13 +20,17 @@ export interface WeekEntry {
 export interface WeekTile {
 	name: string;
 	poster?: string;
+	/** Under its poster once the day is opened: "S2 E4", "Premiere", "Movie" */
+	code: string;
+	/** `code` is a premiere or a finale */
+	special?: boolean;
 }
 
 export interface WeekDay {
 	/** "Mon", and the day of the month */
 	day: string;
 	date: string;
-	/** The first WEEK_COVERS of them */
+	/** The first WEEK_DAY_TILES of them */
 	tiles: WeekTile[];
 	/** Poster strip, under the day's posters: "S2 E4", "Premiere", "Movie", or "4 episodes" for several titles */
 	code: string;
@@ -123,9 +127,11 @@ export function weekAhead(
 		return {
 			day: DAY_NAMES[new Date(y, m - 1, d).getDay()],
 			date: String(d),
-			tiles: titles
-				.slice(0, WEEK_COVERS)
-				.map(([first]) => ({ name: first.title, ...(first.posterPath ? { poster: first.posterPath } : {}) })),
+			tiles: titles.slice(0, WEEK_DAY_TILES).map((own) => ({
+				name: own[0].title,
+				...(own[0].posterPath ? { poster: own[0].posterPath } : {}),
+				...dayCode([own]),
+			})),
 			...dayCode(titles),
 			names: titles.map(([first]) => first.title).join(", "),
 			detail: titles.length === 1 ? soloDetail(titles[0]) : countText(titles.flat()),
@@ -135,14 +141,12 @@ export function weekAhead(
 	const total = days.reduce((sum, day) => sum + day.count, 0);
 	const sent = new Date(now);
 	const tomorrow = localDateStr(new Date(sent.getFullYear(), sent.getMonth(), sent.getDate() + 1));
-	// The strip's last column counts the rest once the days don't all fit
-	const columns = days.length > WEEK_STRIP_DAYS ? WEEK_STRIP_DAYS - 1 : WEEK_STRIP_DAYS;
 	return {
 		body: `${countText(entries)} · ${entries.length > 1 ? "first " : ""}${groups[0].date === tomorrow ? "tomorrow" : `on ${days[0].day}`}`,
 		lines: days.map((day) => `${day.day} ${day.date} · ${day.names} · ${day.detail}`),
 		card: {
 			layout,
-			days: days.slice(0, layout === DigestLayout.STRIP ? columns : WEEK_LIST_DAYS),
+			days: days.slice(0, WEEK_MAX_DAYS),
 			total,
 		},
 	};

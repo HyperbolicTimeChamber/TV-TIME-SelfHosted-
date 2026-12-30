@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DigestLayout, WEEK_STRIP_DAYS } from "../src/enums";
+import { DigestLayout, WEEK_DAY_TILES, WEEK_MAX_DAYS } from "../src/enums";
 import { parseNotifyPrefs } from "../src/utils/notifyConfig";
 import { weekAhead, type WeekEntry } from "../src/utils/weekAhead";
 
@@ -37,20 +37,15 @@ test("titles of one day share it, in the order they are out", () => {
 	assert.deepEqual([next.day, next.names, next.detail], ["Tue", "B", "S1 E2 · 8:00 pm"]);
 });
 
-test("the strip has a column per day, the last for the count once they don't all fit", () => {
-	const days = (n: number) => strip(Array.from({ length: n }, (_, i) => out(`T${i}`, 1 + i, 1, 2)));
-	assert.equal(days(WEEK_STRIP_DAYS).days.length, WEEK_STRIP_DAYS);
-	assert.equal(days(WEEK_STRIP_DAYS + 1).days.length, WEEK_STRIP_DAYS - 1);
-	assert.equal(days(7).total, 7);
-	// All on one day: a pile of three, and the count says the rest
-	const busy = strip(Array.from({ length: 8 }, (_, i) => out(`T${i}`, 1, 1, 2)));
-	assert.deepEqual([busy.days.length, busy.days[0].tiles.length, busy.days[0].count, busy.days[0].code], [1, 3, 8, "8 episodes"]);
-});
-
-test("the day list shows three days and counts every title", () => {
-	const card = list([1, 2, 3, 4, 5].map((n) => out(`T${n}`, n, 1, 2)));
-	assert.deepEqual(card.days.map((d) => d.day), ["Mon", "Tue", "Wed"]);
-	assert.equal(card.total, 5);
+test("the card is sent more than it shows, for the taps that open a day or the later days", () => {
+	const week = strip(Array.from({ length: 7 }, (_, i) => out(`T${i}`, 1 + i, 1, 2)));
+	assert.deepEqual([week.days.length, week.total], [7, 7]);
+	const busy = strip(Array.from({ length: 8 }, (_, i) => out(`T${i}`, 1, 1, 2 + i))).days[0];
+	assert.deepEqual([busy.tiles.length, busy.count, busy.code], [WEEK_DAY_TILES, 8, "8 episodes"]);
+	assert.deepEqual(busy.tiles.map((t) => t.code), ["S1 E2", "S1 E3", "S1 E4", "S1 E5", "S1 E6"]);
+	// A long window: the days are capped, what is out isn't
+	const long = list(Array.from({ length: 30 }, (_, i) => out(`T${i}`, 1 + i, 1, 2)));
+	assert.deepEqual([long.days.length, long.total], [WEEK_MAX_DAYS, 30]);
 });
 
 test("the words say how much there is and when it starts", () => {

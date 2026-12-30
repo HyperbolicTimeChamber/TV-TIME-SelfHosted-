@@ -15,7 +15,7 @@ const MARKERS = {
 	"ExpoNotificationBuilder.class": ["WatchloomAlertCards", "WatchloomMarkFeedback"],
 	"NotificationsService.class": ["WatchloomMarkFeedback"],
 	"WatchloomAlertCards.class": ["bigPictureCaption", "listPoster", "WatchloomWeekCard"],
-	"WatchloomWeekCard.class": ["week"],
+	"WatchloomWeekCard.class": ["weekOpen"],
 };
 const appDir = fs.existsSync(path.join(process.cwd(), "app", "package.json")) ? path.join(process.cwd(), "app") : process.cwd();
 const buildDir = path.join(appDir, "node_modules", "expo-notifications", "android", "build");
