@@ -26,7 +26,13 @@ const PILL_HEIGHT = 48;
 /** Between the button and the lowest pill, and between pills */
 const PILL_GAP = 10;
 const ICON_SIZE = 24;
+/** The space between two pills belongs to the nearer one: a tap there doesn't close the menu */
+const PILL_HIT_SLOP = { top: PILL_GAP / 2, bottom: PILL_GAP / 2 };
 
+/**
+ * One choice. What takes the tap stands still where the pill ends up, from the first frame; only the
+ * drawing in it moves (a tap on a moving view was missed, or dropped half way)
+ */
 function Pill({
 	index,
 	choice,
@@ -46,20 +52,23 @@ function Pill({
 	});
 	const tint = selected ? colors.onPrimary : colors.text;
 	return (
-		<Animated.View style={[styles.pillSlot, style]}>
-			<Pressable
-				style={[styles.pill, styles.shadow, selected && styles.selected]}
-				onPress={() => onPick(choice.key)}
-				accessibilityRole="button"
-				accessibilityLabel={choice.label}
-				accessibilityState={{ selected }}
+		<Pressable
+			onPress={() => onPick(choice.key)}
+			hitSlop={PILL_HIT_SLOP}
+			accessibilityRole="button"
+			accessibilityLabel={choice.label}
+			accessibilityState={{ selected }}
+		>
+			<Animated.View
+				style={[styles.pill, styles.shadow, selected && styles.selected, style]}
+				pointerEvents="none"
 			>
 				<Icon name={choice.icon} size={20} color={tint} />
 				<Text allowFontScaling={false} style={[styles.pillLabel, { color: tint }]}>
 					{choice.label}
 				</Text>
-			</Pressable>
-		</Animated.View>
+			</Animated.View>
+		</Pressable>
 	);
 }
 
@@ -224,9 +233,9 @@ const styles = themedStyles(() =>
 		},
 		typeIcon: { position: "absolute" },
 		pills: { gap: PILL_GAP, marginBottom: PILL_GAP, alignItems: "flex-start" },
-		// Grows out of the button: scaled about the button's centre line
-		pillSlot: { transformOrigin: "28px 50%" },
 		pill: {
+			// Grows out of the button: scaled about the button's centre line
+			transformOrigin: "28px 50%",
 			flexDirection: "row",
 			alignItems: "center",
 			gap: 9,

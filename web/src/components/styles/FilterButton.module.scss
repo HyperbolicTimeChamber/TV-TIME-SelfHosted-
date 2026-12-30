@@ -39,6 +39,10 @@
 	background: var(--surface-light);
 	color: var(--text);
 	box-shadow: var(--shadow);
+}
+
+.button,
+.pillTap {
 	cursor: pointer;
 	pointer-events: auto;
 }
@@ -83,12 +87,25 @@
 	margin-bottom: 10px;
 }
 
-/* Grows out of the button: scaled about the button's centre line */
-.pillSlot {
-	transform-origin: 28px 50%;
+/* Stands still while the pill in it moves; the space between two pills belongs to the nearer one */
+.pillTap {
+	position: relative;
+	padding: 0;
+	border: 0;
+	border-radius: 24px;
+	background: none;
+
+	&::before {
+		content: "";
+		position: absolute;
+		inset: -5px 0;
+	}
 }
 
 .pill {
+	/* Grows out of the button: scaled about the button's centre line */
+	transform-origin: 28px 50%;
+	pointer-events: none;
 	display: flex;
 	align-items: center;
 	gap: 9px;
