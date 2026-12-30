@@ -623,9 +623,10 @@ export function useSeasonActions({
 	);
 
 	const doMarkEpisodeWatched = useCallback(
-		async (ep: TMDBEpisode, jump = false) => {
-			if (!requireOnline()) return;
-			if (!user?.uid || markingEps.size > 0) return;
+		/** Resolves whether the watch was saved */
+		async (ep: TMDBEpisode, jump = false): Promise<boolean> => {
+			if (!requireOnline()) return false;
+			if (!user?.uid || markingEps.size > 0) return false;
 			setMarkingEps(new Set([ep.episode_number]));
 
 			try {
@@ -662,9 +663,11 @@ export function useSeasonActions({
 					watchCount: 1,
 				});
 				incrementDailyWatch("episode");
+				return true;
 			} catch (err: any) {
 				console.error("markEpisodeWatched failed:", err);
 				Alert.alert("Error", err.message || "Failed to mark episode as watched.");
+				return false;
 			} finally {
 				setMarkingEps(new Set());
 			}
@@ -682,7 +685,7 @@ export function useSeasonActions({
 	const handleMarkWatched = useCallback(
 		async (ep: TMDBEpisode, jump = false) => {
 			if (!requireOnline()) return;
-			if (guardTracking(() => doMarkEpisodeWatched(ep, jump))) {
+			if (guardTracking(async () => void (await doMarkEpisodeWatched(ep, jump)))) {
 				await doMarkEpisodeWatched(ep, jump);
 			}
 		},
@@ -749,19 +752,20 @@ export function useSeasonActions({
 	 * if the write fails.
 	 */
 	const unwatchEpisode = useCallback(
-		async (episode: number, oneWatch: boolean) => {
-			if (!requireOnline()) return;
-			if (!user?.uid) return;
+		/** Resolves whether a watch came off; a failed write throws */
+		async (episode: number, oneWatch: boolean): Promise<boolean> => {
+			if (!requireOnline()) return false;
+			if (!user?.uid) return false;
 			const sn = season.season_number;
 			const watched = watchedMap.get(episode);
 			const count = watched?.watchCount || 0;
-			if (count <= 0) return;
+			if (count <= 0) return false;
 			const ep = episodes.find((e: TMDBEpisode) => e.episode_number === episode);
 			const runtime = watched?.runtime || ep?.runtime || 0;
 			// Rewatch floor: never below the rewatch count (earlier runs' watches stay), so the
 			// carousel's Unwatch can't end a rewatch — only the drawers go lower, after asking
 			const floor = trackingItem?.rewatchCount ?? 0;
-			if (oneWatch && count <= floor) return;
+			if (oneWatch && count <= floor) return false;
 			const decrement = oneWatch && count > 1;
 			const cacheKey = `${sn}_${episode}`;
 			setWatchedEpisodeCountsCache(
@@ -835,6 +839,7 @@ export function useSeasonActions({
 					}
 				}
 				decrementDailyWatch("episode");
+				return true;
 			} catch (err) {
 				if (decrement) {
 					setWatchedEpisodeCountsCache(queryClient, user.uid, tmdbId, new Map([[cacheKey, count]]));
@@ -1053,9 +1058,15 @@ export function useSeasonActions({
 	 * Resolves with the episodes marked (empty on failure).
 	 */
 	const doMarkEpisodeRange = useCallback(
-		async (fromEp: number, toEp: number, level = 1, packed = false): Promise<EpisodeRef[]> => {
-			if (!requireOnline()) return [];
-			if (!user?.uid) return [];
+		/** Resolves with the episodes marked, false when it failed */
+		async (
+			fromEp: number,
+			toEp: number,
+			level = 1,
+			packed = false,
+		): Promise<EpisodeRef[] | false> => {
+			if (!requireOnline()) return false;
+			if (!user?.uid) return false;
 			const eps = episodes;
 			const epsToMark = eps.filter(
 				(e: TMDBEpisode) =>
@@ -1124,7 +1135,7 @@ export function useSeasonActions({
 			} catch (err: any) {
 				console.error("markEpisodeRange failed:", err);
 				Alert.alert("Error", err.message || "Failed to mark episodes.");
-				return [];
+				return false;
 			} finally {
 				setMarkingEps(new Set());
 			}
@@ -1146,7 +1157,7 @@ export function useSeasonActions({
 	/** Carousel (Speedster) backfill: pointer (or E1 of this season) through `episode`, up to the
 	 *  level — packed, so the catch-up reads as just watched */
 	const handleCarouselMarkThrough = useCallback(
-		async (_tmdbId: number, _season: number, episode: number): Promise<EpisodeRef[]> => {
+		async (_tmdbId: number, _season: number, episode: number): Promise<EpisodeRef[] | false> => {
 			const ne = trackingItem?.nextEpisode;
 			const from = ne && ne.season === season.season_number ? ne.episode : 1;
 			return doMarkEpisodeRange(from, episode, currentRewatchLevel ?? 1, true);
@@ -1157,10 +1168,11 @@ export function useSeasonActions({
 	const handleCarouselUnmark = useCallback(
 		async (_tmdbId: number, _season: number, episode: number) => {
 			try {
-				await unwatchEpisode(episode, true);
+				return await unwatchEpisode(episode, true);
 			} catch (err: any) {
 				console.error("unmarkEpisode failed:", err);
 				Alert.alert("Error", err.message || "Failed to unwatch episode.");
+				return false;
 			}
 		},
 		[unwatchEpisode],
@@ -1420,7 +1432,7 @@ export function useSeasonActions({
 	const handleCarouselMark = useCallback(
 		async (_tmdbId: number, _season: number, episode: number) => {
 			const ep = episodes.find((e: TMDBEpisode) => e.episode_number === episode);
-			if (ep) await doMarkEpisodeWatched(ep);
+			return ep ? doMarkEpisodeWatched(ep) : false;
 		},
 		[episodes, doMarkEpisodeWatched],
 	);

@@ -29,21 +29,23 @@ export interface EpisodeDetailModalProps extends EpisodeCardData {
 	/** Rewatch run number while rewatching (0/undefined = first watch). An episode counts
 	 *  as watched in this run only once its watch count exceeds it. */
 	rewatchCount?: number;
-	/** `runtime`: the card's runtime (TMDB) — used when the stored catalog has none yet */
+	/** `runtime`: the card's runtime (TMDB) — used when the stored catalog has none yet. Resolves
+	 *  false when nothing was saved (the handler has said why): the card keeps its count */
 	onMarkWatched: (
 		tmdbId: number,
 		season: number,
 		episode: number,
 		runtime?: number | null,
-	) => Promise<void>;
+	) => Promise<boolean | void>;
 	/** May resolve with the episodes it actually marked — the carousel mirrors exactly those
-	 *  (otherwise every episode from the current next one through the target) */
+	 *  (otherwise every episode from the current next one through the target); false = it failed */
 	onMarkWatchedThrough: (
 		tmdbId: number,
 		season: number,
 		episode: number,
-	) => Promise<void | Array<{ season: number; episode: number }>>;
-	onUnmarkWatched: (tmdbId: number, season: number, episode: number) => Promise<void>;
+	) => Promise<void | false | Array<{ season: number; episode: number }>>;
+	/** Resolves false when no watch came off */
+	onUnmarkWatched: (tmdbId: number, season: number, episode: number) => Promise<boolean | void>;
 	/** Skip the current episode without watching it (watchlist rewatches only) */
 	onSkipEpisode?: (tmdbId: number, season: number, episode: number) => Promise<void>;
 	onShowPress?: () => void;

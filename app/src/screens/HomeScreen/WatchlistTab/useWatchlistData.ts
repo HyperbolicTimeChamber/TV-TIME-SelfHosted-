@@ -1483,11 +1483,15 @@ export function useWatchlistData(userId: string | undefined) {
 	);
 
 	const handleMarkWatchedThrough = useCallback(
-		async (tmdbId: number, targetSeason: number, targetEpisode: number) => {
-			if (!requireOnline()) return;
-			if (!userId) return;
+		async (
+			tmdbId: number,
+			targetSeason: number,
+			targetEpisode: number,
+		): Promise<void | false> => {
+			if (!requireOnline()) return false;
+			if (!userId) return false;
 			const item = items.find((i) => i.tmdbId === tmdbId);
-			if (!item || !item.catalogShow) return;
+			if (!item || !item.catalogShow) return false;
 
 			const currentNext = item.nextEpisode ?? { season: 1, episode: 1 };
 			const catalog = item.catalogShow;
@@ -1518,7 +1522,7 @@ export function useWatchlistData(userId: string | undefined) {
 				}
 			}
 
-			if (epsToMark.length === 0) return;
+			if (epsToMark.length === 0) return false;
 
 			// Find what comes after the target episode
 			const nextAfterTarget = findNextEpisodeInCatalog(catalog, targetSeason, targetEpisode);
@@ -1544,29 +1548,34 @@ export function useWatchlistData(userId: string | undefined) {
 				true,
 			);
 			promote(tmdbId);
-			for (let i = 0; i < seasonEntries.length; i++) {
-				const [sn, eps] = seasonEntries[i];
-				const isLast = i === seasonEntries.length - 1;
-				await markSeasonWatchedCF(
-					userId,
-					tmdbId,
-					sn,
-					eps.map((e) => ({ episodeNumber: e.episodeNumber, name: e.name, runtime: e.runtime })),
-					isLast ? nextEpisode : null,
-					isLast ? isComplete : false,
-					isLast ? (nextAfterTarget?.title ?? null) : null,
-					isLast ? (nextAfterTarget?.airDate ?? null) : null,
-					{ endOffsetMs: endOffsets[i], packed: true },
-				).catch((err) => {
-					unpromote(tmdbId);
-					throw err;
-				});
+			let saved = 0;
+			try {
+				for (let i = 0; i < seasonEntries.length; i++) {
+					const [sn, eps] = seasonEntries[i];
+					const isLast = i === seasonEntries.length - 1;
+					await markSeasonWatchedCF(
+						userId,
+						tmdbId,
+						sn,
+						eps.map((e) => ({ episodeNumber: e.episodeNumber, name: e.name, runtime: e.runtime })),
+						isLast ? nextEpisode : null,
+						isLast ? isComplete : false,
+						isLast ? (nextAfterTarget?.title ?? null) : null,
+						isLast ? (nextAfterTarget?.airDate ?? null) : null,
+						{ endOffsetMs: endOffsets[i], packed: true },
+					);
+					saved++;
+				}
+			} catch (err: any) {
+				unpromote(tmdbId);
+				console.error("markWatchedThrough failed:", err);
+				Alert.alert("Error", err.message || "Failed to mark episodes.");
 			}
 
-			// Insert all into watched cache + update daily counter, at the same back-to-back finish
+			// Insert what was saved into watched cache + update daily counter, at the same back-to-back finish
 			// times the function stores (each season ending where the next starts)
 			const nowMs = Date.now();
-			for (let i = 0; i < seasonEntries.length; i++) {
+			for (let i = 0; i < saved; i++) {
 				const ordered = [...seasonEntries[i][1]].sort((a, b) => a.episodeNumber - b.episodeNumber);
 				const finished = staggerFinishTimes(
 					ordered.map((e) => e.runtime || 0),
@@ -1589,14 +1598,15 @@ export function useWatchlistData(userId: string | undefined) {
 					incrementDailyWatch("episode", finished[k]);
 				});
 			}
+			if (saved < seasonEntries.length) return false;
 		},
 		[userId, items, queryClient, markedCount, promote, unpromote],
 	);
 
 	const handleUnmarkEpisode = useCallback(
-		async (tmdbId: number, season: number, episode: number) => {
-			if (!requireOnline()) return;
-			if (!userId) return;
+		async (tmdbId: number, season: number, episode: number): Promise<boolean | void> => {
+			if (!requireOnline()) return false;
+			if (!userId) return false;
 			noteListChange(tmdbId);
 			const item = items.find((i) => i.tmdbId === tmdbId);
 			const catalog = item?.catalogShow;
@@ -1612,30 +1622,37 @@ export function useWatchlistData(userId: string | undefined) {
 					?.find((e) => e.season === season && e.episode === episode)?.watchCount ?? 1;
 			// Mid-rewatch never below the rewatch number: earlier runs' watches stay, so stepping
 			// back through the carousel unwatching can't end the rewatch
-			if (count <= rewatchFloor(tmdbId)) return;
+			if (count <= rewatchFloor(tmdbId)) return false;
 			const pointer = pointerFor(tmdbId, season, episode, count, count - 1);
 
 			// Off the real count (read first): a stale cached count can't delete watches
 			let restoredTo: Timestamp | null = null;
-			const final = await writeEpisodeWatchCount(
-				userId,
-				tmdbId,
-				{
-					season,
-					episode,
-					title: catalogEp?.title || "",
-					runtime: catalogEp?.runtime || 0,
-					airDate: catalogEp?.airDate || null,
-				},
-				count,
-				count - 1,
-				known,
-				pointer,
-				undefined,
-				(at) => {
-					restoredTo = at;
-				},
-			);
+			let final: number;
+			try {
+				final = await writeEpisodeWatchCount(
+					userId,
+					tmdbId,
+					{
+						season,
+						episode,
+						title: catalogEp?.title || "",
+						runtime: catalogEp?.runtime || 0,
+						airDate: catalogEp?.airDate || null,
+					},
+					count,
+					count - 1,
+					known,
+					pointer,
+					undefined,
+					(at) => {
+						restoredTo = at;
+					},
+				);
+			} catch (err: any) {
+				console.error("Unwatch failed:", err);
+				Alert.alert("Error", err.message || "Couldn't unwatch it.");
+				return false;
+			}
 			decrementDailyWatch("episode");
 			if (final > 0) {
 				// Put back to the watch before the undone play → its row goes back to that place
@@ -1685,11 +1702,16 @@ export function useWatchlistData(userId: string | undefined) {
 	);
 
 	const handleCarouselMarkWatched = useCallback(
-		async (tmdbId: number, season: number, episode: number, cardRuntime?: number | null) => {
-			if (!requireOnline()) return;
-			if (!userId) return;
+		async (
+			tmdbId: number,
+			season: number,
+			episode: number,
+			cardRuntime?: number | null,
+		): Promise<boolean | void> => {
+			if (!requireOnline()) return false;
+			if (!userId) return false;
 			const item = items.find((i) => i.tmdbId === tmdbId);
-			if (!item) return;
+			if (!item) return false;
 			const catalog = item.catalogShow;
 			const catalogSeason = catalog?.seasons?.find((s) => s.seasonNumber === season);
 			const catalogEp = catalogSeason?.episodes?.find((e) => e.episodeNumber === episode);
@@ -1702,32 +1724,38 @@ export function useWatchlistData(userId: string | undefined) {
 			const nextInCatalog =
 				isCurrentNext && catalog ? findNextEpisodeInCatalog(catalog, season, episode) : null;
 
-			await markEpisodeWatched(
-				userId,
-				tmdbId,
-				season,
-				episode,
-				catalogEp?.title || "",
-				// A fresh episode can lack a runtime in the stored catalog: the card's (TMDB) one,
-				// else ask TMDB — or the watch counts 0 minutes ("N/A") until the next sync
-				catalogEp?.runtime ||
-					cardRuntime ||
-					(await fetchEpisodeRuntime(
-						useAuthStore.getState().appTmdbApiKey,
-						tmdbId,
-						season,
-						episode,
-					)),
-				isCurrentNext
-					? nextInCatalog
-						? { season: nextInCatalog.season, episode: nextInCatalog.episode }
-						: null
-					: currentNext,
-				isCurrentNext && !nextInCatalog,
-				skipTracking,
-				nextInCatalog?.title ?? null,
-				nextInCatalog?.airDate ?? null,
-			);
+			try {
+				await markEpisodeWatched(
+					userId,
+					tmdbId,
+					season,
+					episode,
+					catalogEp?.title || "",
+					// A fresh episode can lack a runtime in the stored catalog: the card's (TMDB) one,
+					// else ask TMDB — or the watch counts 0 minutes ("N/A") until the next sync
+					catalogEp?.runtime ||
+						cardRuntime ||
+						(await fetchEpisodeRuntime(
+							useAuthStore.getState().appTmdbApiKey,
+							tmdbId,
+							season,
+							episode,
+						)),
+					isCurrentNext
+						? nextInCatalog
+							? { season: nextInCatalog.season, episode: nextInCatalog.episode }
+							: null
+						: currentNext,
+					isCurrentNext && !nextInCatalog,
+					skipTracking,
+					nextInCatalog?.title ?? null,
+					nextInCatalog?.airDate ?? null,
+				);
+			} catch (err: any) {
+				console.error("markEpisodeWatched failed:", err);
+				Alert.alert("Error", err.message || "Failed to mark as watched.");
+				return false;
+			}
 
 			await stopHistoryLoad(queryClient, [QueryKey.WATCHED_EPISODES, userId, undefined]);
 			const now = Timestamp.now();

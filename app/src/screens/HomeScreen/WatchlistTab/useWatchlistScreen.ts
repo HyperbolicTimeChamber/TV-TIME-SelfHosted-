@@ -625,7 +625,14 @@ export function useWatchlistScreen(
 		async (movie: WatchedMovie) => {
 			if (!requireOnline()) return false;
 			if (!user?.uid) return;
-			await markMovieWatched(user.uid, movie.tmdbId, movie.runtime ?? 0);
+			try {
+				await markMovieWatched(user.uid, movie.tmdbId, movie.runtime ?? 0);
+			} catch (err: any) {
+				// The row changes only after the write: nothing to put back, the swipe snaps back
+				console.error("Movie rewatch failed:", err);
+				Alert.alert("Error", err.message || "Couldn't mark it watched again.");
+				return false;
+			}
 			insertWatchedMovieCache(queryClient, user.uid, {
 				...movie,
 				watchCount: (movie.watchCount || 0) + 1,
@@ -639,19 +646,33 @@ export function useWatchlistScreen(
 	const handleMovieSwipeRight = useCallback(
 		async (movie: WatchedMovie) => {
 			if (!requireOnline()) return false;
-			if (!user?.uid) return;
-			noteListChange(movie.tmdbId);
-			if ((movie.watchCount || 0) <= 1) swipedOff.current.add(`movie_${movie.id}`);
+			if (!user?.uid) return false;
 			const count = movie.watchCount || 0;
-			if (count <= 0) return;
-			// Off the real count (read first): a stale cached count can't delete watches
-			const final = await writeMovieWatchCount(
-				user.uid,
-				movie.tmdbId,
-				movie.runtime ?? 0,
-				count,
-				count - 1,
-			);
+			if (count <= 0) return false;
+			noteListChange(movie.tmdbId);
+			const rowKey = `movie_${movie.id}`;
+			if (count <= 1) swipedOff.current.add(rowKey);
+			let final: number;
+			try {
+				// Off the real count (read first): a stale cached count can't delete watches
+				final = await writeMovieWatchCount(
+					user.uid,
+					movie.tmdbId,
+					movie.runtime ?? 0,
+					count,
+					count - 1,
+				);
+			} catch (err: any) {
+				swipedOff.current.delete(rowKey);
+				console.error("Movie unwatch failed:", err);
+				Alert.alert("Error", err.message || "Couldn't unwatch it.");
+				return false;
+			}
+			// Unchanged: the swipe snaps back
+			if (final === count) {
+				swipedOff.current.delete(rowKey);
+				return false;
+			}
 			setWatchedMovieCount(queryClient, user.uid, movie.tmdbId, final);
 			decrementDailyWatch("movie");
 		},
