@@ -14,12 +14,12 @@ import {
 import { Pressable } from "react-native-gesture-handler";
 import Reanimated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useZoomFromThumb, type ScreenRect } from "../hooks/useZoomFromThumb";
 import { useSubjectLink } from "../hooks/useSubjectLink";
 import { tmdbLogoUri, tmdbPosterUri } from "../hooks/useTmdbImage";
-import { PhotoSubjectKind } from "../enums";
+import { PhotoSubjectKind, IconName } from "../enums";
 import type { PhotoSubject } from "../types";
 import { colors, spacing, typography, themedStyles } from "../theme";
 
@@ -125,7 +125,7 @@ function PhotoViewer({
 					</Text>
 					<View style={styles.pillDivider} />
 					<Text style={styles.pillLink}>{label}</Text>
-					<Ionicons name="open-outline" size={14} color={colors.primary} />
+					<Icon name={IconName.OPEN} size={14} color={colors.primary} />
 				</RNPressable>
 			</Reanimated.View>
 		</Modal>

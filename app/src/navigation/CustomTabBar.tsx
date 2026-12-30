@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { View, TouchableOpacity, StyleSheet, useWindowDimensions } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../components/Icon";
+import { IconName } from "../enums";
 import Reanimated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StackActions, useNavigation } from "@react-navigation/native";
@@ -10,14 +11,11 @@ import { useAppPrefsStore } from "../stores/appPrefsStore";
 import { mainTabs, type MainTab } from "./tabs";
 import { usePillGlide } from "../hooks/usePillGlide";
 
-const ICONS: Record<
-	MainTab,
-	{ icon: keyof typeof Ionicons.glyphMap; iconOutline: keyof typeof Ionicons.glyphMap }
-> = {
-	[Route.HOME]: { icon: "home", iconOutline: "home-outline" },
-	[Route.CALENDAR]: { icon: "calendar", iconOutline: "calendar-outline" },
-	[Route.SEARCH]: { icon: "search", iconOutline: "search-outline" },
-	[Route.PROFILE]: { icon: "person", iconOutline: "person-outline" },
+const ICONS: Record<MainTab, IconName> = {
+	[Route.HOME]: IconName.HOME,
+	[Route.CALENDAR]: IconName.CALENDAR,
+	[Route.SEARCH]: IconName.SEARCH,
+	[Route.PROFILE]: IconName.PERSON,
 };
 
 // A custom tabBar emits no `tabPress`, so screens that want to know a tab *button* was pressed
@@ -58,7 +56,7 @@ export default function CustomTabBar({ activeTab }: Props) {
 	const { bottom } = useSafeAreaInsets();
 	const navigation = useNavigation<any>();
 	const calendarEnabled = useAppPrefsStore((s) => s.prefs.calendarEnabled);
-	const tabs = mainTabs(calendarEnabled).map((route) => ({ route, ...ICONS[route] }));
+	const tabs = mainTabs(calendarEnabled).map((route) => ({ route, icon: ICONS[route] }));
 	const activeIndex = tabs.findIndex((t) => t.route === activeTab);
 	const tabWidth = useWindowDimensions().width / tabs.length;
 	const bar = usePillGlide(activeIndex, activeIndex * tabWidth, tabWidth);
@@ -89,8 +87,9 @@ export default function CustomTabBar({ activeTab }: Props) {
 						}}
 						activeOpacity={0.7}
 					>
-						<Ionicons
-							name={isActive ? tab.icon : tab.iconOutline}
+						<Icon
+							name={tab.icon}
+							filled={isActive}
 							size={28}
 							color={isActive ? colors.primary : colors.textMuted}
 						/>

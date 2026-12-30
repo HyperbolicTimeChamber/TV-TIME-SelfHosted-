@@ -2,15 +2,14 @@ import { memo, type ReactNode } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import { colors } from "../../theme";
 import { TMDBShow, MediaType } from "../../types";
-import { CustomListView } from "../../enums";
+import { CustomListView, IconName } from "../../enums";
 import PosterImage from "../../components/PosterImage";
 import { tmdbBlurredBackdropUri } from "../../hooks/useTmdbImage";
 import { searchMediaType } from "../../utils";
 import { styles } from "./styles";
-import { HiCheck } from "../../components/HiIcons";
 
 /** List rows: the backdrop washes in instead of popping (as on the list page's cards) */
 const BACKDROP_FADE_MS = 200;
@@ -92,9 +91,9 @@ function SearchCard({
 				<ActivityIndicator size="small" color={colors.onImage} />
 			) : // Vector glyphs sit in the middle of their box — a text "+" rode high and off centre
 			isInWatchlist ? (
-				<HiCheck size={18} color={colors.onImage} />
+				<Icon name={IconName.CHECKMARK} size={18} color={colors.onImage} />
 			) : (
-				<Ionicons name="add" size={18} color={colors.onImage} />
+				<Icon name={IconName.ADD} size={18} color={colors.onImage} />
 			)}
 		</TouchableOpacity>
 	);
@@ -114,7 +113,7 @@ function SearchCard({
 			activeOpacity={0.7}
 			accessibilityLabel="Add to List"
 		>
-			<Ionicons name={isListed ? "bookmark" : "bookmark-outline"} size={14} color={colors.onImage} />
+			<Icon name={IconName.BOOKMARK} filled={isListed} size={14} color={colors.onImage} />
 		</TouchableOpacity>
 	);
 

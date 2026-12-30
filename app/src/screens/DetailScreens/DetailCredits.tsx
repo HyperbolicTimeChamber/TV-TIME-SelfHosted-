@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Animated, View, Text, StyleSheet } from "react-native";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 import { tmdbPosterUri } from "../../hooks/useTmdbImage";
 import SkeletonLine, { useSharedShimmer } from "../../components/SkeletonLine";
 import PhotoTrigger from "../../components/PhotoViewer";
@@ -57,7 +58,7 @@ function Avatar({ profile, pending }: Readonly<{ profile: string | null; pending
 					accessibilityIgnoresInvertColors
 				/>
 			) : shimmering ? null : (
-				<Ionicons name="person" size={22} color={colors.textMuted} />
+				<Icon name={IconName.PERSON} filled size={22} color={colors.textMuted} />
 			)}
 		</View>
 	);

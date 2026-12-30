@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
-/** Search bar clear button (IoIosCloseCircle) — results and suggestions pages */
+/** Search bar clear button (IconName.CLOSE_CIRCLE) — results and suggestions pages */
 export const CLEAR_ICON_SIZE = 20;
 
 /** Poster card corners: the same 16 as a list card, so the pills and badges sit in matching curves */

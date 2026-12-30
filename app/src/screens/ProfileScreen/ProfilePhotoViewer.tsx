@@ -10,7 +10,8 @@ import {
 } from "react-native";
 import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useZoomFromThumb, type ScreenRect } from "../../hooks/useZoomFromThumb";
 import { chooseProfilePhoto, PhotoPickResult, removeProfilePhoto } from "../../services/profilePhoto";
@@ -96,7 +97,7 @@ export default function ProfilePhotoViewer({
 					accessibilityRole="button"
 					accessibilityLabel="Back"
 				>
-					<Ionicons name="arrow-back" size={24} color={WHITE} />
+					<Icon name={IconName.ARROW_BACK} size={24} color={WHITE} />
 				</Pressable>
 				<Text allowFontScaling={false} style={styles.headerName} numberOfLines={1}>
 					{name}
@@ -111,7 +112,7 @@ export default function ProfilePhotoViewer({
 					{busy ? (
 						<ActivityIndicator size="small" color={WHITE} />
 					) : (
-						<Ionicons name="pencil" size={22} color={WHITE} />
+						<Icon name={IconName.PENCIL} size={22} color={WHITE} />
 					)}
 				</Pressable>
 			</Animated.View>
@@ -128,7 +129,7 @@ export default function ProfilePhotoViewer({
 						accessibilityLabel={`${name}'s profile photo`}
 					/>
 				) : (
-					<Ionicons name="person" size={size / 2} color={colors.textMuted} />
+					<Icon name={IconName.PERSON} filled size={size / 2} color={colors.textMuted} />
 				)}
 			</Animated.View>
 			<Animated.View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }, fade]}>
@@ -138,7 +139,7 @@ export default function ProfilePhotoViewer({
 					disabled={busy}
 					accessibilityRole="button"
 				>
-					<Ionicons name="images-outline" size={18} color={colors.onPrimary} />
+					<Icon name={IconName.IMAGES} size={18} color={colors.onPrimary} />
 					<Text style={styles.primaryText}>{uri ? "Change Photo" : "Add Photo"}</Text>
 				</Pressable>
 				{canRemove && (

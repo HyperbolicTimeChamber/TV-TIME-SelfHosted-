@@ -5,7 +5,7 @@ import { Text, View } from "react-native";
 // TextInput left the keyboard over the sheet (Add to List's fix)
 import { Pressable } from "react-native-gesture-handler";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../../components/Icon";
 import * as Haptics from "expo-haptics";
 import Animated, {
 	Easing,
@@ -15,7 +15,7 @@ import Animated, {
 	LinearTransition,
 } from "react-native-reanimated";
 import SortSheet, { sortSheetStyles, type SortOption } from "../../../components/SortSheet";
-import { HISTORY_FACET_MAX, HistoryFilter, HistorySort } from "../../../enums";
+import { HISTORY_FACET_MAX, HistoryFilter, HistorySort, IconName } from "../../../enums";
 import type { HistoryFacets } from "../../../types";
 import {
 	HISTORY_FILTER_LABEL,
@@ -33,7 +33,6 @@ import {
 import { colors } from "../../../theme";
 import { titleCase } from "../../../utils/format";
 import { styles } from "./styles";
-import { HiCheck } from "../../../components/HiIcons";
 
 const SORT_OPTIONS: SortOption<HistorySort>[] = HISTORY_SORTS.map((value) => ({
 	value,
@@ -88,7 +87,7 @@ function Chip({
 	on: boolean;
 	disabled?: boolean;
 	/** In place of the check — e.g. a typed keyword's add */
-	icon?: keyof typeof Ionicons.glyphMap;
+	icon?: IconName;
 	onPress: () => void;
 }) {
 	return (
@@ -111,9 +110,9 @@ function Chip({
 				{(on || icon) && (
 					<Animated.View entering={CHECK_IN} exiting={CHECK_OUT}>
 						{on ? (
-							<HiCheck size={16} color={colors.onPrimary} />
+							<Icon name={IconName.CHECKMARK} size={16} color={colors.onPrimary} />
 						) : (
-							<Ionicons name={icon!} size={16} color={colors.text} />
+							<Icon name={icon!} size={16} color={colors.text} filled />
 						)}
 					</Animated.View>
 				)}
@@ -220,7 +219,11 @@ export default function HistoryViewSheet({
 				)}
 			</View>
 			<View style={[styles.keywordField, focused && styles.keywordFieldFocused]}>
-				<Ionicons name="search" size={16} color={focused ? colors.text : colors.textSecondary} />
+				<Icon
+					name={IconName.SEARCH}
+					size={16}
+					color={focused ? colors.text : colors.textSecondary}
+				/>
 				<BottomSheetTextInput
 					style={styles.keywordInput}
 					value={term}
@@ -246,7 +249,7 @@ export default function HistoryViewSheet({
 							accessibilityLabel="Clear search"
 							style={({ pressed }) => pressed && styles.chipPressed}
 						>
-							<Ionicons name="close-circle" size={18} color={colors.textSecondary} />
+							<Icon name={IconName.CLOSE_CIRCLE} size={18} color={colors.textSecondary} />
 						</Pressable>
 					</Animated.View>
 				)}
@@ -304,7 +307,7 @@ export default function HistoryViewSheet({
 							<Chip
 								label="More"
 								on={false}
-								icon="chevron-down"
+								icon={IconName.CHEVRON_DOWN}
 								onPress={() => setAllCountries(true)}
 							/>
 						)}
@@ -331,7 +334,7 @@ export default function HistoryViewSheet({
 							<Chip
 								label="More"
 								on={false}
-								icon="chevron-down"
+								icon={IconName.CHEVRON_DOWN}
 								onPress={() => setStudioLimit((n) => n + STUDIO_MORE_STEP)}
 							/>
 						)}
@@ -349,7 +352,7 @@ export default function HistoryViewSheet({
 								...region.genres,
 							].join(" · ")}
 							on={false}
-							icon="sparkles"
+							icon={IconName.SPARKLES}
 							onPress={applyRegion}
 						/>
 					)}

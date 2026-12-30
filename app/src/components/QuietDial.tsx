@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
+import { IconName } from "../enums";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, {
 	runOnJS,
@@ -72,7 +73,7 @@ function Handle({
 	from: SharedValue<number>;
 	/** The far end: this many hours on */
 	span?: SharedValue<number>;
-	icon: "moon" | "notifications";
+	icon: IconName.MOON | IconName.NOTIFICATIONS;
 	radius: number;
 	centre: number;
 }) {
@@ -88,7 +89,7 @@ function Handle({
 	});
 	return (
 		<Reanimated.View style={[styles.handle, place]}>
-			<Ionicons name={icon} size={15} color={DISC_ICON} />
+			<Icon name={icon} size={15} color={DISC_ICON} filled />
 		</Reanimated.View>
 	);
 }
@@ -100,7 +101,7 @@ function Time({
 	hour,
 	onStep,
 }: {
-	icon: "moon" | "notifications";
+	icon: IconName.MOON | IconName.NOTIFICATIONS;
 	label: string;
 	hour: number;
 	onStep: (by: number) => void;
@@ -116,7 +117,7 @@ function Time({
 			accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
 			onAccessibilityAction={(e) => onStep(e.nativeEvent.actionName === "increment" ? 1 : -1)}
 		>
-			<Ionicons name={icon} size={18} color={colors.textSecondary} />
+			<Icon name={icon} size={18} color={colors.textSecondary} filled />
 			<Text style={styles.timeText} maxFontSizeMultiplier={1}>
 				{hourNumber(hour)}:00
 				<Text style={styles.half}> {half}</Text>
@@ -290,9 +291,9 @@ export default function QuietDial({
 								</Text>
 							);
 						})}
-						<Handle icon="moon" grab={grab} end={DialGrab.START} from={from} radius={radius} centre={centre} />
+						<Handle icon={IconName.MOON} grab={grab} end={DialGrab.START} from={from} radius={radius} centre={centre} />
 						<Handle
-							icon="notifications"
+							icon={IconName.NOTIFICATIONS}
 							grab={grab}
 							end={DialGrab.END}
 							from={from}
@@ -303,13 +304,13 @@ export default function QuietDial({
 					</View>
 					<View style={styles.times} pointerEvents="none">
 						<Time
-							icon="moon"
+							icon={IconName.MOON}
 							label="Quiet from"
 							hour={start}
 							onStep={(by) => step(wrapHour(start + by), end)}
 						/>
 						<Time
-							icon="notifications"
+							icon={IconName.NOTIFICATIONS}
 							label="Quiet until"
 							hour={end}
 							onStep={(by) => step(start, wrapHour(end + by))}

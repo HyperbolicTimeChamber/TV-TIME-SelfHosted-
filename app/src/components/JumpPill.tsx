@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
+import { IconName } from "../enums";
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { colors, spacing, themedStyles, typography } from "../theme";
 
@@ -35,7 +36,7 @@ export default function JumpPill({
 				accessibilityRole="button"
 				accessibilityLabel={`Back to ${label}`}
 			>
-				<Ionicons name="arrow-down" size={16} color={colors.onPrimary} />
+				<Icon name={IconName.ARROW_DOWN} size={16} color={colors.onPrimary} />
 				<Text allowFontScaling={false} style={styles.label}>
 					{label}
 				</Text>

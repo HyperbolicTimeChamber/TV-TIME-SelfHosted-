@@ -48,7 +48,7 @@ import {
 import { pickJsonFile } from "../../services/customListsFiles";
 import { clearLocalProfile } from "../../services/profilePhoto";
 import { CloudFunction, ProfileStackParamList, Route } from "../../types";
-import { ACCOUNT_IMPORT_MAX_BYTES, ReleaseChannel, UPDATE_CHANNEL } from "../../enums";
+import { ACCOUNT_IMPORT_MAX_BYTES, ReleaseChannel, UPDATE_CHANNEL, IconName } from "../../enums";
 import { INSTALLED_BUILD, UPDATES_SUPPORTED } from "../../services/appUpdate";
 import { showUpdateNotification } from "../../services/updateNotifications";
 import { scheduleFakeAiring, sendSampleAlerts } from "../../services/airingScheduler";
@@ -381,34 +381,34 @@ export default function SettingsScreen() {
 						<View style={styles.headerSpacer} />
 					</View>
 					<Section title="Preferences">
-						{pageRow(Route.APPEARANCE, "color-palette-outline", "Appearance", themeSummary(getActiveThemePrefs()), true)}
-						{pageRow(Route.NOTIFICATIONS, "notifications-outline", "Notifications", alerts)}
+						{pageRow(Route.APPEARANCE, IconName.PALETTE, "Appearance", themeSummary(getActiveThemePrefs()), true)}
+						{pageRow(Route.NOTIFICATIONS, IconName.NOTIFICATIONS, "Notifications", alerts)}
 					</Section>
 
 					<Section title="Pages">
-						{pageRow(Route.HOME_PREFS, "home-outline", "Home", homeSummary(appPrefs), true)}
-						{pageRow(Route.CALENDAR_PREFS, "calendar-outline", "Calendar", calendarSummary(appPrefs))}
-						{pageRow(Route.PROFILE_PREFS, "person-outline", "Profile", displayNameOf(localProfile, user?.displayName))}
+						{pageRow(Route.HOME_PREFS, IconName.HOME, "Home", homeSummary(appPrefs), true)}
+						{pageRow(Route.CALENDAR_PREFS, IconName.CALENDAR, "Calendar", calendarSummary(appPrefs))}
+						{pageRow(Route.PROFILE_PREFS, IconName.PERSON, "Profile", displayNameOf(localProfile, user?.displayName))}
 					</Section>
 
 					<Section title="Your data">
 						<LinkRow
 							first
-							icon="sync-outline"
+							icon={IconName.SYNC}
 							label={hasCompletedImport ? "Re-sync TV Time Data" : "Import TV Time Data"}
 							hint="Bring in what you watched on TV Time"
 							opens
 							onPress={() => navigation.navigate(Route.IMPORT_DATA)}
 						/>
 						<LinkRow
-							icon="download-outline"
+							icon={IconName.DOWNLOAD}
 							label="Export My Data"
 							hint="Save your titles, history and lists to a file"
 							disabled={!!exporting}
 							onPress={() => requireOnline() && setExportSheetVisible(true)}
 						/>
 						<LinkRow
-							icon="document-outline"
+							icon={IconName.DOCUMENT}
 							label="Import Data"
 							hint="Add titles and lists from a Watchloom export"
 							disabled={importing}
@@ -434,7 +434,7 @@ export default function SettingsScreen() {
 						<Section title="Account">
 							<LinkRow
 								first
-								icon="key-outline"
+								icon={IconName.KEY}
 								label="Change Password"
 								hint={`Emails a reset link to ${user?.email}`}
 								onPress={() => requireOnline() && setPasswordVisible(true)}

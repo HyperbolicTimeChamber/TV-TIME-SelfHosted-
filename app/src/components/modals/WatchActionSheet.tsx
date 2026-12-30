@@ -4,7 +4,7 @@ import { colors } from "../../theme";
 import type { MediaType } from "../../types";
 
 import { WatchAction } from "../../types/watchAction";
-import { HiCheck } from "../HiIcons";
+import { IconName } from "../../enums";
 
 export { WatchAction };
 
@@ -56,14 +56,14 @@ export default function WatchActionSheet({
 						/>
 						<SheetGroup>
 							<SheetOption
-								icon="refresh"
+								icon={IconName.REFRESH}
 								color={colors.accent}
 								title="Rewatch"
 								hint="Mark as watched again"
 								onPress={() => select(WatchAction.REWATCH)}
 							/>
 							<SheetOption
-								icon={watchCount > 1 ? "remove" : "eye-off-outline"}
+								icon={watchCount > 1 ? IconName.REMOVE : IconName.EYE_OFF}
 								color={colors.warningAmber}
 								title={watchCount > 1 ? "Watched Once Less" : "Mark Unwatched"}
 								hint={watchCount > 1 ? `Reduce to ${watchCount - 1}x` : "Remove from watched"}
@@ -72,7 +72,7 @@ export default function WatchActionSheet({
 							{/* At 2, "Watched Once Less" already lands on 1 */}
 							{showWatchedOnce && watchCount > 2 && (
 								<SheetOption
-									icon={HiCheck}
+									icon={IconName.CHECKMARK}
 									color={colors.watchedGreen}
 									title="Watched Once"
 									hint="Reset to 1x"
@@ -81,7 +81,7 @@ export default function WatchActionSheet({
 							)}
 							{watchCount > 1 && (
 								<SheetOption
-									icon="trash-outline"
+									icon={IconName.TRASH}
 									color={colors.destructiveRed}
 									title="Not Watched"
 									hint="Remove all watch history"

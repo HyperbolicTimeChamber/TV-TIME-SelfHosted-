@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { View, Text, StyleSheet, Animated } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
 import { colors, spacing, typography, themedStyles } from "../theme";
-import { LoadErrorKind, MediaType } from "../enums";
+import { LoadErrorKind, MediaType, IconName } from "../enums";
 import type { LoadErrorInfo } from "../utils";
 import { MessageButton, MessageText } from "./MessageScreenParts";
 import NotFoundArt, { useArtHeight } from "./NotFoundArt";
@@ -34,12 +34,12 @@ export default function ErrorState({ info, mediaType, primary, secondary }: Prop
 
 	const icon =
 		info.kind === LoadErrorKind.OFFLINE
-			? "cloud-offline-outline"
+			? IconName.CLOUD_OFFLINE
 			: info.kind === LoadErrorKind.SERVER
-				? "alert-circle-outline"
+				? IconName.ALERT_CIRCLE
 				: mediaType === MediaType.MOVIE
-					? "film-outline"
-					: "tv-outline";
+					? IconName.FILM
+					: IconName.TV;
 
 	// Reserve the character's height + a gap so the buttons never overlap it
 	const artH = useArtHeight();
@@ -56,7 +56,7 @@ export default function ErrorState({ info, mediaType, primary, secondary }: Prop
 			>
 				{!showArt && (
 					<View style={styles.iconRing}>
-						<Ionicons name={icon} size={44} color={colors.textSecondary} />
+						<Icon name={icon} size={44} color={colors.textSecondary} />
 					</View>
 				)}
 				<Text style={styles.title}>{info.title}</Text>

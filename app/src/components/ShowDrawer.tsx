@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { WhereToWatchCompact, WhereToWatchPlacement } from "./WhereToWatch";
 import { formatIsoDate } from "../utils/format";
 import { LocalReleaseInline } from "./LocalReleaseLine";
-import { MediaType } from "../enums";
+import { MediaType, IconName } from "../enums";
 import {
 	View,
 	Text,
@@ -18,7 +18,7 @@ import {
 import { GestureHandlerRootView, Pressable } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
 import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { SheetGroup, SheetOption } from "./modals/BottomSheet";
 import SkeletonLine, { useSharedShimmer } from "./SkeletonLine";
@@ -40,7 +40,7 @@ export type { ShowDrawerData };
 export interface ShowDrawerAction {
 	key: string;
 	label: string;
-	icon: React.ComponentProps<typeof Ionicons>["name"];
+	icon: IconName;
 	/** Second line under the label */
 	hint?: string;
 	destructive?: boolean;
@@ -204,8 +204,8 @@ export default function ShowDrawer({
 										hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
 										accessibilityLabel="Add to List"
 									>
-										<Ionicons
-											name={isListed ? "bookmark" : "bookmark-outline"}
+										<Icon
+											name={IconName.BOOKMARK} filled={isListed}
 											size={20}
 											color={colors.text}
 										/>

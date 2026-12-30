@@ -1,8 +1,8 @@
 import React, { type ReactNode } from "react";
 import { TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
 import { colors, themedStyles } from "../theme";
-import { CircleButtonTone } from "../enums";
+import { CircleButtonTone, IconName } from "../enums";
 
 const FILL = themedStyles<Record<CircleButtonTone, string>>(() => ({
 	[CircleButtonTone.OVERLAY]: colors.badgeOverlay,
@@ -50,11 +50,11 @@ function iconColor(tone: CircleButtonTone = CircleButtonTone.SURFACE): string {
 	return colors.text;
 }
 
-/** Circular back button (Ionicons' chevron sits 2px left of centre — corrected here, once) */
+/** Circular back button */
 export function CircleBackButton(props: Omit<Props, "children" | "accessibilityLabel">) {
 	return (
 		<CircleButton {...props} accessibilityLabel="Back">
-			<Ionicons name="chevron-back" size={26} color={iconColor(props.tone)} style={styles.chevron} />
+			<Icon name={IconName.CHEVRON_BACK} size={26} color={iconColor(props.tone)} />
 		</CircleButton>
 	);
 }
@@ -70,5 +70,4 @@ const styles = themedStyles(() => StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center",
 	},
-	chevron: { marginRight: 2 },
 }));

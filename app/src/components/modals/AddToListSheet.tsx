@@ -29,7 +29,7 @@ import Reanimated, {
 	withSequence,
 	withTiming,
 } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { useAuthStore } from "../../stores";
@@ -42,6 +42,7 @@ import {
 	NEW_LIST_HINTS,
 	NEW_LIST_SUBTITLE,
 	NEW_LIST_TITLE,
+	IconName,
 } from "../../enums";
 import type { CustomList, CustomListEntry } from "../../types";
 import { listCoverItem, listHasItem, sheetListOrder, titleCount } from "../../utils";
@@ -338,7 +339,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 										{searchable && (
 											<View style={styles.searchRow}>
 												<View style={styles.searchField}>
-													<Ionicons name="search" size={16} color={colors.textSecondary} />
+													<Icon name={IconName.SEARCH} size={16} color={colors.textSecondary} />
 													<BottomSheetTextInput
 														style={styles.searchInput}
 														value={search}
@@ -380,7 +381,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 													style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
 												>
 													<View style={[styles.cover, styles.coverCreate]}>
-														<Ionicons name="add" size={26} color={colors.background} />
+														<Icon name={IconName.ADD} size={26} color={colors.background} />
 													</View>
 													<View style={styles.rowContent}>
 														<Text style={styles.rowText} numberOfLines={1}>
@@ -405,7 +406,7 @@ export default function AddToListSheet({ entry, onClose, hideCounts = false }: R
 												style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
 											>
 												<View style={[styles.cover, styles.coverCreate]}>
-													<Ionicons name="add" size={26} color={colors.background} />
+													<Icon name={IconName.ADD} size={26} color={colors.background} />
 												</View>
 												<View style={styles.rowContent}>
 													<Text style={styles.rowText}>New List</Text>
@@ -477,7 +478,7 @@ function ListRow({
 				/>
 			) : (
 				<View style={[styles.cover, styles.coverEmpty]}>
-					<Ionicons name="list" size={22} color={colors.textMuted} />
+					<Icon name={IconName.LIST} size={22} color={colors.textMuted} />
 				</View>
 			)}
 			<View style={styles.rowContent}>
@@ -510,7 +511,7 @@ function Badge({ listed }: { listed: boolean }) {
 	const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 	return (
 		<Reanimated.View style={[styles.badge, listed && styles.badgeActive, style]}>
-			<Ionicons name={listed ? "bookmark" : "bookmark-outline"} size={15} color={colors.text} />
+			<Icon name={IconName.BOOKMARK} filled={listed} size={15} color={colors.text} />
 		</Reanimated.View>
 	);
 }

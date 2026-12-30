@@ -8,7 +8,8 @@ import {
 	ActivityIndicator,
 } from "react-native";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 import { MediaType, type CustomListItem, type TMDBShow } from "../../types";
 import { useShowDetails, useTitleInfo, useTrackingEntry } from "../../hooks";
 import { useAuthStore } from "../../stores";
@@ -31,7 +32,6 @@ import { showFromListItem } from "../../utils/customLists";
 import { deriveHistoryCard, deriveListTags, formatRuntime, todayStr } from "../../utils";
 import ListCardTags from "./ListCardTags";
 import SearchCard from "../SearchScreen/SearchCard";
-import { HiCheck } from "../../components/HiIcons";
 
 /** The card (taller than the calendar's), and the row under the square — the add button / Tracking
  *  tag and the status tags share it, so they line up */
@@ -265,14 +265,14 @@ export function ListRow({
 								<ActivityIndicator size="small" color={colors.onPrimary} />
 							) : (
 								<>
-									<Ionicons name="play" size={12} color={colors.onPrimary} />
+									<Icon name={IconName.PLAY} size={12} color={colors.onPrimary} />
 									<Text style={styles.addText}>Resume</Text>
 								</>
 							)}
 						</Pressable>
 					) : tracked ? (
 						<View style={styles.trackingTag}>
-							<HiCheck size={14} color={colors.onPrimary} />
+							<Icon name={IconName.CHECKMARK} size={14} color={colors.onPrimary} />
 							<Text style={styles.trackingText}>Watchlist</Text>
 						</View>
 					) : (
@@ -292,7 +292,7 @@ export function ListRow({
 								<ActivityIndicator size="small" color={colors.onPrimary} />
 							) : (
 								<>
-									<Ionicons name="add" size={14} color={colors.onPrimary} />
+									<Icon name={IconName.ADD} size={14} color={colors.onPrimary} />
 									<Text style={styles.addText}>Watchlist</Text>
 								</>
 							)}
@@ -373,7 +373,7 @@ export function ReorderRow({ item, index }: Readonly<{ item: CustomListItem; ind
 						{item.title}
 					</Text>
 					<TypeBadge mediaType={item.mediaType} />
-					<Ionicons name="reorder-three" size={24} color={colors.textMuted} />
+					<Icon name={IconName.REORDER} size={24} color={colors.textMuted} />
 				</TouchableOpacity>
 			</LiftedCard>
 		</PartingRow>

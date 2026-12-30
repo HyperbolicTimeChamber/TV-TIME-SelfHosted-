@@ -8,9 +8,8 @@ import { ModalBackdrop, ModalLogo } from "../../components/modals/ModalArt";
 import { getCachedCatalogShow } from "../../hooks/useWatchlist";
 import { colors } from "../../theme";
 import { MediaType, TMDBShow } from "../../types";
-import { WatchProgress } from "../../enums";
+import { WatchProgress, IconName } from "../../enums";
 import { searchMediaType as mediaTypeOf } from "../../utils";
-import { HiCheck } from "../../components/HiIcons";
 import type { SearchModalsProps } from "./searchModalProps";
 import MovieSheetInfo from "./MovieSheetInfo";
 
@@ -85,14 +84,14 @@ export default function SearchModals({
 						) : null}
 						<SheetGroup>
 							<SheetOption
-								icon="add"
+								icon={IconName.ADD}
 								color={colors.primary}
 								title="Add to Watchlist"
 								hint="Track it, not watched yet"
 								onPress={() => close(onMovieAddOnly)}
 							/>
 							<SheetOption
-								icon={HiCheck}
+								icon={IconName.CHECKMARK}
 								color={colors.watchedGreen}
 								title="Add & Mark as Watched"
 								hint="Already seen it"

@@ -5,7 +5,7 @@ import { Pressable } from "react-native-gesture-handler";
 import { BottomSheetFlatList, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRegionProviders, useStoredRegions } from "../../hooks/useRegionProviders";
 import { tmdbPosterUri } from "../../hooks/useTmdbImage";
@@ -19,7 +19,12 @@ import {
 	regionName,
 	type RegionEntry,
 } from "../../utils/watchRegions";
-import { COUNTRY_SEARCH_MAX_LENGTH, PROVIDER_OPEN_GUARD_MS, type MediaType } from "../../enums";
+import {
+	COUNTRY_SEARCH_MAX_LENGTH,
+	PROVIDER_OPEN_GUARD_MS,
+	type MediaType,
+	IconName,
+} from "../../enums";
 import { colors, spacing, typography, themedStyles } from "../../theme";
 
 const HIGH_SEAS_ART = require("../../../assets/high-seas.webp");
@@ -149,7 +154,7 @@ export default function CountrySheet({
 											<Text style={styles.name} numberOfLines={1}>
 												{item.name}
 											</Text>
-											<Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+											<Icon name={IconName.CHEVRON_FORWARD} size={16} color={colors.textMuted} />
 										</Pressable>
 									)}
 								/>
@@ -194,7 +199,7 @@ function RegionDetail({
 						accessibilityLabel="Back to countries"
 						style={styles.back}
 					>
-						<Ionicons name="chevron-back" size={22} color={colors.text} />
+						<Icon name={IconName.CHEVRON_BACK} size={22} color={colors.text} />
 					</Pressable>
 					<Text style={[searchSheetStyles.title, styles.detailTitle]} numberOfLines={1}>
 						{`${regionFlag(region)} ${name}`}

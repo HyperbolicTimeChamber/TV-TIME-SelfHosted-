@@ -1,10 +1,10 @@
 import React from "react";
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from "react-native";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
 import { colors, typography, themedStyles } from "../theme";
 import { tmdbPosterUri } from "../hooks/useTmdbImage";
-import { MediaType } from "../enums";
+import { MediaType, IconName } from "../enums";
 
 const POSTER_WIDTH = 100;
 
@@ -48,8 +48,8 @@ export default function PosterImage({
 
 	return (
 		<View style={[style, styles.placeholder]}>
-			<Ionicons
-				name={isMovie ? "film-outline" : "tv-outline"}
+			<Icon
+				name={isMovie ? IconName.FILM : IconName.TV}
 				size={iconSize ?? (title ? 22 : 28)}
 				color={colors.textMuted}
 			/>

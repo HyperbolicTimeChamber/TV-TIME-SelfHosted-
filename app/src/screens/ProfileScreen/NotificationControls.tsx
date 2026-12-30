@@ -1,6 +1,7 @@
-import React, { useContext, useState, type ComponentProps } from "react";
+import React, { useContext, useState } from "react";
 import { Pressable, View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 import AccordionArrow, { Collapse } from "../../components/AccordionArrow";
 import HourWheel from "../../components/HourWheel";
 import SlidingTabs from "../../components/SlidingTabs";
@@ -90,7 +91,7 @@ export function LinkRow({
 	disabled,
 	first,
 }: {
-	icon?: ComponentProps<typeof Ionicons>["name"];
+	icon?: IconName;
 	label: string;
 	hint?: string;
 	value?: string;
@@ -120,7 +121,7 @@ export function LinkRow({
 			accessibilityHint={hint}
 			accessibilityState={{ selected: picked, expanded, disabled }}
 		>
-			{icon ? <Ionicons name={icon} size={20} color={colors.primary} /> : null}
+			{icon ? <Icon name={icon} size={20} color={colors.primary} /> : null}
 			<View style={styles.textWrap}>
 				<Text style={styles.rowText}>{label}</Text>
 				{hint ? <Text style={styles.hint}>{hint}</Text> : null}
@@ -134,10 +135,10 @@ export function LinkRow({
 				<AccordionArrow
 					open={expanded}
 					size={18}
-					icon={<Ionicons name="chevron-down" size={18} color={colors.textMuted} />}
+					icon={<Icon name={IconName.CHEVRON_DOWN} size={18} color={colors.textMuted} />}
 				/>
 			) : opens ? (
-				<Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+				<Icon name={IconName.CHEVRON_FORWARD} size={18} color={colors.textMuted} />
 			) : null}
 		</Pressable>
 	);
