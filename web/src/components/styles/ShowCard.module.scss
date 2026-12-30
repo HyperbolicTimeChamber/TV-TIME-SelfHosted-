@@ -185,7 +185,8 @@
 	align-items: center;
 	height: 18px;
 	background: $movie-purple;
-	padding: 0 8px;
+	/* Top 2px: Nunito's small capitals sit 1px high when centred */
+	padding: 2px 8px 0;
 	border-radius: 4px 0 0 4px;
 	font-size: 10px;
 	font-weight: 700;
@@ -203,7 +204,7 @@
 .freshTag {
 	height: 18px;
 	background: $warning-amber;
-	padding: 0 8px;
+	padding: 2px 8px 0;
 	border-radius: 0 4px 4px 0;
 	display: flex;
 	align-items: center;
@@ -215,7 +216,7 @@
 
 .tagBadge {
 	background: $warning-amber;
-	padding: 2px 8px;
+	padding: 3px 8px 1px;
 	border-radius: 4px;
 	margin-top: 8px;
 	font-size: 10px;
