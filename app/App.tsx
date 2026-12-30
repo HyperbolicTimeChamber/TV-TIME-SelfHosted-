@@ -10,12 +10,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import * as SplashScreen from "expo-splash-screen";
-import {
-	useFonts,
-	SmoochSans_400Regular,
-	SmoochSans_500Medium,
-} from "@expo-google-fonts/smooch-sans";
-import { Handjet_800ExtraBold } from "@expo-google-fonts/handjet";
+import { useFonts, Handjet_800ExtraBold } from "@expo-google-fonts/handjet";
 import { VT323_400Regular } from "@expo-google-fonts/vt323";
 import crashlytics from "@react-native-firebase/crashlytics";
 import { initAppCheck } from "./src/services/appCheck";
@@ -79,7 +74,7 @@ import { NoInternetModal } from "./src/components/modals";
 import CrashScreen from "./src/components/CrashScreen";
 import ErrorBoundary, { type CrashInfo } from "./src/components/ErrorBoundary";
 import { CRASH_COPY } from "./src/utils/crashCopy";
-import { colors, themedStyles, useThemeVersion } from "./src/theme";
+import { colors, fonts, themedStyles, useThemeVersion } from "./src/theme";
 import { AppOpenSource, FATAL_AUTH_ERRORS, OFFLINE_DELAY_MS, QueryKey, UPCOMING_CACHE_MS } from "./src/enums";
 import { trimUpcoming } from "./src/utils/upcomingReleases";
 import { createConnectivityGate } from "./src/utils/connectivityGate";
@@ -354,7 +349,12 @@ export default function App() {
 	// and the navigation state live outside it
 	const themeVersion = useThemeVersion();
 	// Non-blocking: text falls back to the system font until these load
-	useFonts({ SmoochSans_400Regular, SmoochSans_500Medium, Handjet_800ExtraBold, VT323_400Regular });
+	useFonts({
+		[fonts.smoochRegular]: require("./assets/fonts/SmoochSansRound_400Regular.ttf"),
+		[fonts.smoochMedium]: require("./assets/fonts/SmoochSansRound_500Medium.ttf"),
+		Handjet_800ExtraBold,
+		VT323_400Regular,
+	});
 	const setUser = useAuthStore((s) => s.setUser);
 	const setConnected = useUiStore((s) => s.setConnected);
 

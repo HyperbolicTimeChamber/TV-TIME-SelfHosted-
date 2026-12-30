@@ -2,7 +2,7 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import Icon from "../../../components/Icon";
 import { colors, themedStyles } from "../../../theme";
-import { HistoryProgress, IconName } from "../../../enums";
+import { COMPACT_PILL_MAX_SCALE, HistoryProgress, IconName } from "../../../enums";
 import ProgressRing from "./ProgressRing";
 import { RING_SIZE } from "./styles";
 
@@ -24,6 +24,7 @@ const COMPACT_ICON = 16;
  */
 export default function ProgressPill({ kind, percent = 0, compact = false }: Readonly<Props>) {
 	const size = compact ? compactStyles : fullStyles;
+	const maxScale = compact ? COMPACT_PILL_MAX_SCALE : undefined;
 	if (kind === HistoryProgress.PERCENT) {
 		return (
 			<View style={[styles.pill, size.pill, { backgroundColor: colors.warningAmber }]}>
@@ -31,7 +32,12 @@ export default function ProgressPill({ kind, percent = 0, compact = false }: Rea
 				<View style={compact ? styles.compactRing : undefined}>
 					<ProgressRing percent={percent} />
 				</View>
-				<Text style={[styles.text, size.text, { color: colors.onAmber }]}>{percent}%</Text>
+				<Text
+					maxFontSizeMultiplier={maxScale}
+					style={[styles.text, size.text, { color: colors.onAmber }]}
+				>
+					{percent}%
+				</Text>
 			</View>
 		);
 	}
@@ -55,7 +61,9 @@ export default function ProgressPill({ kind, percent = 0, compact = false }: Rea
 					style={styles.icon}
 				/>
 			)}
-			<Text style={[styles.text, size.text]}>{upToDate ? "Up To Date" : "Paused"}</Text>
+			<Text maxFontSizeMultiplier={maxScale} style={[styles.text, size.text]}>
+				{upToDate ? "Up To Date" : "Paused"}
+			</Text>
 		</View>
 	);
 }

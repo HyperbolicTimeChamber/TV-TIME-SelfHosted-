@@ -4,7 +4,7 @@
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/handjet": "0.4.3",
-    "@expo-google-fonts/smooch-sans": "0.4.2",
+    "@expo-google-fonts/nunito": "0.4.2",
     "@expo-google-fonts/vt323": "0.4.1",
     "@expo/vector-icons": "^15.0.2",
     "@gorhom/bottom-sheet": "^5.2.14",

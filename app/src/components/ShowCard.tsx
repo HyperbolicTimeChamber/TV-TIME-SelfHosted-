@@ -8,7 +8,14 @@ import Animated, {
 } from "react-native-reanimated";
 import { similarProps } from "../utils/similarProps";
 import { withHaptic } from "../utils/haptics";
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
+import {
+	View,
+	Text,
+	TouchableOpacity,
+	StyleSheet,
+	ActivityIndicator,
+	useWindowDimensions,
+} from "react-native";
 import { MediaType, FreshTag, JUST_AIRED_WINDOW_DAYS, WatchStatus } from "../types";
 import { colors, spacing, typography, themedStyles } from "../theme";
 import { CARD_RADIUS } from "../enums";
@@ -34,6 +41,9 @@ const MARK_FLIP_EASING = Easing.inOut(Easing.cubic);
 
 /** Pages narrower than this set the episode line tighter */
 const TIGHT_PAGE_DP = 350;
+/** A card less its episode line (margins, poster, checkmark), and the widest "S02 | E10 +12 FINALE" at font scale 1 */
+const EPISODE_LINE_AROUND_DP = 186;
+const EPISODE_LINE_DP = 172;
 
 interface ShowCardItem {
 	tmdbId: number;
@@ -84,8 +94,13 @@ export default memo(function ShowCard({
 	onCheckmarkLongPress,
 	onLongPress,
 }: Props) {
-	// Half a small foldable: the episode and its tag still fit one line
-	const tight = usePaneWidth() < TIGHT_PAGE_DP ? styles.tightEpisode : null;
+	// Half a small foldable, or a large system font: tighter, so the episode and its tag still fit one line
+	const { fontScale } = useWindowDimensions();
+	const lineRoomDp =
+		EPISODE_LINE_AROUND_DP + EPISODE_LINE_DP * Math.min(fontScale, CARD_MAX_FONT_SCALE);
+	const isTight = usePaneWidth() < Math.max(TIGHT_PAGE_DP, lineRoomDp);
+	const tight = isTight ? styles.tightEpisode : null;
+	const tightTag = isTight ? styles.tightTagText : null;
 	const ep =
 		item.nextEpisode ?? (item.mediaType === MediaType.TV ? { season: 1, episode: 1 } : null);
 	const episodeLabel = ep
@@ -226,7 +241,7 @@ export default memo(function ShowCard({
 										<View style={[styles.movieBadgeMerged, styles.watchedFade]}>
 											<Text
 												maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-												style={styles.movieBadgeText}
+												style={[styles.movieBadgeText, tightTag]}
 											>
 												MOVIE
 											</Text>
@@ -237,7 +252,7 @@ export default memo(function ShowCard({
 												<View style={[styles.freshTag, styles.watchedFreshTag]}>
 													<Text
 														maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-														style={[styles.freshTagText, styles.watchedYear]}
+														style={[styles.freshTagText, styles.watchedYear, tightTag]}
 													>
 														{item.releaseDate.substring(0, 4)}
 													</Text>
@@ -256,7 +271,7 @@ export default memo(function ShowCard({
 										>
 											<Text
 												maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-												style={[styles.tagBadgeText, styles.latestBadgeText]}
+												style={[styles.tagBadgeText, styles.latestBadgeText, tightTag]}
 											>
 												REWATCH {item.rewatchCount}
 											</Text>
@@ -280,7 +295,7 @@ export default memo(function ShowCard({
 									>
 										<Text
 											maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-											style={[styles.tagBadgeText, styles.latestBadgeText]}
+											style={[styles.tagBadgeText, styles.latestBadgeText, tightTag]}
 										>
 											REWATCH {item.rewatchCount}
 										</Text>
@@ -361,14 +376,17 @@ export default memo(function ShowCard({
 										<View style={styles.movieBadgeMerged}>
 											<Text
 												maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-												style={styles.movieBadgeText}
+												style={[styles.movieBadgeText, tightTag]}
 											>
 												MOVIE
 											</Text>
 										</View>
 										<TagArrow />
 										<View style={styles.freshTag}>
-											<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={styles.freshTagText}>
+											<Text
+												maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
+												style={[styles.freshTagText, tightTag]}
+											>
 												{isJustAired
 													? FreshTag.JUST_AIRED
 													: (item.releaseDate?.substring(0, 4) ?? "")}
@@ -400,14 +418,17 @@ export default memo(function ShowCard({
 										<View style={[styles.tagBadge, styles.inlineTag, styles.finaleBadge]}>
 											<Text
 												maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-												style={[styles.tagBadgeText, styles.finaleBadgeText]}
+												style={[styles.tagBadgeText, styles.finaleBadgeText, tightTag]}
 											>
 												{FreshTag.FINALE}
 											</Text>
 										</View>
 									) : rewatching ? null : isNewEpisode ? (
 										<View style={[styles.tagBadge, styles.inlineTag]}>
-											<Text maxFontSizeMultiplier={CARD_MAX_FONT_SCALE} style={styles.tagBadgeText}>
+											<Text
+												maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
+												style={[styles.tagBadgeText, tightTag]}
+											>
 												{FreshTag.NEW}
 											</Text>
 										</View>
@@ -415,7 +436,7 @@ export default memo(function ShowCard({
 										<View style={[styles.tagBadge, styles.inlineTag, styles.latestBadge]}>
 											<Text
 												maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}
-												style={[styles.tagBadgeText, styles.latestBadgeText]}
+												style={[styles.tagBadgeText, styles.latestBadgeText, tightTag]}
 											>
 												{FreshTag.LATEST}
 											</Text>
@@ -484,6 +505,7 @@ const styles = themedStyles(() => StyleSheet.create({
 		letterSpacing: 0.5,
 	},
 	tightEpisode: { fontSize: 15, letterSpacing: 0.2 },
+	tightTagText: { letterSpacing: 0 },
 	remaining: {
 		color: colors.textMuted,
 		fontSize: 12,

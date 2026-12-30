@@ -1648,3 +1648,6 @@ export const FILTER_OFFLINE_TEXT: Record<MediaType, string> = {
 	[MediaType.TV]: "Connect to see all your shows",
 	[MediaType.MOVIE]: "Connect to see all your movies",
 };
+
+/** Font scale limit of a list card's one-row tags: past it "Currently Watching" pushed the percent off the card */
+export const COMPACT_PILL_MAX_SCALE = 1.1;
