@@ -35,6 +35,7 @@ Get two staging builds: install the older one (or keep the current), push anothe
 | 3 | Not Now, reopen app | No drawer (until a newer build) |
 | 4 | Settings → Updates (test) → Reset "Not Now", reopen | Drawer is back |
 | 5 | Update | Progress bar fills; Cancel stops it and returns to Update |
+| 5b | Update, close the drawer while it downloads | The notification carries on; the drawer comes back with Install when done (with Try Again if it failed). Settings → Check for Updates reopens the progress |
 | 6 | Update again → finish | Android installer (first time: allow installs from this source) |
 | 7 | Install → Open | New version runs; Settings / Login show the new `vx.y.z` |
 | 8 | Notification → Install (app in background) | Progress on the notification, then Tap to install → installer |

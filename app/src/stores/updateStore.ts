@@ -37,6 +37,8 @@ interface UpdateState {
 	skippedBuild: number | null;
 	/** Sheet dismissed for this session (it comes back on the next launch) */
 	dismissed: boolean;
+	/** Drawer closed while downloading: the download goes on, the drawer comes back when it's done or failed */
+	hidden: boolean;
 	phase: UpdatePhase;
 	/** 0..1 while downloading */
 	progress: number;
@@ -47,6 +49,8 @@ interface UpdateState {
 	applyCheckedRelease: (release: ChannelRelease | null) => boolean;
 	loadLocal: () => Promise<void>;
 	skip: () => void;
+	/** Closing the drawer: "Not now", or out of the way of a running download */
+	close: () => void;
 	startDownload: () => void;
 	cancelDownload: () => void;
 	install: () => void;
@@ -104,6 +108,7 @@ export function shouldOffer(s: UpdateState): boolean {
 	if (isForced(s)) return true;
 	const r = offeredRelease(s);
 	if (!r || INSTALLED_BUILD <= 0 || r.build <= INSTALLED_BUILD) return false;
+	if (s.hidden && s.phase === UpdatePhase.DOWNLOADING) return false;
 	return !s.dismissed && s.skippedBuild !== r.build;
 }
 
@@ -112,6 +117,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 	simulation: null,
 	skippedBuild: null,
 	dismissed: false,
+	hidden: false,
 	phase: UpdatePhase.IDLE,
 	progress: 0,
 	apkUri: null,
@@ -147,10 +153,13 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 	},
 
 	skip: () => {
-		const build = offeredRelease(get())?.build;
 		trackAction(UpdateDrawerAction.LATER, get());
-		set({ dismissed: true, skippedBuild: build ?? null });
-		if (build) AsyncStorage.setItem(CacheKey.UPDATE_SKIPPED_BUILD, String(build)).catch(() => {});
+		putOff();
+	},
+
+	close: () => {
+		if (get().phase === UpdatePhase.DOWNLOADING) set({ hidden: true });
+		else get().skip();
 	},
 
 	startDownload: () => {
@@ -161,7 +170,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 			get(),
 		);
 		rememberDrawerDownload(release.build);
-		set({ phase: UpdatePhase.DOWNLOADING, progress: 0, apkUri: null });
+		set({ phase: UpdatePhase.DOWNLOADING, progress: 0, apkUri: null, hidden: false });
 		// Android build with the native module: its foreground service downloads (its card replaces
 		// the "available" notification and keeps going if the app is closed or swiped away); the
 		// drawer follows it through onDownload events (listenToNativeDownload)
@@ -172,9 +181,10 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 		handle = downloadApk(release, (progress) => set({ progress }));
 		handle.done
 			.then((apkUri) => {
+				const { hidden } = get();
 				trackFinished(UpdateDownloadResult.DONE, get());
-				set({ phase: UpdatePhase.READY, progress: 1, apkUri });
-				return installApk(apkUri);
+				set({ phase: UpdatePhase.READY, progress: 1, apkUri, hidden: false });
+				return hidden ? undefined : installApk(apkUri);
 			})
 			.catch((err: Error) => {
 				trackFinished(
@@ -182,7 +192,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 					get(),
 				);
 				// Cancelled: back to the offer; anything else: a retry button
-				set({ phase: err.message === "cancelled" ? UpdatePhase.IDLE : UpdatePhase.FAILED, progress: 0 });
+				set({ phase: err.message === "cancelled" ? UpdatePhase.IDLE : UpdatePhase.FAILED, progress: 0, hidden: false });
 			})
 			.finally(() => {
 				handle = null;
@@ -210,29 +220,40 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 	},
 
 	clearSkip: () => {
-		set({ skippedBuild: null, dismissed: false });
+		set({ skippedBuild: null, dismissed: false, hidden: false });
 		AsyncStorage.removeItem(CacheKey.UPDATE_SKIPPED_BUILD).catch(() => {});
 	},
 }));
 
+/** No drawer for the build on offer until a newer one */
+function putOff() {
+	const build = offeredRelease(useUpdateStore.getState())?.build;
+	useUpdateStore.setState({ dismissed: true, hidden: false, skippedBuild: build ?? null });
+	if (build) AsyncStorage.setItem(CacheKey.UPDATE_SKIPPED_BUILD, String(build)).catch(() => {});
+}
+
 /** The native download's progress → the drawer; done → Android's installer when the app is open */
 UpdateNotification?.addListener("onDownload", (event) => {
 	const store = useUpdateStore;
+	const { hidden } = store.getState();
 	switch (event.type) {
 		case "progress":
 			store.setState({ phase: UpdatePhase.DOWNLOADING, progress: event.fraction });
 			break;
 		case "done":
 			trackFinished(UpdateDownloadResult.DONE, store.getState());
-			store.setState({ phase: UpdatePhase.READY, progress: 1, apkUri: event.uri });
-			if (AppState.currentState === "active") store.getState().install();
+			store.setState({ phase: UpdatePhase.READY, progress: 1, apkUri: event.uri, hidden: false });
+			// Drawer closed meanwhile: it comes back with Install rather than the installer jumping in
+			if (!hidden && AppState.currentState === "active") store.getState().install();
 			break;
 		case "failed":
 			trackFinished(UpdateDownloadResult.FAILED, store.getState());
-			store.setState({ phase: UpdatePhase.FAILED, progress: 0 });
+			store.setState({ phase: UpdatePhase.FAILED, progress: 0, hidden: false });
 			break;
 		case "cancelled":
 			trackFinished(UpdateDownloadResult.CANCELLED, store.getState());
+			// Cancelled on the notification with the drawer closed: that's a no, not a reason to offer it again
+			if (hidden) putOff();
 			store.setState({ phase: UpdatePhase.IDLE, progress: 0 });
 			break;
 	}
