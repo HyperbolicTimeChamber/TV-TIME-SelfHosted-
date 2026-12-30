@@ -1,20 +1,11 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "../../components/Icon";
 import { useEffect, useState } from "react";
 import { App as AntApp } from "antd";
 import { Reorder } from "motion/react";
-import {
-	IoBookmarkOutline,
-	IoClose,
-	IoEllipsisVertical,
-	IoGrid,
-	IoList,
-	IoSwapVertical,
-	IoTrashOutline,
-} from "react-icons/io5";
 import { useNavigate, useParams } from "react-router-dom";
 import { useCustomLists } from "@app/hooks/useCustomLists";
 import { useCustomListView } from "@app/hooks/useCustomListView";
-import { CircleButtonTone, CustomListView, MediaType } from "@app/enums";
+import { CircleButtonTone, CustomListView, MediaType, IconName } from "@app/enums";
 import type { CustomListItem } from "@app/types";
 import { sameItemOrder, titleCount } from "@app/utils/customLists";
 import { useAppSelector } from "../../store";
@@ -30,6 +21,7 @@ import SwipeBackPage from "../../components/SwipeBackPage";
 import { Paths, showPath } from "../../routes/paths";
 import { ListGridCard, ListItemPreview, ListRow, ReorderRow } from "./ListItemViews";
 import { useSearchActions } from "@app/screens/SearchScreen/useSearchActions";
+import { searchModalProps } from "@app/screens/SearchScreen/searchModalProps";
 import SearchModals from "../SearchScreen/SearchModals";
 import searchStyles from "../SearchScreen/styles/SearchScreen.module.scss";
 import styles from "./styles/ListDetail.module.scss";
@@ -120,7 +112,7 @@ export default function ListDetailScreen() {
 					key: "add",
 					label: "Add to another list",
 					hint: "Keep it here too",
-					icon: IoBookmarkOutline,
+					icon: IconName.BOOKMARK,
 					onClick: () => {
 						const item = previewItem;
 						setPreviewItem(null);
@@ -131,7 +123,7 @@ export default function ListDetailScreen() {
 					key: "remove",
 					label: `Remove from ${list.name}`,
 					hint: "Only from this list",
-					icon: IoTrashOutline,
+					icon: IconName.TRASH,
 					destructive: true,
 					onClick: () => {
 						const item = previewItem;
@@ -154,7 +146,7 @@ export default function ListDetailScreen() {
 						onClick={() => setMenuOpen(true)}
 						aria-label="List options"
 					>
-						<IoEllipsisVertical size={24} />
+						<Icon name={IconName.ELLIPSIS_VERTICAL} size={24} />
 					</button>
 				</div>
 			</header>
@@ -167,7 +159,7 @@ export default function ListDetailScreen() {
 						onClick={() => setReordering(false)}
 						aria-label="Cancel reordering"
 					>
-						<IoClose size={26} />
+						<Icon name={IconName.CLOSE} size={26} />
 					</button>
 					<button
 						className={`${styles.iconButton} ${styles.iconButtonAccent}`}
@@ -175,7 +167,7 @@ export default function ListDetailScreen() {
 						disabled={!dirty || saving}
 						aria-label="Save order"
 					>
-						<HiCheck size={28} />
+						<Icon name={IconName.CHECKMARK} size={28} />
 					</button>
 				</div>
 			) : (
@@ -189,7 +181,7 @@ export default function ListDetailScreen() {
 							onClick={startReorder}
 							aria-label="Reorder titles"
 						>
-							<IoSwapVertical size={24} />
+							<Icon name={IconName.SWAP_VERTICAL} size={24} />
 						</button>
 					)}
 					<button
@@ -199,7 +191,11 @@ export default function ListDetailScreen() {
 						}
 						aria-label={view === CustomListView.GRID ? "Show as list" : "Show as grid"}
 					>
-						{view === CustomListView.GRID ? <IoList size={22} /> : <IoGrid size={20} />}
+						{view === CustomListView.GRID ? (
+							<Icon name={IconName.LIST} size={22} />
+						) : (
+							<Icon name={IconName.GRID} size={20} />
+						)}
 					</button>
 				</div>
 			)}
@@ -297,33 +293,9 @@ export default function ListDetailScreen() {
 			/>
 
 			<SearchModals
-				movieModal={actions.movieModal}
-				onMovieModalClose={() => actions.setMovieModal(null)}
-				onMovieAddOnly={actions.handleMovieAddOnly}
-				onMovieAddAndWatch={actions.handleMovieAddAndWatch}
-				removeModal={actions.removeModal}
-				removeError={actions.removeError}
-				watchedBlock={actions.watchedBlock}
-				onGoToShow={(show) => {
-					actions.setWatchedBlock(null);
-					navigate(showPath(show.media_type ?? MediaType.TV, show.id));
-				}}
-				onWatchedBlockClose={() => actions.setWatchedBlock(null)}
-				removing={actions.removing}
-				onConfirmRemove={actions.handleConfirmRemove}
-				onRemoveModalClose={() => {
-					actions.setRemoveModal(null);
-					actions.setRemoveError(null);
-				}}
-				unreleasedModal={actions.unreleasedModal}
-				onUnreleasedClose={() => actions.setUnreleasedModal(null)}
-				resumeModal={actions.resumeModal}
-				onResumeFromWhere={actions.handleResumeFromWhere}
-				onStartFresh={actions.handleStartFresh}
-				onResumeModalClose={() => actions.setResumeModal(null)}
-				addFailure={actions.addFailure}
-				onRetryAdd={actions.retryAdd}
-				onAddFailureClose={actions.dismissAddFailure}
+				{...searchModalProps(actions, (show) =>
+					navigate(showPath(show.media_type ?? MediaType.TV, show.id)),
+				)}
 			/>
 
 			<ListNameModal
@@ -355,8 +327,7 @@ export default function ListDetailScreen() {
 				confirmLabel="Remove"
 				onConfirm={() => {
 					if (!requireOnline()) return;
-					if (removeTarget) removeFromList(
-listId, removeTarget.tmdbId, removeTarget.mediaType);
+					if (removeTarget) removeFromList(listId, removeTarget.tmdbId, removeTarget.mediaType);
 					setRemoveTarget(null);
 				}}
 				onClose={() => setRemoveTarget(null)}

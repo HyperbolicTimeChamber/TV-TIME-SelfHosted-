@@ -63,6 +63,14 @@
 	gap: 8px;
 }
 
+/* One Upcoming day: its header pins only as far as the day's last row */
+.daySection {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	scroll-margin-top: calc(env(safe-area-inset-top) + 50px);
+}
+
 .sectionHeader {
 	position: sticky;
 	top: calc(env(safe-area-inset-top) + 50px);
@@ -189,6 +197,23 @@
 	font-size: 32px;
 	font-weight: 800;
 	color: var(--text);
+}
+
+.showAll {
+	font-weight: 600;
+	color: var(--text-secondary);
+}
+
+/* Offline with pages of the picked type missing */
+.offline {
+	padding: 16px;
+	text-align: center;
+	color: var(--text-secondary);
+}
+
+/* The last card clears the filter button */
+.filterClearance {
+	height: 80px;
 }
 
 .welcomeSubtitle {

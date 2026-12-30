@@ -1,10 +1,10 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { IoOpenOutline } from "react-icons/io5";
+import Icon from "./Icon";
 import { useSubjectLink } from "@app/hooks/useSubjectLink";
 import { tmdbLogoUri, tmdbPosterUri } from "@app/hooks/useTmdbImage";
-import { PhotoSubjectKind } from "@app/enums";
+import { PhotoSubjectKind, IconName } from "@app/enums";
 import type { PhotoSubject } from "@app/types";
 import styles from "./styles/PhotoViewer.module.scss";
 
@@ -115,7 +115,7 @@ function PhotoViewerContent({
 					<span className={styles.pillName}>{subject.name}</span>
 					<span className={styles.pillDivider} />
 					<span className={styles.pillLink}>{label}</span>
-					<IoOpenOutline size={14} className={styles.pillLink} />
+					<Icon name={IconName.OPEN} size={14} className={styles.pillLink} />
 				</a>
 			</motion.div>
 		</>

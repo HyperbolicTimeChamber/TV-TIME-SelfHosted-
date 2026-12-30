@@ -1,5 +1,6 @@
 import { StyleSheet, TouchableOpacity, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
+import { IconName } from "../enums";
 import { colors, spacing, themedStyles } from "../theme";
 
 const FAB_SIZE = 56;
@@ -21,7 +22,7 @@ export default function SortFab({ bottom, onPress, customised, accessibilityLabe
 			onPress={onPress}
 			accessibilityLabel={accessibilityLabel}
 		>
-			<Ionicons name="options-outline" size={24} color={colors.onPrimary} />
+			<Icon name={IconName.OPTIONS} size={24} color={colors.onPrimary} />
 			{customised && <View style={styles.dot} />}
 		</TouchableOpacity>
 	);

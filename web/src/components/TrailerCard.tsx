@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { IoLogoYoutube, IoPlay } from "react-icons/io5";
-import { MediaType, TRAILER_GIVE_UP_MS, TRAILER_KEY, TrailerState } from "@app/enums";
+import { IoLogoYoutube } from "react-icons/io5";
+import Icon from "./Icon";
+import { MediaType, TRAILER_GIVE_UP_MS, TRAILER_KEY, TrailerState, IconName } from "@app/enums";
 import { useTitleExtras } from "@app/hooks/useTitleExtras";
 import { useTrailer } from "@app/hooks/useTrailer";
 import type { Trailer } from "@app/types";
@@ -64,7 +65,7 @@ function Card({ trailers, mediaType, title }: { trailers: Trailer[]; mediaType: 
 				</span>
 			) : (
 				<span className={styles.ring}>
-					<IoPlay size={30} />
+					<Icon name={IconName.PLAY} size={30} />
 				</span>
 			)}
 			<img className={styles.tag} src={TAGS[mediaType]} alt="" />

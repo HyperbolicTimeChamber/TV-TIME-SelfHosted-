@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Animated } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, Text, StyleSheet, Animated } from "react-native";
+import Icon from "./Icon";
 import { colors, spacing, typography, themedStyles } from "../theme";
-import { LoadErrorKind, MediaType } from "../enums";
+import { LoadErrorKind, MediaType, IconName } from "../enums";
 import type { LoadErrorInfo } from "../utils";
+import { MessageButton, MessageText } from "./MessageScreenParts";
 import NotFoundArt, { useArtHeight } from "./NotFoundArt";
 
 interface Action {
@@ -33,12 +34,12 @@ export default function ErrorState({ info, mediaType, primary, secondary }: Prop
 
 	const icon =
 		info.kind === LoadErrorKind.OFFLINE
-			? "cloud-offline-outline"
+			? IconName.CLOUD_OFFLINE
 			: info.kind === LoadErrorKind.SERVER
-				? "alert-circle-outline"
+				? IconName.ALERT_CIRCLE
 				: mediaType === MediaType.MOVIE
-					? "film-outline"
-					: "tv-outline";
+					? IconName.FILM
+					: IconName.TV;
 
 	// Reserve the character's height + a gap so the buttons never overlap it
 	const artH = useArtHeight();
@@ -55,27 +56,13 @@ export default function ErrorState({ info, mediaType, primary, secondary }: Prop
 			>
 				{!showArt && (
 					<View style={styles.iconRing}>
-						<Ionicons name={icon} size={44} color={colors.textSecondary} />
+						<Icon name={icon} size={44} color={colors.textSecondary} />
 					</View>
 				)}
 				<Text style={styles.title}>{info.title}</Text>
-				<Text style={styles.message}>{info.message}</Text>
-				<TouchableOpacity
-					style={styles.primaryButton}
-					onPress={primary.onPress}
-					activeOpacity={0.8}
-				>
-					<Text style={styles.primaryText}>{primary.label}</Text>
-				</TouchableOpacity>
-				{secondary && (
-					<TouchableOpacity
-						style={styles.secondaryButton}
-						onPress={secondary.onPress}
-						activeOpacity={0.7}
-					>
-						<Text style={styles.secondaryText}>{secondary.label}</Text>
-					</TouchableOpacity>
-				)}
+				<MessageText>{info.message}</MessageText>
+				<MessageButton {...primary} />
+				{secondary && <MessageButton {...secondary} secondary />}
 				{info.code && !showArt && <Text style={styles.code}>Error {info.code}</Text>}
 			</Animated.View>
 		</View>
@@ -113,39 +100,6 @@ const styles = themedStyles(() => StyleSheet.create({
 		...typography.title,
 		fontSize: 20,
 		textAlign: "center",
-	},
-	message: {
-		...typography.body,
-		color: colors.textSecondary,
-		textAlign: "center",
-		lineHeight: 21,
-		marginTop: spacing.sm,
-		marginBottom: spacing.xl,
-	},
-	primaryButton: {
-		alignSelf: "stretch",
-		backgroundColor: colors.primary,
-		paddingVertical: spacing.md + 2,
-		borderRadius: 12,
-		alignItems: "center",
-	},
-	primaryText: {
-		...typography.subtitle,
-		fontSize: 15,
-		color: colors.onPrimary,
-	},
-	secondaryButton: {
-		alignSelf: "stretch",
-		paddingVertical: spacing.md + 2,
-		borderRadius: 12,
-		alignItems: "center",
-		marginTop: spacing.sm,
-		backgroundColor: colors.surface,
-	},
-	secondaryText: {
-		...typography.subtitle,
-		fontSize: 15,
-		color: colors.text,
 	},
 	code: {
 		...typography.caption,

@@ -1,6 +1,7 @@
 import { WatchStatus, MediaType } from "../types";
 import { EnrichedTrackingItem } from "./useWatchlist";
 import { todayStr } from "../utils";
+import { ACTIVE_WATCH_STATUSES } from "../enums";
 import { hasAired, nextEpisodeAirStamp } from "../utils/airTime";
 
 /**
@@ -9,17 +10,12 @@ import { hasAired, nextEpisodeAirStamp } from "../utils/airTime";
  * a known, past release date. Statuses other than watching / rewatching / plan to watch
  * are always hidden.
  */
-const ACTIVE_STATUSES: WatchStatus[] = [
-	WatchStatus.WATCHING,
-	WatchStatus.REWATCHING,
-	WatchStatus.PLAN_TO_WATCH,
-];
 
 /** When a title hidden only because it isn't out yet comes out; null for anything else */
 export function pendingRelease(
 	item: EnrichedTrackingItem,
 ): { airStamp?: string; airDate: string | null } | null {
-	if (!ACTIVE_STATUSES.includes(item.status) || isShowVisible(item)) return null;
+	if (!ACTIVE_WATCH_STATUSES.includes(item.status) || isShowVisible(item)) return null;
 	if (item.mediaType === MediaType.MOVIE) {
 		const airDate = item.releaseDate ?? item.catalogShow?.releaseDate;
 		return airDate ? { airDate } : null;
@@ -31,7 +27,7 @@ export function pendingRelease(
 }
 
 export function isShowVisible(item: EnrichedTrackingItem): boolean {
-	if (!ACTIVE_STATUSES.includes(item.status)) return false;
+	if (!ACTIVE_WATCH_STATUSES.includes(item.status)) return false;
 
 	const today = todayStr();
 

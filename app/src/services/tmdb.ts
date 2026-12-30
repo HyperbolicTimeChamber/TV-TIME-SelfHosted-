@@ -1,7 +1,14 @@
 import axios from "axios";
 import { TMDBShow, TMDBEpisode } from "../types";
 import { logApiCall } from "./analytics";
-import { TMDB_API_BASE as TMDB_BASE, TMDB_PROXY_BASE, TMDB_PROXY_KEY } from "../enums";
+import {
+	MediaType,
+	TMDB_API_BASE as TMDB_BASE,
+	TMDB_CINEMA_RELEASE_TYPES,
+	TMDB_PROXY_BASE,
+	TMDB_PROXY_KEY,
+	TMDB_SORT_POPULARITY,
+} from "../enums";
 
 /** Extra headers for proxy requests (web registers its App Check token here) */
 type HeaderProvider = () => Promise<Record<string, string>>;
@@ -68,6 +75,30 @@ export async function getTrending(
 		page: res.data.page as number,
 		totalPages: res.data.total_pages as number,
 	};
+}
+
+/** Page 1 of what comes out between two days, most popular first (Search → Upcoming). Movies: in cinemas
+ *  in `region`. tmdbProxy allows exactly these params for guests */
+export async function discoverUpcoming(
+	apiKey: string,
+	mediaType: MediaType,
+	region: string,
+	start: string,
+	end: string,
+): Promise<any[]> {
+	const released =
+		mediaType === MediaType.MOVIE
+			? {
+					region,
+					"release_date.gte": start,
+					"release_date.lte": end,
+					with_release_type: TMDB_CINEMA_RELEASE_TYPES,
+				}
+			: { "first_air_date.gte": start, "first_air_date.lte": end };
+	const res = await tmdb(apiKey).get(`/discover/${mediaType}`, {
+		params: { ...released, sort_by: TMDB_SORT_POPULARITY, include_adult: false },
+	});
+	return res.data.results;
 }
 
 export async function searchSuggestions(apiKey: string, query: string): Promise<string[]> {

@@ -13,6 +13,7 @@ const CSS_VARS: Record<string, string[]> = {
 	primary: ["--primary", "--color-primary"],
 	primaryDark: ["--primary-dark", "--color-primary-dark"],
 	accent: ["--accent", "--color-accent"],
+	primaryOnDark: ["--primary-on-dark"],
 	text: ["--text", "--color-fg"],
 	textSecondary: ["--text-secondary", "--color-fg-secondary"],
 	textMuted: ["--text-muted", "--color-fg-muted"],

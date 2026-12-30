@@ -4,10 +4,10 @@ import { ACCORDION_MS } from "../../components/AccordionArrow";
 import ConfirmModal from "../../components/modals/ConfirmModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import { SETTINGS_RADIUS, colors, spacing, typography, themedStyles } from "../../theme";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
-import { MediaType } from "../../enums";
+import { MediaType, IconName } from "../../enums";
 import { localDate, titleSilenced } from "../../utils/notifyConfig";
 import { dayLabel } from "../../utils/notifyEvents";
 import { useAlwaysStretches } from "../../hooks/useAlwaysStretches";
@@ -108,7 +108,7 @@ export default function NotificationTitlesScreen() {
 									accessibilityLabel={chosen ? `Remove ${item.title} from chosen titles` : `Choose ${item.title}`}
 									style={styles.iconButton}
 								>
-									<Ionicons name={chosen ? "star" : "star-outline"} size={22} color={chosen ? colors.primary : colors.textMuted} />
+									<Icon name={IconName.STAR} filled={chosen} size={22} color={chosen ? colors.primary : colors.textMuted} />
 								</TouchableOpacity>
 								</Reanimated.View>
 							) : null}
@@ -119,8 +119,8 @@ export default function NotificationTitlesScreen() {
 								accessibilityLabel={mutedNow ? `Unmute ${item.title}` : `Mute ${item.title}`}
 								style={styles.iconButton}
 							>
-								<Ionicons
-									name={mutedNow ? "notifications-off" : "notifications-outline"}
+								<Icon
+									name={mutedNow ? IconName.NOTIFICATIONS_OFF : IconName.NOTIFICATIONS}
 									size={22}
 									color={mutedNow ? colors.destructiveRed : colors.textMuted}
 								/>

@@ -1,5 +1,6 @@
 import { Spin } from "antd";
-import { IoCloudDownloadOutline } from "react-icons/io5";
+import Icon from "../../components/Icon";
+import { IconName } from "@app/enums";
 import { CalendarDayAction } from "@app/utils/calendarRange";
 import styles from "./styles/CalendarScreen.module.scss";
 
@@ -25,7 +26,7 @@ export default function DayLoad({
 		<div className={refresh ? styles.updateDay : styles.notLoaded}>
 			{!refresh && (
 				<>
-					<IoCloudDownloadOutline size={44} aria-hidden />
+					<Icon name={IconName.CLOUD_DOWNLOAD} size={44} />
 					<p className={styles.emptyDayTitle}>This date isn't loaded.</p>
 					<p className={styles.emptyDayTagline}>It's outside the days set in Settings, Calendar.</p>
 				</>

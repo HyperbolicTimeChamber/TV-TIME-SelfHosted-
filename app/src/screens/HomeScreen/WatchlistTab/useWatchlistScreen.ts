@@ -16,6 +16,7 @@ import {
 	QueryKey,
 	WatchStatus,
 	CarouselEpisode,
+	EpisodeCardData,
 	ShowDrawerData,
 } from "../../../types";
 import { warmupFirestoreWrite } from "../../../services/warmup";
@@ -33,6 +34,7 @@ import {
 	insertWatchedEpisodeCache,
 	setWatchedEpisodeCountsCache,
 	insertWatchedMovieCache,
+	setWatchedMovieCount,
 	incrementDailyWatch,
 	decrementDailyWatch,
 	loadSeasonEpisodes,
@@ -116,6 +118,8 @@ export function useWatchlistScreen(
 		cardsHeld,
 		loading,
 		listSettled,
+		typeOffline,
+		accountEmpty,
 		loadMoreTracking,
 		loadingMoreTracking,
 		loadMorePrevWatched,
@@ -155,20 +159,15 @@ export function useWatchlistScreen(
 
 	// Episode detail modal state
 	const [epModalVisible, setEpModalVisible] = useState(false);
-	const [epModalData, setEpModalData] = useState<{
-		tmdbId: number;
-		showTitle: string;
-		showPosterPath: string | null;
-		showBackdropPath: string | null;
-		episodes: CarouselEpisode[];
-		initialIndex: number;
-		watchedKeys: Map<string, number>;
-		currentNextEpisode: { season: number; episode: number } | null;
-		/** Skipping is only offered during a rewatch */
-		isRewatching: boolean;
-		/** Rewatch run number while rewatching, else 0 */
-		rewatchCount: number;
-	} | null>(null);
+	const [epModalData, setEpModalData] = useState<
+		| (EpisodeCardData & {
+				/** Skipping is only offered during a rewatch */
+				isRewatching: boolean;
+				/** Rewatch run number while rewatching, else 0 */
+				rewatchCount: number;
+		  })
+		| null
+	>(null);
 	const epModalTmdbIdRef = useRef<number | null>(null);
 	// Show drawer state
 	const [drawerVisible, setDrawerVisible] = useState(false);
@@ -626,7 +625,14 @@ export function useWatchlistScreen(
 		async (movie: WatchedMovie) => {
 			if (!requireOnline()) return false;
 			if (!user?.uid) return;
-			await markMovieWatched(user.uid, movie.tmdbId, movie.runtime ?? 0);
+			try {
+				await markMovieWatched(user.uid, movie.tmdbId, movie.runtime ?? 0);
+			} catch (err: any) {
+				// The row changes only after the write: nothing to put back, the swipe snaps back
+				console.error("Movie rewatch failed:", err);
+				Alert.alert("Error", err.message || "Couldn't mark it watched again.");
+				return false;
+			}
 			insertWatchedMovieCache(queryClient, user.uid, {
 				...movie,
 				watchCount: (movie.watchCount || 0) + 1,
@@ -640,31 +646,34 @@ export function useWatchlistScreen(
 	const handleMovieSwipeRight = useCallback(
 		async (movie: WatchedMovie) => {
 			if (!requireOnline()) return false;
-			if (!user?.uid) return;
-			noteListChange(movie.tmdbId);
-			if ((movie.watchCount || 0) <= 1) swipedOff.current.add(`movie_${movie.id}`);
+			if (!user?.uid) return false;
 			const count = movie.watchCount || 0;
-			if (count <= 0) return;
-			// Off the real count (read first): a stale cached count can't delete watches
-			const final = await writeMovieWatchCount(
-				user.uid,
-				movie.tmdbId,
-				movie.runtime ?? 0,
-				count,
-				count - 1,
-			);
-			queryClient.setQueryData<any>([QueryKey.WATCHED_MOVIES, user.uid], (old: any) => {
-				if (!old?.pages) return old;
-				return {
-					...old,
-					pages: old.pages.map((p: any) => ({
-						...p,
-						movies: p.movies.flatMap((m: any) =>
-							m.tmdbId !== movie.tmdbId ? [m] : final > 0 ? [{ ...m, watchCount: final }] : [],
-						),
-					})),
-				};
-			});
+			if (count <= 0) return false;
+			noteListChange(movie.tmdbId);
+			const rowKey = `movie_${movie.id}`;
+			if (count <= 1) swipedOff.current.add(rowKey);
+			let final: number;
+			try {
+				// Off the real count (read first): a stale cached count can't delete watches
+				final = await writeMovieWatchCount(
+					user.uid,
+					movie.tmdbId,
+					movie.runtime ?? 0,
+					count,
+					count - 1,
+				);
+			} catch (err: any) {
+				swipedOff.current.delete(rowKey);
+				console.error("Movie unwatch failed:", err);
+				Alert.alert("Error", err.message || "Couldn't unwatch it.");
+				return false;
+			}
+			// Unchanged: the swipe snaps back
+			if (final === count) {
+				swipedOff.current.delete(rowKey);
+				return false;
+			}
+			setWatchedMovieCount(queryClient, user.uid, movie.tmdbId, final);
 			decrementDailyWatch("movie");
 		},
 		[noteListChange, user?.uid, queryClient],
@@ -688,22 +697,7 @@ export function useWatchlistScreen(
 					});
 					return;
 				}
-				queryClient.setQueryData<any>([QueryKey.WATCHED_MOVIES, uid], (old: any) => {
-					if (!old?.pages) return old;
-					return {
-						...old,
-						pages: old.pages.map((p: any) => ({
-							...p,
-							movies: p.movies.flatMap((m: any) =>
-								m.tmdbId !== movie.tmdbId
-									? [m]
-									: n > 0
-										? [{ ...m, watchCount: n, lastWatchedAt: watchedAt }]
-										: [],
-							),
-						})),
-					};
-				});
+				setWatchedMovieCount(queryClient, uid, movie.tmdbId, n, watchedAt);
 			};
 			showCount(to, from, to > from ? Timestamp.now() : movie.lastWatchedAt);
 			let final: number;
@@ -783,6 +777,8 @@ export function useWatchlistScreen(
 		wasJustLeft,
 		loading,
 		listSettled,
+		typeOffline,
+		accountEmpty,
 		loadMoreTracking,
 		loadingMoreTracking,
 		loadMorePrevWatched,

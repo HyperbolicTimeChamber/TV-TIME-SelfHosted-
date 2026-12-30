@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { IoChevronBack, IoChevronForward } from "react-icons/io5";
+import Icon from "../Icon";
+import { IconName } from "@app/enums";
 import type { CarouselEpisode, EnrichedEpisode, EpisodeDetailModalProps } from "@app/types";
 import ConfirmModal from "../ConfirmModal";
 import { ModalArt, SPEEDSTER_ART } from "../ModalArt";
@@ -18,6 +19,7 @@ import {
 	depthOf,
 } from "@app/utils/carouselDepth";
 import { todayStr } from "@app/utils/todayStr";
+import { skipsUnwatched } from "@app/utils/backfillCheck";
 import { requireOnline } from "@app/utils/requireOnline";
 import { epKey } from "./helpers";
 import styles from "./styles/EpisodeDetailModal.module.scss";
@@ -170,42 +172,38 @@ export default function EpisodeDetailModal({
 		return () => window.removeEventListener("keydown", onKey);
 	}, [visible, activeIndex, enrichedEps.length, onClose, scrollTo]);
 
-	const bump = (key: string, delta: number) =>
-		setLocalWatched((prev) => {
-			const next = new Map(prev);
-			const count = (next.get(key) ?? 0) + delta;
-			if (count <= 0) next.delete(key);
-			else next.set(key, count);
-			return next;
-		});
+	/** Runs a card's mark / unwatch; its count moves only once that's saved (app parity) */
+	const applyCount = async (key: string, delta: 1 | -1, action: Promise<boolean | void>) => {
+		setMarkingKey(key);
+		try {
+			if ((await action) === false) return;
+			setLocalWatched((prev) => {
+				const next = new Map(prev);
+				const count = (next.get(key) ?? 0) + delta;
+				if (count <= 0) next.delete(key);
+				else next.set(key, count);
+				return next;
+			});
+		} finally {
+			setMarkingKey(null);
+		}
+	};
 
 	const markOne = (ep: CarouselEpisode) => {
 		if (!requireOnline()) return;
-		const key = epKey(ep.season, ep.episode);
-		setMarkingKey(key);
-		onMarkWatched(tmdbId, ep.season, ep.episode, ep.runtime).finally(() => {
-			bump(key, 1);
-			setMarkingKey(null);
-		});
+		void applyCount(
+			epKey(ep.season, ep.episode),
+			1,
+			onMarkWatched(tmdbId, ep.season, ep.episode, ep.runtime),
+		);
 	};
 
 	// Same gap rule as the app: marking past the next episode offers to backfill
 	const handleMark = (ep: CarouselEpisode) => {
 		// Offline: nothing is marked, the card stays as it is (popup from requireOnline)
 		if (!requireOnline()) return;
-		if (!currentNextEpisode) return markOne(ep);
-		const isAhead =
-			ep.season > currentNextEpisode.season ||
-			(ep.season === currentNextEpisode.season && ep.episode > currentNextEpisode.episode);
-		if (!isAhead) return markOne(ep);
-		const hasGaps = episodes.some((e) => {
-			const between =
-				(e.season > currentNextEpisode.season ||
-					(e.season === currentNextEpisode.season && e.episode >= currentNextEpisode.episode)) &&
-				(e.season < ep.season || (e.season === ep.season && e.episode < ep.episode));
-			return between && (localWatched.get(epKey(e.season, e.episode)) ?? 0) <= runBase;
-		});
-		if (hasGaps) setConfirmTarget({ season: ep.season, episode: ep.episode });
+		if (skipsUnwatched(ep, currentNextEpisode, episodes, localWatched, runBase))
+			setConfirmTarget({ season: ep.season, episode: ep.episode });
 		else markOne(ep);
 	};
 
@@ -213,13 +211,14 @@ export default function EpisodeDetailModal({
 		if (!confirmTarget || !requireOnline()) return;
 		setConfirmLoading(true);
 		setMarkingKey(epKey(confirmTarget.season, confirmTarget.episode));
-		let marked: boolean;
 		try {
 			const markedRefs = await onMarkWatchedThrough(
 				tmdbId,
 				confirmTarget.season,
 				confirmTarget.episode,
 			);
+			// Failed (the handler said so): the carousel stays where it is
+			if (markedRefs === false) return;
 			// Mirror the write: the episodes the handler reports, else one more watch for every
 			// episode from the current next one through the target (in a rewatch they all already
 			// have counts)
@@ -244,14 +243,12 @@ export default function EpisodeDetailModal({
 				}
 				return next;
 			});
-			marked = true;
 		} finally {
 			setMarkingKey(null);
 			setConfirmLoading(false);
 			setConfirmTarget(null);
 		}
 		// Caught up through this card: slide on to the next one, or close after the last
-		if (!marked) return;
 		const at = enrichedEps.findIndex(
 			(e) => e.season === confirmTarget.season && e.episode === confirmTarget.episode,
 		);
@@ -320,11 +317,7 @@ export default function EpisodeDetailModal({
 												onMarkWatched={() => handleMark(ep)}
 												onUnwatch={() => {
 													if (!requireOnline()) return;
-													setMarkingKey(key);
-													onUnmarkWatched(tmdbId, ep.season, ep.episode).finally(() => {
-														bump(key, -1);
-														setMarkingKey(null);
-													});
+													void applyCount(key, -1, onUnmarkWatched(tmdbId, ep.season, ep.episode));
 												}}
 												onRewatch={() => markOne(ep)}
 												onSkip={
@@ -358,7 +351,7 @@ export default function EpisodeDetailModal({
 										scrollTo(activeIndex - 1);
 									}}
 								>
-									<IoChevronBack size={22} />
+									<Icon name={IconName.CHEVRON_BACK} size={22} />
 								</button>
 								<button
 									className={`${styles.arrow} ${styles.arrowRight}`}
@@ -369,7 +362,7 @@ export default function EpisodeDetailModal({
 										scrollTo(activeIndex + 1);
 									}}
 								>
-									<IoChevronForward size={22} />
+									<Icon name={IconName.CHEVRON_FORWARD} size={22} />
 								</button>
 								<div className={styles.dotRow}>
 									{activeIndex > 0 && <span className={styles.dot} />}

@@ -7,7 +7,8 @@ import { useWide } from "../../hooks/useLayout";
 import { colors } from "../../theme";
 import { tmdbPosterUri } from "../../hooks/useTmdbImage";
 import { importStyles as styles } from "./styles";
-import { HiCheck } from "../../components/HiIcons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 
 interface Props {
 	matched: TMDBMatch[];
@@ -126,7 +127,7 @@ export default function ReviewPhase({
 					onPress={() => onToggle(key)}
 				>
 					<View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
-						{isSelected && <HiCheck size={16} color={colors.text} />}
+						{isSelected && <Icon name={IconName.CHECKMARK} size={16} color={colors.text} />}
 					</View>
 					{m.posterPath ? (
 						<Image

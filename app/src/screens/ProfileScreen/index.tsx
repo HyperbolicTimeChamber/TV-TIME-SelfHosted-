@@ -11,7 +11,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { useNavigation, useFocusEffect, useIsFocused } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
+import { IconName } from "../../enums";
 import { useAuthStore } from "../../stores";
 import {
 	useUserStats,
@@ -38,7 +39,8 @@ import CustomLists from "./CustomLists";
 import SettingsGear from "./SettingsGear";
 import { styles } from "./styles";
 import { formatCount, formatTime, scaledPhotoURL } from "../../utils";
-import ProfilePhotoViewer, { type ThumbRect } from "./ProfilePhotoViewer";
+import ProfilePhotoViewer from "./ProfilePhotoViewer";
+import type { ScreenRect } from "../../hooks/useZoomFromThumb";
 import { useLocalProfile } from "../../stores/localProfileStore";
 import { profilePhotoUri } from "../../services/profilePhoto";
 import { displayNameOf } from "../../utils/localProfile";
@@ -73,7 +75,7 @@ export default function ProfileScreen() {
 	const wide = useWide();
 	const avatarRef = useRef<View>(null);
 	// Set while the full-screen photo is open: where the avatar sits, for it to grow from
-	const [photoOrigin, setPhotoOrigin] = useState<ThumbRect | null>(null);
+	const [photoOrigin, setPhotoOrigin] = useState<ScreenRect | null>(null);
 	const openPhoto = () =>
 		avatarRef.current?.measureInWindow((x, y, width, height) =>
 			setPhotoOrigin({ x, y, width, height }),
@@ -117,7 +119,7 @@ export default function ProfileScreen() {
 					onPress={() => navigation.navigate(Route.SETTINGS)}
 					hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
 				>
-					<Ionicons name="settings-outline" size={22} color={colors.text} />
+					<Icon name={IconName.SETTINGS} size={22} color={colors.text} />
 				</TouchableOpacity>
 			),
 		});
@@ -182,7 +184,7 @@ export default function ProfileScreen() {
 								accessibilityLabel="View profile photo"
 							>
 								<View style={[styles.avatar, styles.avatarPlaceholder]}>
-									<Ionicons name="person" size={40} color={colors.textMuted} />
+									<Icon name={IconName.PERSON} filled size={40} color={colors.textMuted} />
 								</View>
 								{avatarUri && (
 									<Image

@@ -1,4 +1,5 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "./Icon";
+import { IconName } from "@app/enums";
 import { Spin } from "antd";
 import { colors } from "../theme/index";
 import { useLongPress } from "../hooks/useLongPress";
@@ -69,7 +70,7 @@ export default function CheckmarkButton({
 			) : label ? (
 				<span className="text-(length:--label-fs) font-bold text-(--label-c)">{label}</span>
 			) : (
-				<HiCheck size={checkSize ?? size * 0.72} color={iconColor} />
+				<Icon name={IconName.CHECKMARK} size={checkSize ?? size * 0.72} color={iconColor} />
 			)}
 		</button>
 	);

@@ -11,12 +11,23 @@ const none = { loading: false, loadMore: () => {}, loadingMore: false, hasMore: 
 const markEpisodeWatched = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("@app/hooks", async (original) => ({
 	...(await original<object>()),
-	useWatchlist: () => ({ ...none, items, removeItem: () => {}, healShown: () => {} }),
+	useWatchlist: () => ({
+		...none,
+		items,
+		pageItems: items,
+		typed: {},
+		requestType: () => {},
+		removeItem: () => {},
+		healShown: () => {},
+	}),
 	useWatchedEpisodes: () => ({ ...none, episodes: [] }),
 	useWatchedMovies: () => ({ ...none, movies: [] }),
 	useUpcomingMutations: () => ({ removeShowFromUpcoming: () => {} }),
 }));
-vi.mock("@app/services", async (original) => ({ ...(await original<object>()), markEpisodeWatched }));
+vi.mock("@app/services", async (original) => ({
+	...(await original<object>()),
+	markEpisodeWatched,
+}));
 
 import { useWatchlistData } from "@app/screens/HomeScreen/WatchlistTab/useWatchlistData";
 
@@ -99,7 +110,9 @@ describe("Watch List held still while it's used", () => {
 		const view = await open();
 		watchlistHold.start(HoldSource.TOUCH);
 		await sync([show(9, 900), show(1, 300), show(2, 200), show(3, 100)], view);
-		const card = view.result.current.listData.find((i) => i.type === "show" && i.item.tmdbId === 3)!;
+		const card = view.result.current.listData.find(
+			(i) => i.type === "show" && i.item.tmdbId === 3,
+		)!;
 		await act(async () => {
 			void view.result.current.handleMarkWatched(cardOf(card));
 			await vi.advanceTimersByTimeAsync(200);
@@ -113,7 +126,9 @@ describe("Watch List held still while it's used", () => {
 		watchlistHold.start(HoldSource.TOUCH);
 		await sync([show(1, 300), show(3, 100)], view);
 		expect(view.cards()).toEqual([1, 2, 3]);
-		const card = view.result.current.listData.find((i) => i.type === "show" && i.item.tmdbId === 2)!;
+		const card = view.result.current.listData.find(
+			(i) => i.type === "show" && i.item.tmdbId === 2,
+		)!;
 		await act(async () => {
 			expect(await view.result.current.handleMarkWatched(cardOf(card))).toBe(false);
 		});

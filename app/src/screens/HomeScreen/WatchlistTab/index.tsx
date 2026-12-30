@@ -7,7 +7,14 @@ import {
 	useState,
 	type ReactNode,
 } from "react";
-import { View, Animated, StyleSheet, useWindowDimensions } from "react-native";
+import {
+	View,
+	Text,
+	ActivityIndicator,
+	Animated,
+	StyleSheet,
+	useWindowDimensions,
+} from "react-native";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import Reanimated, {
@@ -30,7 +37,16 @@ import {
 	ShowDrawer,
 } from "../../../components";
 import { colors, spacing, themedStyles } from "../../../theme";
-import { CARD_RADIUS } from "../../../enums";
+import {
+	CARD_RADIUS,
+	END_OF_LIST_TEXT,
+	FILTER_BUTTON_CLEARANCE,
+	FILTER_OFFLINE_TEXT,
+	HomeList,
+	MediaFilter,
+} from "../../../enums";
+import { useMediaFilterStore } from "../../../stores/mediaFilterStore";
+import { filterType } from "../../../utils/mediaFilter";
 import {
 	HomeStackParamList,
 	MainStackParamList,
@@ -505,6 +521,8 @@ export default function WatchlistTab() {
 		lastAdded,
 		cardsHeld,
 		listSettled,
+		typeOffline,
+		accountEmpty,
 		loadMoreTracking,
 		loadMorePrevWatched,
 		loadingMorePrevWatched,
@@ -526,9 +544,12 @@ export default function WatchlistTab() {
 	const sheetShow = sheetEpisode
 		? getCachedCatalogShow(sheetEpisode.tmdbShowId, MediaType.TV)
 		: null;
+	const filter = useMediaFilterStore((s) => s.filter);
+	const setFilter = useMediaFilterStore((s) => s.setFilter);
+	const activeType = filterType(filter);
 	const fullData = useMemo(
-		() => withCaughtUp(liveListData, listSettled),
-		[liveListData, listSettled],
+		() => withCaughtUp(liveListData, listSettled, filter, !accountEmpty),
+		[liveListData, listSettled, filter, accountEmpty],
 	);
 	const listRef = useRef<LegendListRef | null>(null);
 
@@ -589,6 +610,7 @@ export default function WatchlistTab() {
 		return () => timers.forEach(clearTimeout);
 	}, [isLoading, listKeys, syncStickyScroll, stickyScroll]);
 	const [seenList, setSeenList] = useState(listKeys);
+	const [seenFilter, setSeenFilter] = useState(filter);
 	const droppedSwipes = useRef<string[]>([]);
 	useEffect(() => {
 		const keys = droppedSwipes.current;
@@ -665,15 +687,34 @@ export default function WatchlistTab() {
 		() => ({ data: !noAnchor && !rowsMoving, size: !rowsMoving, shouldRestorePosition: holdsPlace }),
 		[noAnchor, rowsMoving],
 	);
+	// Another type picked: one list swap. Nothing glides, grows or shrinks, and animations under way end
+	if (seenFilter !== filter) {
+		setSeenFilter(filter);
+		setBulkSwap(true);
+		setLeaving([]);
+		setGrowing(null);
+		setOpening(null);
+		setFlipping(null);
+		setHeaderGlide(null);
+		setLayoutMoving(false);
+		setNoAnchor(false);
+		for (const r of drawnRows.current) {
+			if (r.type === "watchedEpisode") droppedSwipes.current.push(r.episode.id);
+			else if (r.type === "watchedMovie")
+				droppedSwipes.current.push(`${MediaType.MOVIE}_${r.movie.tmdbId}`);
+		}
+		drawnRows.current = [];
+	}
 	if (seenPromotions !== promotions || seenList !== listKeys) {
 		const promoted = seenPromotions !== promotions;
 		setSeenPromotions(promotions);
 		setSeenList(listKeys);
 		// Many cards at once (a catch-up, at launch or live) land as one list swap, no animation
 		const bulk =
-			!promoted &&
-			drawnRows.current.length > 0 &&
-			isBulkCardChange(changedCardCount(cardIdsOf(drawnRows.current), cardIdsOf(listData)));
+			seenFilter !== filter ||
+			(!promoted &&
+				drawnRows.current.length > 0 &&
+				isBulkCardChange(changedCardCount(cardIdsOf(drawnRows.current), cardIdsOf(listData))));
 		if (bulk) setBulkSwap(true);
 		const motion = bulk
 			? { move: false, grow: new Set<string>(), leaving: [], header: null }
@@ -917,6 +958,11 @@ export default function WatchlistTab() {
 		};
 	}, [navigation, prevWatchedOffset, scrollToUpNext]);
 
+	const openSearch = useCallback(() => {
+		// Search opens on the matching tab
+		useMediaFilterStore.getState().requestSearch(filter);
+		navigation.navigate(Route.SWIPE_TABS, { screen: Route.SEARCH });
+	}, [navigation, filter]);
 	const renderCaughtUp = useCallback(
 		(minHeight?: number) => (
 			<HomeEmpty
@@ -925,12 +971,19 @@ export default function WatchlistTab() {
 				plainTitle
 				minHeight={minHeight}
 				title="Yay!"
-				subtitle="You're all caught up."
-				tagline="Now don't go getting productive on us. Add some more things to watch."
-				onAddShows={() => navigation.navigate(Route.SWIPE_TABS, { screen: Route.SEARCH })}
+				subtitle={END_OF_LIST_TEXT[filter].subtitle}
+				tagline={END_OF_LIST_TEXT[filter].tagline}
+				buttonLabel={END_OF_LIST_TEXT[filter].button}
+				onAddShows={openSearch}
+				// Under the pinned header (nothing up next), not under the last card
+				onShowAll={
+					minHeight !== undefined && filter !== MediaFilter.ALL
+						? () => setFilter(MediaFilter.ALL)
+						: undefined
+				}
 			/>
 		),
-		[navigation],
+		[filter, openSearch, setFilter],
 	);
 
 	const renderItem = useCallback(
@@ -1039,6 +1092,8 @@ export default function WatchlistTab() {
 		() => [
 			styles.listContent,
 			{ minHeight: (caughtUp && listH > 0 ? listH : windowH) + prevWatchedOffset + HISTORY_ROOM },
+			// The last card clears the filter button
+			!caughtUp && { paddingBottom: FILTER_BUTTON_CLEARANCE },
 		],
 		[prevWatchedOffset, caughtUp, listH, windowH],
 	);
@@ -1088,6 +1143,7 @@ export default function WatchlistTab() {
 		load: loadMorePrevWatched,
 		reveal: revealPrevWatched,
 		cancelGlide,
+		resetKey: filter,
 	});
 	const listHandlers = useHoldWhileTouched(history.handlers);
 	const { pause: pauseHistory } = history;
@@ -1096,6 +1152,34 @@ export default function WatchlistTab() {
 		pauseHistory();
 		if (upNextY.value > 0) jumpTo(upNextY.value, scrollToUpNext);
 	}, [noteUpNext, pauseHistory, upNextY, jumpTo, scrollToUpNext]);
+
+	// A switched list opens at "What's Up Next", once it has the new rows. Without history meanwhile
+	// joining above
+	const openUpNext = useRef(() => {});
+	openUpNext.current = () => {
+		pauseHistory();
+		cancelGlide();
+		listRef.current?.scrollToIndex({
+			index: Math.max(0, upNextIndex),
+			animated: false,
+			viewOffset: 0,
+		});
+	};
+	const openedFor = useRef(filter);
+	useEffect(() => {
+		if (openedFor.current === filter) return;
+		openedFor.current = filter;
+		const timers = STICKY_SYNC_MS.slice(0, 2).map((ms) =>
+			setTimeout(() => openUpNext.current(), ms),
+		);
+		return () => timers.forEach(clearTimeout);
+	}, [filter]);
+
+	// The filter button waits for a list, and stays away from an account with nothing on either
+	const hasTitles = isLoading || !sizesReady ? null : !accountEmpty;
+	useEffect(() => {
+		useMediaFilterStore.getState().setHasTitles(HomeList.WATCHLIST, hasTitles);
+	}, [hasTitles]);
 
 	if (isLoading || !sizesReady) {
 		return (
@@ -1144,7 +1228,14 @@ export default function WatchlistTab() {
 				ListFooterComponent={
 					// Skeletons until it's confirmed nothing more is coming, then the image + message
 					!listSettled ? (
-						<SkeletonFooter />
+						activeType === null ? (
+							<SkeletonFooter />
+						) : typeOffline ? (
+							<Text style={styles.offline}>{FILTER_OFFLINE_TEXT[activeType]}</Text>
+						) : (
+							// The loaded titles show meanwhile: a small spinner under them
+							<ActivityIndicator style={styles.typeSpinner} color={colors.primary} />
+						)
 					) : caughtUpFooter ? (
 						<View style={styles.caughtUpFooter}>{renderCaughtUp()}</View>
 					) : null

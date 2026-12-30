@@ -1,6 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
-import type { IconType } from "react-icons";
-import { IoChevronForward } from "react-icons/io5";
+import Icon from "../../components/Icon";
+import { IconName } from "@app/enums";
 import SquashSwitch from "../../components/SquashSwitch";
 import styles from "./styles/SettingsParts.module.scss";
 
@@ -23,7 +23,7 @@ export function SettingsSection({
 /** A row that does something: icon, name, a line on what it is, its current value. The chevron means it opens a page
  *  (app LinkRow) */
 export function SettingsLink({
-	icon: Icon,
+	icon,
 	label,
 	hint,
 	value,
@@ -31,7 +31,7 @@ export function SettingsLink({
 	disabled,
 	onClick,
 }: {
-	icon: IconType;
+	icon: IconName;
 	label: string;
 	hint?: string;
 	value?: string;
@@ -41,13 +41,13 @@ export function SettingsLink({
 }) {
 	return (
 		<button type="button" className={styles.link} disabled={disabled} onClick={onClick}>
-			<Icon size={20} className={styles.icon} aria-hidden />
+			<Icon name={icon} size={20} className={styles.icon} />
 			<span className={styles.text}>
 				{label}
 				{hint && <span className={styles.hint}>{hint}</span>}
 			</span>
 			{value && <span className={styles.value}>{value}</span>}
-			{opens && <IoChevronForward size={18} className={styles.chevron} aria-hidden />}
+			{opens && <Icon name={IconName.CHEVRON_FORWARD} size={18} className={styles.chevron} />}
 		</button>
 	);
 }

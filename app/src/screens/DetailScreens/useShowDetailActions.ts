@@ -13,6 +13,7 @@ import {
 	cacheCatalogShows,
 	catalogFromShowDetails,
 	insertWatchedMovieCache,
+	setWatchedMovieCount,
 } from "../../hooks";
 import { useAuthStore } from "../../stores";
 import { requireOnline } from "../../utils/requireOnline";
@@ -635,18 +636,7 @@ export function useShowDetailActions(tmdbId: number, mediaType: MediaType) {
 				return;
 			}
 			// Rows already listed take the new count (dropped at 0)
-			queryClient.setQueryData<any>([QueryKey.WATCHED_MOVIES, uid], (old: any) => {
-				if (!old?.pages) return old;
-				return {
-					...old,
-					pages: old.pages.map((p: any) => ({
-						...p,
-						movies: p.movies.flatMap((m: any) =>
-							m.tmdbId !== tmdbId ? [m] : to > 0 ? [{ ...m, watchCount: to }] : [],
-						),
-					})),
-				};
-			});
+			setWatchedMovieCount(queryClient, uid, tmdbId, to);
 			if (from === 0 && to > 0) {
 				const now = Timestamp.now();
 				// First watch → the row isn't listed yet; insert it at the requested count

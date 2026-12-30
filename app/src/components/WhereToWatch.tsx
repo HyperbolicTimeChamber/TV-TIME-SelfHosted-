@@ -18,11 +18,11 @@ import { displayProviders, providerApp, providerLink, shortProviderName } from "
 import { openService } from "../utils/openService";
 import BottomSheet, { SheetGroup, sheetStyles } from "./modals/BottomSheet";
 import CountrySheet from "./modals/CountrySheet";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "./Icon";
 import { regionFlag } from "../utils/watchRegions";
 import { useSharedShimmer } from "./SkeletonLine";
 import { colors, spacing, typography, themedStyles } from "../theme";
-import { PROVIDER_OPEN_GUARD_MS, type MediaType } from "../enums";
+import { PROVIDER_OPEN_GUARD_MS, type MediaType, IconName } from "../enums";
 
 const HIGH_SEAS_ART = require("../../assets/high-seas.webp");
 const HIGH_SEAS_RATIO = 240 / 253;
@@ -138,7 +138,7 @@ export default function WhereToWatch({ tmdbId, mediaType, title, bleed }: Readon
 					<Text style={styles.otherValue} numberOfLines={1}>
 						{`${regionFlag(region)} ${country ?? region}`}
 					</Text>
-					<Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+					<Icon name={IconName.CHEVRON_FORWARD} size={16} color={colors.textMuted} />
 				</Pressable>
 			) : null}
 			<CountrySheet

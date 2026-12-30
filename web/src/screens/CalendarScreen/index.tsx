@@ -1,7 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { IoChevronBack, IoChevronForward } from "react-icons/io5";
-import { IoIosArrowDown } from "react-icons/io";
+import Icon from "../../components/Icon";
 import { NavigationType, useNavigate, useNavigationType } from "react-router-dom";
 import {
 	useCalendarScreen,
@@ -23,7 +22,7 @@ import EpisodeDetailModal from "../../components/EpisodeDetailModal";
 import TrackedEpisodeInfo from "./TrackedEpisodeInfo";
 import DayLoad from "./DayLoad";
 import { CalendarDayAction } from "@app/utils/calendarRange";
-import { MediaType } from "@app/enums";
+import { MediaType, IconName } from "@app/enums";
 import { todayStr } from "@app/utils/todayStr";
 import { tmdbBackdropUri, tmdbLogoUri, tmdbStillUri } from "@app/hooks/useTmdbImage";
 import { CARD_IMG_WIDTH } from "../../components/EpisodeDetailModal/EpisodeCard";
@@ -159,7 +158,8 @@ function DayCard({ ep, groupEps, expanded, child, onClick }: DayCardProps) {
 					<span className={styles.epSquareRule} />
 					<span className={styles.epSquareArrow}>
 						{airTime && <span className={styles.epSquareTime}>{airTime}</span>}
-						<IoIosArrowDown
+						<Icon
+							name={IconName.CHEVRON_DOWN}
 							size={40}
 							className={`relative transition-transform duration-220 ${expanded ? "rotate-180" : ""}`}
 						/>
@@ -314,13 +314,13 @@ export default function CalendarScreen() {
 						onClick={() => shiftMonth(-1)}
 						aria-label="Previous month"
 					>
-						<IoChevronBack size={20} />
+						<Icon name={IconName.CHEVRON_BACK} size={20} />
 					</button>
 					<button className={styles.headerTitle} onClick={() => c.setYearModalVisible(true)}>
 						{c.monthLabel}
 					</button>
 					<button className={styles.arrow} onClick={() => shiftMonth(1)} aria-label="Next month">
-						<IoChevronForward size={20} />
+						<Icon name={IconName.CHEVRON_FORWARD} size={20} />
 					</button>
 				</div>
 				<div className={styles.weekdays}>

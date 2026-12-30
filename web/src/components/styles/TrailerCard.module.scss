@@ -62,11 +62,6 @@ a.card:active {
 	border: 2px solid #fff;
 	border-radius: 50%;
 	background: rgba(0, 0, 0, 0.5);
-
-	/* The triangle's weight sits left of its box */
-	svg {
-		margin-left: 4px;
-	}
 }
 
 .outside {

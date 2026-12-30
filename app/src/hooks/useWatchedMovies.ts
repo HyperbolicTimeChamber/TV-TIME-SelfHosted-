@@ -116,6 +116,29 @@ function insertRow(rows: WatchedMovie[], movie: WatchedMovie): WatchedMovie[] {
 	);
 }
 
+/** Set a listed movie's watch count in the query cache (0 = its row goes); a movie not listed stays out */
+export function setWatchedMovieCount(
+	queryClient: { setQueryData: (key: any, updater: any) => void },
+	userId: string,
+	tmdbId: number,
+	watchCount: number,
+	lastWatchedAt?: WatchedMovie["lastWatchedAt"],
+) {
+	const patch = lastWatchedAt === undefined ? { watchCount } : { watchCount, lastWatchedAt };
+	queryClient.setQueryData([QueryKey.WATCHED_MOVIES, userId], (old: any) => {
+		if (!old?.pages) return old;
+		return {
+			...old,
+			pages: old.pages.map((p: any) => ({
+				...p,
+				movies: p.movies.flatMap((m: WatchedMovie) =>
+					m.tmdbId !== tmdbId ? [m] : watchCount > 0 ? [{ ...m, ...patch }] : [],
+				),
+			})),
+		};
+	});
+}
+
 /** Insert or update a watched movie in the query cache (no Firestore refetch). Returns the undo, for a failed
  *  write. Not loaded yet → left to the load (see insertWatchedEpisodeCache) */
 export function insertWatchedMovieCache(

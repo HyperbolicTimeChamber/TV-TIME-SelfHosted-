@@ -17,7 +17,9 @@ import Reanimated, {
 	withTiming,
 } from "react-native-reanimated";
 import { ACCORDION_SPRING, accordionBox } from "../utils/accordionSpring";
-import IosArrowDown from "./IosArrowDown";
+import { colors } from "../theme";
+import Icon from "./Icon";
+import { IconName } from "../enums";
 
 /** Card dropdowns (Calendar's show groups, a show's seasons) open and close on one beat */
 export const ACCORDION_MS = 220;
@@ -71,7 +73,7 @@ export default function AccordionArrow({
 	}));
 	return (
 		<Reanimated.View style={style}>
-			{icon ?? <IosArrowDown size={size} />}
+			{icon ?? <Icon name={IconName.CHEVRON_DOWN} size={size} color={colors.text} />}
 		</Reanimated.View>
 	);
 }

@@ -1,6 +1,6 @@
 import { memo } from "react";
-import { IoBookmark, IoBookmarkOutline } from "react-icons/io5";
-import { HistoryPill } from "@app/enums";
+import Icon from "../../../components/Icon";
+import { HistoryPill, IconName } from "@app/enums";
 import type { HistoryCard as Card } from "@app/utils";
 import { tmdbBackdropUri, tmdbLogoUri } from "@app/hooks/useTmdbImage";
 import WatchCountPill from "../../../components/WatchCountPill";
@@ -82,7 +82,7 @@ function HistoryCard({
 								onAddToList();
 							}}
 						>
-							{listCount > 0 ? <IoBookmark size={20} /> : <IoBookmarkOutline size={20} />}
+							<Icon name={IconName.BOOKMARK} filled={listCount > 0} size={20} />
 						</span>
 					)}
 				</span>

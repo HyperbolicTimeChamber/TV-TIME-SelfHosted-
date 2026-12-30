@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import {
 	onShowRemoved,
 	onShowPaused,
@@ -30,6 +30,7 @@ import {
 	QueryKey,
 	type TitleExtras,
 	type TMDBEpisode,
+	type EnrichedTrackingItem,
 } from "../types";
 import { EpisodeType, RefreshReason } from "../enums";
 import {
@@ -37,7 +38,9 @@ import {
 	loadMoreTracking,
 	removeTrackingLocal,
 	upsertTrackingLocal,
+	requestTrackingType,
 	type TrackingDoc,
+	type TrackingState,
 } from "./trackingStore";
 import { useAuthStore } from "../stores";
 import { fetchCatalogDocs } from "../services/historyApi";
@@ -50,12 +53,7 @@ import {
 import { catalogChanges, type SavedCatalog } from "../utils/catalogPersist";
 import { requestAiringReplan } from "../utils/airingReplanSignal";
 
-export interface EnrichedTrackingItem extends TrackingItem {
-	title: string;
-	posterPath: string | null;
-	totalEpisodes: number;
-	catalogShow: CatalogShow | null;
-}
+export type { EnrichedTrackingItem } from "../types/watchlist";
 
 // Android reads a stored value through a 2MB window (UTF-16, so ~1M chars): the whole catalog as
 // one value (~2M chars) failed to load on every start ("Row too big to fit into CursorWindow"), so
@@ -553,6 +551,9 @@ export function useWatchlist(userId: string | undefined) {
 	const [loading, setLoading] = useState(true);
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [hasMore, setHasMore] = useState(true);
+	// Items the loaded pages don't hold (the Home filter's titles), and each type's state
+	const [extraIds, setExtraIds] = useState<ReadonlySet<string>>(NO_IDS);
+	const [typed, setTyped] = useState<TrackingState["typed"]>({});
 	const catalogCache = useRef<Map<string, CatalogShow | null>>(sharedCatalogCache);
 	const catalogCacheRestored = useRef(false);
 	// Queue a store update received before catalog cache is restored
@@ -593,16 +594,17 @@ export function useWatchlist(userId: string | undefined) {
 			if (state.loading) return;
 			const v = ++version;
 			const process = async () => {
-				const changed = state.docs.filter((d) => prevDocs.get(d.id) !== d);
+				const docs = state.extra.length ? [...state.docs, ...state.extra] : state.docs;
+				const changed = docs.filter((d) => prevDocs.get(d.id) !== d);
 				const fresh = changed.length > 0 ? await enrichItems(changed, catalogCache.current) : [];
 				if (v !== version) return;
 				const freshMap = new Map(fresh.map((e) => [e.id, e]));
-				prevDocs = new Map(state.docs.map((d) => [d.id, d]));
+				prevDocs = new Map(docs.map((d) => [d.id, d]));
 				// Merged against the latest applied items (not itemsRef — it only follows once React
 				// runs this updater, so an update right behind another put the older item back)
 				setItems((prev) => {
 					const current = new Map(prev.map((p) => [p.id, p]));
-					return state.docs.map((d): EnrichedTrackingItem => {
+					return docs.map((d): EnrichedTrackingItem => {
 						const cur = current.get(d.id);
 						const e = freshMap.get(d.id) ?? cur;
 						if (!e) {
@@ -626,6 +628,8 @@ export function useWatchlist(userId: string | undefined) {
 						};
 					});
 				});
+				setExtraIds((prev) => sameIds(prev, state.extra));
+				setTyped(state.typed);
 				setLoading(false);
 			};
 			// Wait for catalog cache restoration before enriching
@@ -666,6 +670,13 @@ export function useWatchlist(userId: string | undefined) {
 				persistCatalogCache(catalogCache.current);
 			}
 			setItems((prev) => [item, ...prev.filter((p) => p.tmdbId !== item.tmdbId)]);
+			// Added here: on every list at once
+			setExtraIds((prev) => {
+				if (!prev.has(item.id)) return prev;
+				const next = new Set(prev);
+				next.delete(item.id);
+				return next;
+			});
 			// Saved docs hold the tracking fields only (the catalog has its own cache)
 			if (userId) {
 				const { catalogShow: _catalogShow, totalEpisodes: _totalEpisodes, ...tracking } = item;
@@ -826,7 +837,39 @@ export function useWatchlist(userId: string | undefined) {
 		}
 	}, []);
 
-	return { items, loading, loadMore, loadingMore, hasMore, removeItem, healShown };
+	// The items on the loaded pages: what the unfiltered list and its saved copy are made of
+	const pageItems = useMemo(
+		() => (extraIds.size === 0 ? items : items.filter((i) => !extraIds.has(i.id))),
+		[items, extraIds],
+	);
+
+	const requestType = useCallback(
+		(type: MediaType) => {
+			if (userId) void requestTrackingType(userId, type);
+		},
+		[userId],
+	);
+
+	return {
+		items,
+		pageItems,
+		typed,
+		requestType,
+		loading,
+		loadMore,
+		loadingMore,
+		hasMore,
+		removeItem,
+		healShown,
+	};
+}
+
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** The ids of `docs`, as the same set when they're the ones already held */
+function sameIds(prev: ReadonlySet<string>, docs: readonly { id: string }[]): ReadonlySet<string> {
+	if (prev.size === docs.length && docs.every((d) => prev.has(d.id))) return prev;
+	return docs.length === 0 ? NO_IDS : new Set(docs.map((d) => d.id));
 }
 
 /** One on-screen card's heal (see healShown) */

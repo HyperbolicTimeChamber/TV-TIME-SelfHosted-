@@ -1,11 +1,10 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../../components/Icon";
 import { colors, themedStyles } from "../../../theme";
-import { HistoryProgress } from "../../../enums";
+import { HistoryProgress, IconName } from "../../../enums";
 import ProgressRing from "./ProgressRing";
 import { RING_SIZE } from "./styles";
-import { HiCheck } from "../../../components/HiIcons";
 
 interface Props {
 	kind: HistoryProgress;
@@ -45,12 +44,12 @@ export default function ProgressPill({ kind, percent = 0, compact = false }: Rea
 				{ backgroundColor: upToDate ? colors.watchedGreen : colors.moviePurple },
 			]}
 		>
-			{/* Ionicons glyphs carry ~1px inner padding: +2 / −1 margin → visually the ring's size */}
+			{/* The circle sits inside its box: +2 / −1 margin → visually the ring's size */}
 			{upToDate ? (
-				<HiCheck size={compact ? COMPACT_ICON : RING_SIZE} color={colors.onImage} />
+				<Icon name={IconName.CHECKMARK} size={compact ? COMPACT_ICON : RING_SIZE} color={colors.onImage} />
 			) : (
-				<Ionicons
-					name="pause-circle-outline"
+				<Icon
+					name={IconName.PAUSE_CIRCLE}
 					size={(compact ? COMPACT_ICON : RING_SIZE) + 2}
 					color={colors.onImage}
 					style={styles.icon}

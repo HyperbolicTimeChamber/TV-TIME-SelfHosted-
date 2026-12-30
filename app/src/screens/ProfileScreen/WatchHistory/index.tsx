@@ -14,7 +14,7 @@ import { LegendList } from "@legendapp/list/react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import SlidingTabs from "../../../components/SlidingTabs";
 import CircleButton, { CircleBackButton } from "../../../components/CircleButton";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../../components/Icon";
 import { styles as searchStyles } from "../../SearchScreen/styles";
 import { slideOffAndBack } from "../../../components/SwipeBackView";
 import { useWatchHistory, useCustomLists, useCustomListView } from "../../../hooks";
@@ -37,6 +37,7 @@ import {
 	HistorySort,
 	MediaType,
 	Route,
+	IconName,
 } from "../../../enums";
 import type { ProfileStackParamList } from "../../../types";
 import type { HistoryCard } from "../../../utils";
@@ -406,8 +407,8 @@ export default function WatchHistoryScreen() {
 						}
 						accessibilityLabel={view === CustomListView.GRID ? "Show as list" : "Show as grid"}
 					>
-						<Ionicons
-							name={view === CustomListView.GRID ? "list" : "grid"}
+						<Icon
+							name={view === CustomListView.GRID ? IconName.LIST : IconName.GRID}
 							size={20}
 							color={colors.text}
 						/>

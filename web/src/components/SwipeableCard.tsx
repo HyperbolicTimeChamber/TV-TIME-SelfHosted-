@@ -1,4 +1,5 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "./Icon";
+import { IconName } from "@app/enums";
 import {
 	forwardRef,
 	useCallback,
@@ -10,7 +11,6 @@ import {
 } from "react";
 import { Spin } from "antd";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { RxCross2 } from "react-icons/rx";
 import { colors } from "../theme/index";
 import styles from "./styles/SwipeableCard.module.scss";
 import { cssVars } from "../utils/cssVars";
@@ -175,7 +175,7 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 						style={{ opacity: leftOpacity, ...cssVars({ "--reveal": leftColor }) }}
 					>
 						<span className={styles.revealIcon}>
-							<HiCheck size={22} />
+							<Icon name={IconName.CHECKMARK} size={22} />
 						</span>
 						<span className={styles.revealText}>{leftLabel}</span>
 					</motion.div>
@@ -184,7 +184,9 @@ export default forwardRef<SwipeableCardRef, Props>(function SwipeableCard(
 						style={{ opacity: rightOpacity, ...cssVars({ "--reveal": rightColor }) }}
 					>
 						<span className={styles.revealText}>{rightLabel}</span>
-						<span className={styles.revealIcon}>{rightIcon ?? <RxCross2 size={22} />}</span>
+						<span className={styles.revealIcon}>
+							{rightIcon ?? <Icon name={IconName.CLOSE} size={22} />}
+						</span>
 					</motion.div>
 				</>
 			)}

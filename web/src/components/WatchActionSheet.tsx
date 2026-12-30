@@ -1,5 +1,4 @@
-import { HiCheck } from "react-icons/hi";
-import { IoEyeOffOutline, IoRefresh, IoRemove, IoTrashOutline } from "react-icons/io5";
+import { IconName } from "@app/enums";
 import type { MediaType } from "@app/enums";
 import { WatchAction } from "@app/enums";
 import BottomSheet, { SheetGroup, SheetHeader, SheetOption, WatchCountSquare } from "./BottomSheet";
@@ -58,14 +57,14 @@ export default function WatchActionSheet({
 			/>
 			<SheetGroup>
 				<SheetOption
-					icon={IoRefresh}
+					icon={IconName.REFRESH}
 					color={colors.accent}
 					title="Rewatch"
 					hint="Mark as watched again"
 					onClick={() => select(WatchAction.REWATCH)}
 				/>
 				<SheetOption
-					icon={watchCount > 1 ? IoRemove : IoEyeOffOutline}
+					icon={watchCount > 1 ? IconName.REMOVE : IconName.EYE_OFF}
 					color={colors.warningAmber}
 					title={watchCount > 1 ? "Watched Once Less" : "Mark Unwatched"}
 					hint={watchCount > 1 ? `Reduce to ${watchCount - 1}x` : "Remove from watched"}
@@ -74,7 +73,7 @@ export default function WatchActionSheet({
 				{/* At 2, "Watched Once Less" already lands on 1 */}
 				{showWatchedOnce && watchCount > 2 && (
 					<SheetOption
-						icon={HiCheck}
+						icon={IconName.CHECKMARK}
 						color={colors.watchedGreen}
 						title="Watched Once"
 						hint="Reset to 1x"
@@ -83,7 +82,7 @@ export default function WatchActionSheet({
 				)}
 				{watchCount > 1 && (
 					<SheetOption
-						icon={IoTrashOutline}
+						icon={IconName.TRASH}
 						color={colors.destructiveRed}
 						title="Not Watched"
 						hint="Remove all watch history"

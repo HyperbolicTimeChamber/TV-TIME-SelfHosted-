@@ -12,12 +12,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import type { IconType } from "react-icons";
+import Icon from "./Icon";
 import { tmdbBackdropUri, tmdbLogoUri, tmdbPosterUri, tmdbStillUri } from "@app/hooks/useTmdbImage";
 import { getCachedCatalogShow } from "@app/hooks/useWatchlist";
 import { useTitleInfo } from "@app/hooks/useTitleInfo";
 import { useTitleLogo } from "@app/hooks/useTitleLogo";
-import { MediaType } from "@app/enums";
+import { MediaType, IconName } from "@app/enums";
 import styles from "./styles/BottomSheet.module.scss";
 import { cssVars, px } from "../utils/cssVars";
 import { useKeyboardInset } from "../hooks/useKeyboardInset";
@@ -345,10 +345,10 @@ export function SheetCollapse({ open, children, separator = false }: SheetCollap
 	);
 }
 
-export function SheetIcon({ icon: Icon, color }: { icon: IconType; color: string }) {
+export function SheetIcon({ icon, color }: { icon: IconName; color: string }) {
 	return (
 		<span className={styles.iconTile} style={cssVars({ "--tint": color })}>
-			<Icon size={20} />
+			<Icon name={icon} size={20} />
 		</span>
 	);
 }
@@ -362,7 +362,7 @@ export function SheetOption({
 	destructive = false,
 	onClick,
 }: {
-	icon: IconType;
+	icon: IconName;
 	color: string;
 	title: string;
 	hint?: string;

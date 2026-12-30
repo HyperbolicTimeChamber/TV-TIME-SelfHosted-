@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { App as AntApp, Spin } from "antd";
-import { IoArrowBack, IoImagesOutline, IoPencil, IoPerson } from "react-icons/io5";
+import Icon from "../../components/Icon";
+import { IconName } from "@app/enums";
 import { useLocalProfileStore } from "@app/stores/localProfileStore";
 import { PhotoReadError, readProfilePhoto } from "../../platform/profilePhoto";
 import styles from "./styles/ProfilePhotoViewer.module.scss";
@@ -80,7 +81,7 @@ function Viewer({ uid, name, src, canRemove, origin, onClose }: ContentProps) {
 			<motion.div className={styles.backdrop} {...fade} onClick={onClose} />
 			<motion.div className={styles.header} {...fade}>
 				<button type="button" className={styles.headerButton} onClick={onClose} aria-label="Back">
-					<IoArrowBack size={24} />
+					<Icon name={IconName.ARROW_BACK} size={24} />
 				</button>
 				<span className={styles.name}>{name}</span>
 				<button
@@ -90,7 +91,7 @@ function Viewer({ uid, name, src, canRemove, origin, onClose }: ContentProps) {
 					disabled={busy}
 					aria-label="Change photo"
 				>
-					{busy ? <Spin size="small" /> : <IoPencil size={22} />}
+					{busy ? <Spin size="small" /> : <Icon name={IconName.PENCIL} size={22} />}
 				</button>
 			</motion.div>
 			<motion.div
@@ -109,7 +110,7 @@ function Viewer({ uid, name, src, canRemove, origin, onClose }: ContentProps) {
 				{src ? (
 					<img className={styles.photo} src={src} alt="" referrerPolicy="no-referrer" />
 				) : (
-					<IoPerson size={frame.width / 2} color="var(--text-muted)" />
+					<Icon name={IconName.PERSON} filled size={frame.width / 2} color="var(--text-muted)" />
 				)}
 			</motion.div>
 			<motion.div className={styles.footer} {...fade}>
@@ -119,7 +120,7 @@ function Viewer({ uid, name, src, canRemove, origin, onClose }: ContentProps) {
 					onClick={() => input.current?.click()}
 					disabled={busy}
 				>
-					<IoImagesOutline size={18} />
+					<Icon name={IconName.IMAGES} size={18} />
 					{src ? "Change Photo" : "Add Photo"}
 				</button>
 				{canRemove && (

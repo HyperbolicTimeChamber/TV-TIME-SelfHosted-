@@ -7,7 +7,14 @@ import {
 	useUpcomingScreen,
 	type ListItem,
 } from "@app/screens/HomeScreen/UpcomingTab/useUpcomingScreen";
-import { MediaType } from "@app/enums";
+import {
+	HomeList,
+	MediaFilter,
+	MediaType,
+	UPCOMING_EMPTY_CARD_TEXT,
+	UPCOMING_EMPTY_CARD_TITLE,
+} from "@app/enums";
+import { useMediaFilterStore } from "@app/stores/mediaFilterStore";
 import type { UpcomingEpisode } from "@app/types";
 import { todayStr } from "@app/utils/todayStr";
 import { formatAirTime } from "@app/utils/airTime";
@@ -40,6 +47,19 @@ function formatDate(dateStr: string) {
 		day: "numeric",
 		...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
 	});
+}
+
+type HeaderItem = Extract<ListItem, { type: "header" }>;
+type EpisodeItem = Exclude<ListItem, HeaderItem>;
+
+/** The list's rows under their day (every day starts with its header) */
+function daysOf(list: readonly ListItem[]) {
+	const days: { header: HeaderItem; rows: EpisodeItem[] }[] = [];
+	for (const item of list) {
+		if (item.type === "header") days.push({ header: item, rows: [] });
+		else days[days.length - 1]?.rows.push(item);
+	}
+	return days;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -112,19 +132,36 @@ export default function UpcomingTab() {
 		[navigate],
 	);
 	const u = useUpcomingScreen(goToShow);
+	const filter = useMediaFilterStore((s) => s.filter);
 	const todayRef = useRef<HTMLDivElement>(null);
 	const scrolled = useRef(false);
 	const today = todayStr();
+	const [farUp, setFarUp] = useState(false);
 
-	// Open scrolled to today (past days sit above)
+	// Open scrolled to today (past days sit above), and again when another type is picked
+	const openedFor = useRef(filter);
 	useEffect(() => {
+		if (openedFor.current !== filter) {
+			openedFor.current = filter;
+			scrolled.current = false;
+			setFarUp(false);
+			// Nothing left of this type: its card starts at the top
+			window.scrollTo?.({ top: 0 });
+		}
 		if (scrolled.current || u.isLoading || !u.listData.length) return;
 		scrolled.current = true;
-		requestAnimationFrame(() => todayRef.current?.scrollIntoView({ block: "start" }));
-	}, [u.isLoading, u.listData.length]);
+		requestAnimationFrame(() => {
+			// Nothing from today on: the empty card under the past days is the top of what's new
+			if (todayRef.current) todayRef.current.scrollIntoView({ block: "start" });
+			else window.scrollTo?.({ top: 0 });
+		});
+	}, [u.isLoading, u.listData.length, filter]);
+	const hasTitles = u.isLoading ? null : !!u.episodes?.length;
+	useEffect(() => {
+		useMediaFilterStore.getState().setHasTitles(HomeList.UPCOMING, hasTitles);
+	}, [hasTitles]);
 
 	// Scrolled more than a screen up into past days: a button back to where the list opens (app)
-	const [farUp, setFarUp] = useState(false);
 	const reduceMotion = useReducedMotion();
 	useEffect(() => {
 		const onScroll = () => {
@@ -153,9 +190,16 @@ export default function UpcomingTab() {
 		<HomeEmpty
 			art={UPCOMING_EMPTY_ART}
 			framed
-			title="Nothing Upcoming to Watch?"
-			subtitle="Aw. Who saw that coming?"
-			tagline="Your schedule's as empty as a cancelled show's future. Add something now. Trust us."
+			title={UPCOMING_EMPTY_CARD_TITLE}
+			subtitle={UPCOMING_EMPTY_CARD_TEXT[filter].subtitle}
+			tagline={UPCOMING_EMPTY_CARD_TEXT[filter].tagline}
+			buttonLabel={UPCOMING_EMPTY_CARD_TEXT[filter].button}
+			searchType={filter}
+			onShowAll={
+				filter === MediaFilter.ALL
+					? undefined
+					: () => useMediaFilterStore.getState().setFilter(MediaFilter.ALL)
+			}
 		/>
 	);
 	if (u.listData.length === 0) return emptyState;
@@ -166,33 +210,31 @@ export default function UpcomingTab() {
 	return (
 		<>
 			<div className={styles.list}>
-				{u.listData.map((item: ListItem) => {
-					if (item.type === "header") {
-						const isFirstUpcoming = item.date === firstUpcomingDate?.date;
-						return (
-							<div
-								key={upcomingRowKey(item)}
-								className={styles.sectionHeader}
-								ref={isFirstUpcoming ? todayRef : undefined}
+				{/* Each day is a box of its own: its pinned date leaves with it instead of the next
+				    day's date landing on top */}
+				{daysOf(u.listData).map(({ header, rows }) => (
+					<div
+						key={upcomingRowKey(header)}
+						className={styles.daySection}
+						ref={header.date === firstUpcomingDate?.date ? todayRef : undefined}
+					>
+						<div className={styles.sectionHeader}>
+							<span
+								className={`${styles.sectionPill} ${header.date < today ? styles.sectionPillPast : ""}`}
 							>
-								<span
-									className={`${styles.sectionPill} ${item.date < today ? styles.sectionPillPast : ""}`}
-								>
-									{formatDate(item.date)}
-								</span>
-							</div>
-						);
-					}
-					const ep = item.episode;
-					return (
-						<UpcomingRow
-							key={upcomingRowKey(item)}
-							episode={ep}
-							onPress={u.handleEpisodePress}
-							onTitlePress={u.handleTitlePress}
-						/>
-					);
-				})}
+								{formatDate(header.date)}
+							</span>
+						</div>
+						{rows.map((item) => (
+							<UpcomingRow
+								key={upcomingRowKey(item)}
+								episode={item.episode}
+								onPress={u.handleEpisodePress}
+								onTitlePress={u.handleTitlePress}
+							/>
+						))}
+					</div>
+				))}
 			</div>
 			{nothingUpcoming ? emptyState : <div className="min-h-[60dvh]" />}
 			<JumpPill

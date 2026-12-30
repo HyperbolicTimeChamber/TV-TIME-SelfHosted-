@@ -4,6 +4,7 @@ import {
 	collection,
 	doc,
 	getDocs,
+	getDocsFromServer,
 	onSnapshot,
 	query,
 	where,
@@ -14,8 +15,11 @@ import {
 	Timestamp,
 } from "@react-native-firebase/firestore";
 import {
+	ACTIVE_WATCH_STATUSES,
 	CacheKey,
 	DocChangeType,
+	MediaType,
+	TRACKING_TYPE_PAGE_SIZE,
 	TRACKING_SYNC_OVERLAP_MS,
 	TRACKING_UPDATED_AT,
 	UserCollection,
@@ -31,6 +35,7 @@ import {
 	type TimestampLike,
 	type TrackingChange,
 } from "../utils/trackingSync";
+import { applyTypeChanges, docsBeyondPages, isActiveDoc, isTypeSetValid } from "../utils/typeSet";
 
 /**
  * Tracking docs for the watchlist, delta-synced (one store for every useWatchlist instance).
@@ -41,6 +46,11 @@ import {
  *   entries past it (deleted docs never match a query). Nothing changed → ~2 reads.
  * - Once a day the saved pages are fetched again in full, healing anything a write without the
  *   stamp (e.g. an old app build) left stale.
+ *
+ * The Home filter adds one set per type beside the pages (that type's active titles, wherever they
+ * sort): queried once when a type is picked while pages are left, saved in its own chunks, then
+ * kept current by the same changes as the pages. It's only good together with the sync point it was
+ * brought up to; `extra` is what the sets hold that the pages don't.
  *
  * `updatedAt` is stamped on every tracking write (stampTrackingWrites on clients,
  * shared/trackingSync in Cloud Functions).
@@ -57,6 +67,34 @@ export interface TrackingState {
 	/** Nothing to show yet (no saved pages, first fetch under way) */
 	loading: boolean;
 	loadingMore: boolean;
+	/** The filter's titles the loaded pages don't hold (only types asked for this session) */
+	extra: TrackingDoc[];
+	typed: Partial<Record<MediaType, TypedState>>;
+}
+
+export interface TypedState {
+	/** The type's set is here (fetched, or saved and still valid) */
+	ready: boolean;
+	loading: boolean;
+	failed: boolean;
+}
+
+interface TypeSet {
+	docs: TrackingDoc[];
+	/** Sync point the docs have seen every change up to */
+	syncedTo: TimestampLike | null;
+	/** Day (todayStr) of its query; "" = due again */
+	fetchDay: string;
+	/** The pages' listener moved on past it (daily refetch): keep its old sync point */
+	gapped: boolean;
+	savedChunks: number;
+}
+
+interface SavedTypeSync {
+	userId: string;
+	syncedTo: { seconds: number; nanoseconds: number };
+	fetchDay: string;
+	chunkCount: number;
 }
 
 interface SavedSync {
@@ -82,6 +120,13 @@ interface Store {
 	persistTimer: ReturnType<typeof setTimeout> | null;
 	/** Bumped on teardown — async work of an old run drops its result */
 	run: number;
+	sets: Partial<Record<MediaType, TypeSet>>;
+	/** Types asked for this session: their docs show in `extra` */
+	wanted: Set<MediaType>;
+	/** Changes made while a type's query is out, applied to what it returns */
+	buffers: Partial<Record<MediaType, TrackingChange<TrackingDoc>[]>>;
+	/** Ids each type's set has held (see applyTypeChanges) */
+	held: Set<string>;
 }
 
 let store: Store | null = null;
@@ -92,9 +137,22 @@ const trackingCol = (uid: string) =>
 const deletionsCol = (uid: string) =>
 	collection(doc(getFirestore(), "users", uid), UserCollection.TRACKING_DELETIONS);
 const pageKey = (uid: string, i: number) => `${CacheKey.TRACKING_PAGE}${uid}_${i}`;
+const typeKey = (uid: string, type: MediaType, i: number) =>
+	`${CacheKey.TRACKING_TYPE_PAGE}${uid}_${type}_${i}`;
+const typeSyncKey = (uid: string, type: MediaType) =>
+	`${CacheKey.TRACKING_TYPE_SYNC}${uid}_${type}`;
+const TYPES = [MediaType.TV, MediaType.MOVIE];
 
 function emit(s: Store, patch: Partial<TrackingState>) {
-	s.state = { ...s.state, ...patch };
+	const next = { ...s.state, ...patch };
+	const extra = docsBeyondPages(
+		next.docs,
+		[...s.wanted].map((type) => s.sets[type]?.docs ?? []),
+	);
+	// Same docs → same array, so nothing downstream takes it for a change
+	const prev = s.state.extra;
+	next.extra = extra.length === prev.length && extra.every((d, i) => d === prev[i]) ? prev : extra;
+	s.state = next;
 	for (const l of s.listeners) l(s.state);
 }
 
@@ -117,10 +175,66 @@ function schedulePersist(s: Store) {
 			{ length: Math.max(0, s.savedPages - pages.length) },
 			(_, k) => pageKey(s.uid, pages.length + k),
 		);
+		// The type sets go in the same write as the sync point they're valid at
+		for (const type of TYPES) {
+			const set = s.sets[type];
+			if (!set) continue;
+			if (!set.gapped) set.syncedTo = s.lastSync;
+			if (set.syncedTo) stale.push(...typeValues(s.uid, type, set, values));
+		}
 		s.savedPages = pages.length;
 		AsyncStorage.setMany(values).catch(() => {});
 		if (stale.length) AsyncStorage.removeMany(stale).catch(() => {});
 	}, PERSIST_DELAY_MS);
+}
+
+/** A set's saved chunks + sync record into `values`; returns the chunk keys now unused. Only active
+ *  titles are saved */
+function typeValues(
+	uid: string,
+	type: MediaType,
+	set: TypeSet,
+	values: Record<string, string>,
+): string[] {
+	const chunks = chunk(set.docs.filter(isActiveDoc), TRACKING_PAGE_SIZE);
+	chunks.forEach((docs, i) => (values[typeKey(uid, type, i)] = JSON.stringify(docs)));
+	const sync: SavedTypeSync = {
+		userId: uid,
+		syncedTo: plainTimestamp(set.syncedTo!),
+		fetchDay: set.fetchDay,
+		chunkCount: chunks.length,
+	};
+	values[typeSyncKey(uid, type)] = JSON.stringify(sync);
+	const unused = Array.from({ length: Math.max(0, set.savedChunks - chunks.length) }, (_, k) =>
+		typeKey(uid, type, chunks.length + k),
+	);
+	set.savedChunks = chunks.length;
+	return unused;
+}
+
+async function restoreType(uid: string, type: MediaType): Promise<TypeSet | null> {
+	try {
+		const raw = await AsyncStorage.getItem(typeSyncKey(uid, type));
+		if (!raw) return null;
+		const sync = JSON.parse(raw) as SavedTypeSync;
+		if (sync.userId !== uid) return null;
+		const keys = Array.from({ length: sync.chunkCount }, (_, i) => typeKey(uid, type, i));
+		const rows = keys.length ? await AsyncStorage.getMany(keys) : {};
+		const docs: TrackingDoc[] = [];
+		for (const key of keys) {
+			if (!rows[key]) return null;
+			docs.push(...reviveTimestamps(JSON.parse(rows[key]!) as TrackingDoc[], makeTimestamp));
+		}
+		return {
+			docs,
+			syncedTo: makeTimestamp(sync.syncedTo.seconds, sync.syncedTo.nanoseconds),
+			fetchDay: sync.fetchDay,
+			gapped: false,
+			savedChunks: sync.chunkCount,
+		};
+	} catch {
+		return null;
+	}
 }
 
 async function restore(uid: string): Promise<{ sync: SavedSync; docs: TrackingDoc[] } | null> {
@@ -154,6 +268,7 @@ export async function readSavedTracking(uid: string): Promise<TrackingDoc[]> {
  */
 export async function patchSavedTracking(uid: string, id: string, patch: Partial<TrackingDoc>): Promise<void> {
 	if (store?.uid === uid && store.unsubscribe) return;
+	for (const type of TYPES) await patchSavedType(uid, type, id, patch);
 	const saved = await restore(uid);
 	const index = saved?.docs.findIndex((d) => d.id === id) ?? -1;
 	if (!saved || index < 0) return;
@@ -162,6 +277,22 @@ export async function patchSavedTracking(uid: string, id: string, patch: Partial
 		.slice(pageAt * TRACKING_PAGE_SIZE, (pageAt + 1) * TRACKING_PAGE_SIZE)
 		.map((d) => (d.id === id ? { ...d, ...patch } : d));
 	await AsyncStorage.setItem(pageKey(uid, pageAt), JSON.stringify(page));
+}
+
+/** The same change in a saved type set (its sync point stays, as the pages' does) */
+async function patchSavedType(
+	uid: string,
+	type: MediaType,
+	id: string,
+	patch: Partial<TrackingDoc>,
+): Promise<void> {
+	const set = await restoreType(uid, type);
+	if (!set?.docs.some((d) => d.id === id)) return;
+	set.docs = set.docs.map((d) => (d.id === id ? { ...d, ...patch } : d));
+	const values: Record<string, string> = {};
+	const unused = typeValues(uid, type, set, values);
+	await AsyncStorage.setMany(values);
+	if (unused.length) await AsyncStorage.removeMany(unused);
 }
 
 /** A tracking doc as the store keeps (and saves) it — without its facets (genres / keywords /
@@ -207,6 +338,112 @@ async function newestStamp(uid: string): Promise<TimestampLike> {
 	return stamp ?? makeTimestamp(0, 0);
 }
 
+/** The same changes to the type sets (and to queries still out). Returns whether a set changed */
+function applyToSets(s: Store, changes: TrackingChange<TrackingDoc>[]): boolean {
+	let changed = false;
+	for (const type of TYPES) {
+		s.buffers[type]?.push(...changes);
+		const set = s.sets[type];
+		if (!set) continue;
+		const docs = applyTypeChanges(set.docs, changes, type, s.held);
+		if (docs !== set.docs) {
+			set.docs = docs;
+			changed = true;
+		}
+	}
+	return changed;
+}
+
+/** All of a type's active titles: equality filters only and paged by id, so no composite index */
+export function typeQuery(uid: string, type: MediaType, after: string | null) {
+	return query(
+		trackingCol(uid),
+		where("mediaType", "==", type),
+		where("status", "in", [...ACTIVE_WATCH_STATUSES]),
+		orderBy(documentId()),
+		...(after ? [startAfter(after)] : []),
+		limit(TRACKING_TYPE_PAGE_SIZE),
+	);
+}
+
+async function fetchType(uid: string, type: MediaType): Promise<TrackingDoc[]> {
+	const docs: TrackingDoc[] = [];
+	let after: string | null = null;
+	for (;;) {
+		// From the server: a cached answer offline would pass for the whole set
+		const snap: { docs: { id: string; data: () => unknown }[] } = await getDocsFromServer(
+			typeQuery(uid, type, after),
+		);
+		docs.push(...snap.docs.map(toDoc));
+		if (snap.docs.length < TRACKING_TYPE_PAGE_SIZE) return docs;
+		after = snap.docs[snap.docs.length - 1].id;
+	}
+}
+
+const emitTyped = (s: Store, type: MediaType, patch: Partial<TypedState>) =>
+	emit(s, {
+		typed: {
+			...s.state.typed,
+			[type]: { ready: !!s.sets[type], loading: false, failed: false, ...patch },
+		},
+	});
+
+/**
+ * A type was picked: show its set, and query it when pages are left and there's none from today. No
+ * pages left → the pages have everything and nothing is read
+ */
+export async function requestTrackingType(uid: string, type: MediaType): Promise<void> {
+	const s = store;
+	if (!s || s.uid !== uid || s.state.loading) return;
+	s.wanted.add(type);
+	if (!s.state.hasMore || s.sets[type]?.fetchDay === todayStr()) {
+		emitTyped(s, type, {});
+		return;
+	}
+	if (s.buffers[type]) return;
+	const buffer: TrackingChange<TrackingDoc>[] = [];
+	s.buffers[type] = buffer;
+	emitTyped(s, type, { loading: true });
+	try {
+		const fetched = await fetchType(uid, type);
+		// Signed out meanwhile: nothing of it is kept
+		if (store !== s || s.buffers[type] !== buffer) return;
+		s.sets[type] = {
+			docs: applyTypeChanges(fetched, buffer, type, s.held),
+			syncedTo: s.lastSync,
+			fetchDay: todayStr(),
+			gapped: false,
+			savedChunks: s.sets[type]?.savedChunks ?? 0,
+		};
+		delete s.buffers[type];
+		emitTyped(s, type, {});
+		schedulePersist(s);
+	} catch (error) {
+		console.error("Filter tracking query error:", error);
+		if (store !== s || s.buffers[type] !== buffer) return;
+		delete s.buffers[type];
+		emitTyped(s, type, { failed: true });
+	}
+}
+
+/** Sign-out / account deletion: the saved type sets go */
+export async function clearTrackingTypes(uid: string): Promise<void> {
+	const s = store;
+	if (s?.uid === uid) {
+		if (s.persistTimer) clearTimeout(s.persistTimer);
+		s.sets = {};
+		s.wanted.clear();
+		s.buffers = {};
+	}
+	const keys: string[] = [];
+	for (const type of TYPES) {
+		const set = await restoreType(uid, type);
+		for (let i = 0; i < (set?.savedChunks ?? 0); i++) keys.push(typeKey(uid, type, i));
+		keys.push(typeSyncKey(uid, type));
+	}
+	await AsyncStorage.removeMany(keys).catch(() => {});
+}
+
 /** Live delta: changed docs + deletion log entries since `since` (minus a small overlap) */
 function listen(s: Store, since: TimestampLike) {
 	s.unsubscribe?.();
@@ -219,7 +456,8 @@ function listen(s: Store, since: TimestampLike) {
 			stamps.map((updatedAt) => ({ updatedAt })),
 		);
 		const docs = applyTrackingChanges(s.state.docs, changes, s.state.hasMore);
-		if (docs !== s.state.docs) emit(s, { docs });
+		const inSets = applyToSets(s, changes);
+		if (docs !== s.state.docs || inSets) emit(s, { docs });
 		schedulePersist(s);
 	};
 	const offDocs = onSnapshot(
@@ -266,6 +504,8 @@ function listen(s: Store, since: TimestampLike) {
 /** Full fetch of `pages` pages (fresh start, or the daily heal of the saved ones) */
 async function fullFetch(s: Store, pages: number) {
 	const run = s.run;
+	// Sets from before this fetch: what changed between their sync point and its baseline is skipped
+	const before = Object.values(s.sets);
 	const baseline = await newestStamp(s.uid);
 	const docs: TrackingDoc[] = [];
 	let hasMore = true;
@@ -277,6 +517,11 @@ async function fullFetch(s: Store, pages: number) {
 	if (store !== s || s.run !== run) return;
 	s.lastSync = latestUpdate(baseline, docs);
 	s.fullSyncDay = todayStr();
+	// Due again when used
+	for (const set of before) {
+		set.gapped = true;
+		set.fetchDay = "";
+	}
 	emit(s, { docs, hasMore, loading: false });
 	schedulePersist(s);
 	if (s.listeners.size > 0) listen(s, s.lastSync!);
@@ -294,6 +539,14 @@ async function start(s: Store) {
 		: null;
 	s.fullSyncDay = saved.sync.fullSyncDay;
 	s.savedPages = saved.sync.pageCount;
+	// Before the listener: its changes have to reach the sets too
+	for (const type of TYPES) {
+		const set = await restoreType(s.uid, type);
+		if (!set) continue;
+		if (isTypeSetValid(set.syncedTo, s.lastSync)) s.sets[type] = set;
+		else AsyncStorage.removeItem(typeSyncKey(s.uid, type)).catch(() => {});
+	}
+	if (store !== s) return;
 	emit(s, { docs: saved.docs, hasMore: saved.sync.hasMore, loading: false });
 	if (saved.sync.fullSyncDay !== todayStr() || !s.lastSync) {
 		// Once a day: the saved pages again in full (shown meanwhile). Failed (offline) → the
@@ -314,7 +567,7 @@ function ensureStore(uid: string): Store {
 	if (store) teardown(store);
 	store = {
 		uid,
-		state: { docs: [], hasMore: true, loading: true, loadingMore: false },
+		state: { docs: [], hasMore: true, loading: true, loadingMore: false, extra: [], typed: {} },
 		listeners: new Set(),
 		lastSync: null,
 		fullSyncDay: "",
@@ -323,6 +576,10 @@ function ensureStore(uid: string): Store {
 		unsubscribe: null,
 		persistTimer: null,
 		run: 0,
+		sets: {},
+		wanted: new Set(),
+		buffers: {},
+		held: new Set(),
 	};
 	return store;
 }
@@ -389,9 +646,13 @@ export async function loadMoreTracking(uid: string): Promise<void> {
 export function removeTrackingLocal(uid: string, tmdbId: number) {
 	const s = store;
 	if (!s || s.uid !== uid) return;
+	const gone = [...s.state.docs, ...Object.values(s.sets).flatMap((set) => set.docs)]
+		.filter((d) => d.tmdbId === tmdbId)
+		.map((d) => ({ kind: "delete" as const, id: d.id }));
 	const docs = s.state.docs.filter((d) => d.tmdbId !== tmdbId);
-	if (docs.length === s.state.docs.length) return;
-	emit(s, { docs });
+	const inSets = applyToSets(s, gone);
+	if (docs.length === s.state.docs.length && !inSets) return;
+	emit(s, { docs: docs.length === s.state.docs.length ? s.state.docs : docs });
 	schedulePersist(s);
 }
 
@@ -399,12 +660,10 @@ export function removeTrackingLocal(uid: string, tmdbId: number) {
 export function upsertTrackingLocal(uid: string, item: TrackingDoc) {
 	const s = store;
 	if (!s || s.uid !== uid) return;
-	const docs = applyTrackingChanges(
-		s.state.docs,
-		[{ kind: "upsert", doc: item }],
-		s.state.hasMore,
-	);
-	if (docs === s.state.docs) return;
+	const changes: TrackingChange<TrackingDoc>[] = [{ kind: "upsert", doc: item }];
+	const docs = applyTrackingChanges(s.state.docs, changes, s.state.hasMore);
+	const inSets = applyToSets(s, changes);
+	if (docs === s.state.docs && !inSets) return;
 	emit(s, { docs });
 	schedulePersist(s);
 }

@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { Spin } from "antd";
-import { IoIosArrowDown } from "react-icons/io";
+import Icon from "./Icon";
 import { useSeasonActions, type SeasonDropdownProps } from "@app/components/useSeasonActions";
 import { cornerAbove } from "@app/utils/accordionSpring";
 import { tmdbPosterUri, tmdbStillUri } from "@app/hooks/useTmdbImage";
@@ -13,7 +13,7 @@ import CheckmarkButton from "./CheckmarkButton";
 import ConfirmModal from "./ConfirmModal";
 import { HIT_A_WALL_ART, ModalArt, ModalBackdrop, ModalLogo, SPEEDSTER_ART } from "./ModalArt";
 import { getCachedCatalogShow } from "@app/hooks/useWatchlist";
-import { MediaType, WatchStatus } from "@app/enums";
+import { MediaType, WatchStatus, IconName } from "@app/enums";
 import {
 	SKIP_AHEAD_TITLE,
 	episodeRange,
@@ -184,7 +184,8 @@ export default memo(function SeasonDropdown({ readOnly, isFirst, isLast, ...prop
 						/>
 					</div>
 				)}
-				<IoIosArrowDown
+				<Icon
+					name={IconName.CHEVRON_DOWN}
 					size={24}
 					className={`${styles.arrow} ${s.expanded ? styles.arrowOpen : ""}`}
 				/>

@@ -9,6 +9,7 @@ vi.mock("@app/screens/HomeScreen/WatchlistTab/useWatchlistScreen", () => ({
 	useWatchlistScreen: () => ({
 		isLoading: false,
 		listData,
+		accountEmpty: listData.length === 0,
 		prevWatchedOffset: 0,
 		updatingShows: new Map(),
 		wasJustMarked: () => false,
@@ -131,8 +132,11 @@ describe("HomeScreen", () => {
 		Element.prototype.scrollIntoView = scrollIntoView;
 		renderWithProviders(<Home />, { user: testUser, path: "/home/upcoming" });
 		expect(screen.queryByLabelText("Back to Today")).toBeNull();
-		const header = screen.getByText("Today").parentElement!;
-		header.getBoundingClientRect = () => ({ top: window.innerHeight + 50 }) as DOMRect;
+		// The day's box: its date and its rows
+		const day = screen.getByText("Today").parentElement!.parentElement!;
+		expect(day).toContainElement(screen.getByText("SHOW 2"));
+		expect(day).not.toContainElement(screen.getByText("SHOW 1"));
+		day.getBoundingClientRect = () => ({ top: window.innerHeight + 50 }) as DOMRect;
 		fireEvent.scroll(window);
 		fireEvent.click(screen.getByLabelText("Back to Today"));
 		expect(scrollIntoView).toHaveBeenCalled();

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Spin } from "antd";
-import { IoBookmarksOutline, IoChevronForward } from "react-icons/io5";
+import Icon from "../../components/Icon";
+import { IconName } from "@app/enums";
 import { useNavigate } from "react-router-dom";
 import { useCustomLists } from "@app/hooks/useCustomLists";
 import type { CustomListEntry } from "@app/types";
@@ -35,7 +36,7 @@ export default function CustomLists({ standalone }: Readonly<{ standalone: boole
 				</div>
 			) : lists.length === 0 ? (
 				<button className={styles.emptyCard} onClick={() => navigate(Paths.LISTS)}>
-					<IoBookmarksOutline size={28} color="var(--text-muted)" />
+					<Icon name={IconName.BOOKMARKS} size={28} color="var(--text-muted)" />
 					<span className={styles.emptyTitle}>Make your first list</span>
 					<span className={styles.emptyHint}>
 						Save shows and movies for later without adding them to your watchlist.
@@ -56,7 +57,7 @@ export default function CustomLists({ standalone }: Readonly<{ standalone: boole
 					<button className={styles.viewAllLists} onClick={() => navigate(Paths.LISTS)}>
 						View All Lists
 						<span className={styles.viewAllArrow}>
-							<IoChevronForward size={24} />
+							<Icon name={IconName.CHEVRON_FORWARD} size={24} />
 						</span>
 					</button>
 				</>
@@ -95,7 +96,7 @@ function Row({
 			{onOpen ? (
 				<button className={styles.listRowHeader} onClick={onOpen}>
 					{label}
-					<IoChevronForward className={styles.listRowChevron} size={16} />
+					<Icon name={IconName.CHEVRON_FORWARD} className={styles.listRowChevron} size={16} />
 				</button>
 			) : (
 				<div className={`${styles.listRowHeader} ${styles.listRowLabel}`}>{label}</div>

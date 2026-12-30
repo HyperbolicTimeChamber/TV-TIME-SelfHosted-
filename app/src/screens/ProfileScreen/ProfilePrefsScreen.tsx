@@ -1,10 +1,10 @@
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Icon from "../../components/Icon";
 import { SETTINGS_PAD, colors, spacing, typography, themedStyles } from "../../theme";
 import { SettingsFrame, SettingsHeader } from "./SettingsFrame";
 import SettingsScroll from "./SettingsScroll";
-import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN } from "../../enums";
+import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN, IconName } from "../../enums";
 import { useAuthStore } from "../../stores";
 import { requireOnline } from "../../utils/requireOnline";
 import type { ProfilePrefs } from "../../utils/profilePrefs";
@@ -49,7 +49,7 @@ export default function ProfilePrefsScreen() {
 								accessibilityRole="button"
 								accessibilityLabel="Show one fewer list"
 							>
-								<Ionicons name="remove" size={20} color={colors.text} />
+								<Icon name={IconName.REMOVE} size={20} color={colors.text} />
 							</TouchableOpacity>
 							<Text
 								style={styles.stepValue}
@@ -65,7 +65,7 @@ export default function ProfilePrefsScreen() {
 								accessibilityRole="button"
 								accessibilityLabel="Show one more list"
 							>
-								<Ionicons name="add" size={20} color={colors.text} />
+								<Icon name={IconName.ADD} size={20} color={colors.text} />
 							</TouchableOpacity>
 						</View>
 					</View>

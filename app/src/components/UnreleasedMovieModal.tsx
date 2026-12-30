@@ -4,7 +4,8 @@ import { hideUnreleasedModal, shouldShowUnreleasedModal } from "../services/unre
 import { AnimatedModal } from "./modals";
 import { colors, spacing, typography, themedStyles } from "../theme";
 import { useAuthStore } from "../stores";
-import { HiCheck } from "./HiIcons";
+import Icon from "./Icon";
+import { IconName } from "../enums";
 
 interface Props {
 	visible: boolean;
@@ -32,7 +33,7 @@ export function UnreleasedMovieModal({ visible, onClose, movieTitle }: Props) {
 				</Text>
 				<TouchableOpacity style={styles.checkbox} onPress={() => setDontShowAgain(!dontShowAgain)}>
 					<View style={[styles.box, dontShowAgain && styles.boxChecked]}>
-						{dontShowAgain && <HiCheck size={14} color={colors.text} />}
+						{dontShowAgain && <Icon name={IconName.CHECKMARK} size={14} color={colors.text} />}
 					</View>
 					<Text style={styles.checkLabel}>Don't show this again</Text>
 				</TouchableOpacity>

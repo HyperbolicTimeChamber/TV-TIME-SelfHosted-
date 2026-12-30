@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { IoChevronBack } from "react-icons/io5";
-import { CircleButtonTone } from "@app/enums";
+import Icon from "./Icon";
+import { CircleButtonTone, IconName } from "@app/enums";
 import styles from "./styles/CircleButton.module.scss";
 
 const FILL: Record<CircleButtonTone, string> = {
@@ -40,11 +40,11 @@ export default function CircleButton({
 	);
 }
 
-/** Circular back button — react-icons' chevron is already centred, no nudge */
+/** Circular back button */
 export function CircleBackButton(props: Omit<Props, "children" | "ariaLabel">) {
 	return (
 		<CircleButton {...props} ariaLabel="Back">
-			<IoChevronBack size={26} />
+			<Icon name={IconName.CHEVRON_BACK} size={26} />
 		</CircleButton>
 	);
 }

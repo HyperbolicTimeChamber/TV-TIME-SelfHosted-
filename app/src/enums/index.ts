@@ -1,3 +1,7 @@
+export * from "./iconName";
+
+import { IconName } from "./iconName";
+
 export enum WatchStatus {
 	WATCHING = "watching",
 	PLAN_TO_WATCH = "plan_to_watch",
@@ -43,6 +47,32 @@ export enum MediaFilter {
 	MOVIE = "movie",
 }
 
+/** Search's start page: what the switch over the cards shows */
+export enum SearchTab {
+	TRENDING = "trending",
+	UPCOMING = "upcoming",
+}
+
+/** What a row of the Search list holds (LegendList item types) */
+export enum SearchItemType {
+	CARD = "card",
+	HEADING = "heading",
+}
+
+/** Upcoming (Search): TMDB discover filters. Release types: 2 limited cinema, 3 cinema */
+export const TMDB_CINEMA_RELEASE_TYPES = "2|3";
+export const TMDB_SORT_POPULARITY = "popularity.desc";
+/** One page of Upcoming is this many days; at most that many pages (about a year) */
+export const UPCOMING_WINDOW_DAYS = 30;
+export const UPCOMING_MAX_WINDOWS = 12;
+/** With fewer titles than this the next window is loaded without waiting for a scroll */
+export const UPCOMING_FILL_ITEMS = 12;
+export const UPCOMING_STALE_MS = 6 * 60 * 60 * 1000;
+/** Kept in memory and saved on the device this long, so it can be shown offline */
+export const UPCOMING_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+export const UPCOMING_PERSISTED_WINDOWS = 2;
+export const UPCOMING_EMPTY_TEXT = "Nothing upcoming to show.";
+
 export enum FreshTag {
 	NEW = "NEW",
 	JUST_AIRED = "RECENT RELEASE",
@@ -53,6 +83,9 @@ export enum FreshTag {
 export const JUST_AIRED_WINDOW_DAYS = 7;
 
 export enum CacheKey {
+	/** Home filter: one type's active titles (chunked per user + type) and the sync point they are valid at */
+	TRACKING_TYPE_PAGE = "tracking_type_page_",
+	TRACKING_TYPE_SYNC = "tracking_type_sync_",
 	/** In-app update: the build "Not now" was tapped on (its drawer stays away until a newer one) */
 	UPDATE_SKIPPED_BUILD = "update_skipped_build",
 	/** Debug (dev / staging builds): a simulated update / force update for the test flow (JSON) */
@@ -158,6 +191,8 @@ export const PROFILE_NAME_FALLBACK = "User";
 export const PROFILE_PHOTO_MAX_BYTES = 15 * 1024 * 1024;
 
 export enum QueryKey {
+	/** + region — Search → Upcoming, a window of days per page */
+	UPCOMING_RELEASES = "upcomingReleases",
 	WATCHED_EPISODES = "watchedEpisodes",
 	WATCHED_MOVIES = "watchedMovies",
 	TRACKED_IDS = "trackedIds",
@@ -862,6 +897,18 @@ export enum ReplanSource {
 export const UPDATE_APK_FILE = "watchloom-update.apk";
 /** Progress events are coalesced to this often (the notification can't redraw faster) */
 export const UPDATE_PROGRESS_INTERVAL_MS = 500;
+/** A startup read (app config, user flags) or an asked-for update check gives up after this */
+export const STARTUP_READ_TIMEOUT_MS = 10_000;
+/** How long Settings → Check for Updates says "You're up to date" before showing the version again */
+export const UPDATE_CHECK_NOTE_MS = 4000;
+
+/** Where Settings → Check for Updates stands */
+export enum UpdateCheckState {
+	IDLE = "idle",
+	CHECKING = "checking",
+	UP_TO_DATE = "up_to_date",
+	FAILED = "failed",
+}
 /** Cards not out yet saved with the watchlist (soonest first), ready for a launch after they air */
 export const PENDING_CARD_LIMIT = 40;
 /** This many watchlist cards joining / leaving at once (a catch-up, launch or live) are applied as
@@ -1521,3 +1568,83 @@ export const HISTORY_PAGE_WEB = { episodes: 5, movies: 5 } as const;
 export const HISTORY_SAVED_ROWS = { episodes: 60, movies: 30 } as const;
 /** Previously Watched rows the Watch List opens with */
 export const PREV_WATCHED_CACHE_SIZE = 30;
+
+/** Statuses the Watch List shows */
+export const ACTIVE_WATCH_STATUSES: readonly WatchStatus[] = [
+	WatchStatus.WATCHING,
+	WatchStatus.REWATCHING,
+	WatchStatus.PLAN_TO_WATCH,
+];
+
+/** The Home lists the filter button serves */
+export enum HomeList {
+	WATCHLIST = "watchlist",
+	UPCOMING = "upcoming",
+}
+
+/** Home filter: docs per page of the one-type query (paged by document id) */
+export const TRACKING_TYPE_PAGE_SIZE = 200;
+
+/** Home filter button: one run of its morph, open ↔ closed (ms) */
+export const FILTER_ANIM_MS = 420;
+/** Room a list leaves at its end so the last card clears the filter button */
+export const FILTER_BUTTON_CLEARANCE = 80;
+
+/** The filter's choices, top to bottom (the nearest to the button last) */
+export const FILTER_CHOICES: ReadonlyArray<{ key: MediaFilter; label: string; icon: IconName }> = [
+	{ key: MediaFilter.ALL, label: "All", icon: IconName.GRID },
+	{ key: MediaFilter.TV, label: "TV", icon: IconName.TV },
+	{ key: MediaFilter.MOVIE, label: "Movies", icon: IconName.FILM },
+];
+
+interface EndOfListText {
+	subtitle: string;
+	tagline: string;
+	button: string;
+}
+
+/** "All caught up" card, by filter (title is "Yay!" for all) */
+export const END_OF_LIST_TEXT: Record<MediaFilter, EndOfListText> = {
+	[MediaFilter.ALL]: {
+		subtitle: "You're all caught up.",
+		tagline: "Now don't go getting productive on us. Add some more things to watch.",
+		button: "+ Add Shows & Movies",
+	},
+	[MediaFilter.TV]: {
+		subtitle: "You're all caught up on shows.",
+		tagline: "Whatever will you do with your evenings? Add some more shows to watch.",
+		button: "+ Add Shows",
+	},
+	[MediaFilter.MOVIE]: {
+		subtitle: "You're all caught up on movies.",
+		tagline: "The popcorn's getting cold. Add some more movies to watch.",
+		button: "+ Add Movies",
+	},
+};
+
+/** Upcoming with nothing (of the picked type), by filter */
+export const UPCOMING_EMPTY_CARD_TITLE = "Nothing Upcoming to Watch?";
+export const UPCOMING_EMPTY_CARD_TEXT: Record<MediaFilter, EndOfListText> = {
+	[MediaFilter.ALL]: {
+		subtitle: "Aw. Who saw that coming?",
+		tagline: "Your schedule's as empty as a cancelled show's future. Add something now. Trust us.",
+		button: "+ Add Shows & Movies",
+	},
+	[MediaFilter.TV]: {
+		subtitle: "Aw. No shows on the horizon.",
+		tagline: "Your schedule's as empty as a cancelled show's future. Add something now. Trust us.",
+		button: "+ Add Shows",
+	},
+	[MediaFilter.MOVIE]: {
+		subtitle: "Aw. No movies on the horizon.",
+		tagline:
+			"Your movie nights are as empty as a cancelled show's future. Add something now. Trust us.",
+		button: "+ Add Movies",
+	},
+};
+
+/** Offline with pages missing and nothing saved for the picked type */
+export const FILTER_OFFLINE_TEXT: Record<MediaType, string> = {
+	[MediaType.TV]: "Connect to see all your shows",
+	[MediaType.MOVIE]: "Connect to see all your movies",
+};
