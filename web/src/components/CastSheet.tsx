@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Spin } from "antd";
-import { IoPerson } from "react-icons/io5";
+import Icon from "./Icon";
 import { useCastPages } from "@app/hooks/useTitleExtras";
 import { useResolveSubjectLink } from "@app/hooks/useSubjectLink";
 import { tmdbPosterUri } from "@app/hooks/useTmdbImage";
 import { personSubject } from "@app/utils/subjectLink";
-import { CAST_SEARCH_DEBOUNCE_MS, CAST_SEARCH_MAX_LENGTH, MediaType } from "@app/enums";
+import { CAST_SEARCH_DEBOUNCE_MS, CAST_SEARCH_MAX_LENGTH, MediaType, IconName } from "@app/enums";
 import type { CastMember } from "@app/types";
 import BottomSheet from "./BottomSheet";
 import SkeletonBlock from "./SkeletonBlock";
@@ -103,7 +103,7 @@ export default function CastSheet({
 									{m.profile ? (
 										<img src={tmdbPosterUri(m.profile, AVATAR_PX)} alt="" loading="lazy" />
 									) : (
-										<IoPerson size={24} />
+										<Icon name={IconName.PERSON} filled size={24} />
 									)}
 								</span>
 								<span className={styles.rowText}>

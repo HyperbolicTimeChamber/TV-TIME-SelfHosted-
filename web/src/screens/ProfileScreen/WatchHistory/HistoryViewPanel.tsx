@@ -1,7 +1,6 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "../../../components/Icon";
 import { useMemo, useState } from "react";
-import { IoChevronDown, IoCloseCircle, IoSearch, IoSparkles } from "react-icons/io5";
-import { HISTORY_FACET_MAX, HistoryFilter, HistorySort } from "@app/enums";
+import { HISTORY_FACET_MAX, HistoryFilter, HistorySort, IconName } from "@app/enums";
 import type { HistoryFacets } from "@app/types";
 import { titleCase } from "@app/utils/format";
 import {
@@ -73,11 +72,11 @@ function Chip({
 			onClick={onClick}
 		>
 			{on ? (
-				<HiCheck size={15} className={styles.chipIcon} />
+				<Icon name={IconName.CHECKMARK} size={15} className={styles.chipIcon} />
 			) : add === "region" ? (
-				<IoSparkles size={15} className={styles.chipIcon} />
+				<Icon name={IconName.SPARKLES} filled size={15} className={styles.chipIcon} />
 			) : add === "more" ? (
-				<IoChevronDown size={15} className={styles.chipIcon} />
+				<Icon name={IconName.CHEVRON_DOWN} size={15} className={styles.chipIcon} />
 			) : null}
 			{flag && <span aria-hidden>{flag}</span>}
 			{label}
@@ -160,7 +159,7 @@ export default function HistoryViewPanel({
 				)}
 			</div>
 			<label className={styles.keywordField}>
-				<IoSearch size={16} />
+				<Icon name={IconName.SEARCH} size={16} />
 				<input
 					value={term}
 					onChange={(e) => setTerm(e.target.value)}
@@ -177,7 +176,7 @@ export default function HistoryViewPanel({
 						onClick={() => setTerm("")}
 						aria-label="Clear search"
 					>
-						<IoCloseCircle size={18} />
+						<Icon name={IconName.CLOSE_CIRCLE} size={18} />
 					</button>
 				)}
 			</label>

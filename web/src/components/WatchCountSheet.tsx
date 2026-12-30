@@ -1,7 +1,6 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "./Icon";
+import { IconName } from "@app/enums";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IoRepeat, IoTrashOutline } from "react-icons/io5";
-import { FaCircleMinus, FaCirclePlus } from "react-icons/fa6";
 import type { MediaType } from "@app/enums";
 import BottomSheet, {
 	SheetCollapse,
@@ -166,7 +165,7 @@ export default function WatchCountSheet({
 			/>
 			<SheetGroup>
 				<div className={styles.row}>
-					<SheetIcon icon={IoRepeat} color={colors.accent} />
+					<SheetIcon icon={IconName.REPEAT} color={colors.accent} />
 					<span className={styles.rowContent}>
 						<span className={styles.rowText}>Watch Count</span>
 						<span className={styles.rowHint}>
@@ -181,7 +180,7 @@ export default function WatchCountSheet({
 							disabled={count <= minCount}
 							onClick={() => step(-1)}
 						>
-							<FaCircleMinus size={28} />
+							<Icon name={IconName.CIRCLE_MINUS} size={28} />
 						</button>
 						<span className={styles.value} aria-live="polite">
 							{count}
@@ -192,14 +191,14 @@ export default function WatchCountSheet({
 							aria-label="Watched once more"
 							onClick={() => step(1)}
 						>
-							<FaCirclePlus size={28} />
+							<Icon name={IconName.CIRCLE_PLUS} size={28} />
 						</button>
 					</div>
 				</div>
 				{/* At 2, − already lands on 1 */}
 				<SheetCollapse open={allowWatchedOnce && count > 2}>
 					<SheetOption
-						icon={HiCheck}
+						icon={IconName.CHECKMARK}
 						color={colors.watchedGreen}
 						title="Watched Once"
 						hint="Reset to 1x"
@@ -210,7 +209,7 @@ export default function WatchCountSheet({
 				</SheetCollapse>
 				<SheetCollapse open={minCount === 0 && count > 0}>
 					<SheetOption
-						icon={IoTrashOutline}
+						icon={IconName.TRASH}
 						color={colors.destructiveRed}
 						title="Not Watched"
 						hint="Remove all watch history"

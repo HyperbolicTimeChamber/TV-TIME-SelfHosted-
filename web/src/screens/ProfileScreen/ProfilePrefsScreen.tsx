@@ -1,5 +1,5 @@
-import { IoAdd, IoRemove } from "react-icons/io5";
-import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN } from "@app/enums";
+import Icon from "../../components/Icon";
+import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN, IconName } from "@app/enums";
 import { requireOnline } from "@app/utils/requireOnline";
 import type { ProfilePrefs } from "@app/utils/profilePrefs";
 import { useAppDispatch, useAppSelector } from "../../store";
@@ -42,7 +42,7 @@ export default function ProfilePrefsScreen() {
 							onClick={() => change({ listCount: prefs.listCount - 1 })}
 							aria-label="Show one fewer list"
 						>
-							<IoRemove size={20} />
+							<Icon name={IconName.REMOVE} size={20} />
 						</button>
 						<span className={styles.stepValue} aria-label={`${prefs.listCount} lists on profile`}>
 							{prefs.listCount}
@@ -53,7 +53,7 @@ export default function ProfilePrefsScreen() {
 							onClick={() => change({ listCount: prefs.listCount + 1 })}
 							aria-label="Show one more list"
 						>
-							<IoAdd size={20} />
+							<Icon name={IconName.ADD} size={20} />
 						</button>
 					</div>
 				</div>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Spin } from "antd";
-import { IoPerson } from "react-icons/io5";
+import Icon from "../../components/Icon";
+import { IconName } from "@app/enums";
 import { useNavigate } from "react-router-dom";
 import { useUserStats } from "@app/hooks/useUserStats";
 import { useWatchlist } from "@app/hooks/useWatchlist";
@@ -103,7 +104,7 @@ export default function ProfileScreen() {
 							onClick={(e) => setPhotoOrigin(e.currentTarget.getBoundingClientRect())}
 						>
 							<span className={`${styles.avatar} ${styles.avatarPlaceholder}`}>
-								<IoPerson size={40} color="var(--text-muted)" />
+								<Icon name={IconName.PERSON} filled size={40} color="var(--text-muted)" />
 							</span>
 							{avatarSrc && (
 								<img

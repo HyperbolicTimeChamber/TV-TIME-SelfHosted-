@@ -18,7 +18,7 @@ import type { HistoryCard as HistoryCardData } from "@app/utils";
 import { deriveHistoryGridTags } from "@app/utils/listCardTags";
 import { useCustomListView } from "@app/hooks/useCustomListView";
 import type { TMDBShow } from "@app/types";
-import { IoGrid, IoList } from "react-icons/io5";
+import Icon from "../../../components/Icon";
 import { useAppSelector } from "../../../store";
 import AddToListSheet from "../../../components/AddToListSheet";
 import {
@@ -28,6 +28,7 @@ import {
 	HistoryFilter,
 	HistorySort,
 	MediaType,
+	IconName,
 } from "@app/enums";
 import SlidingTabs from "../../../components/SlidingTabs";
 import CircleButton, { CircleBackButton } from "../../../components/CircleButton";
@@ -290,7 +291,11 @@ export default function WatchHistoryScreen() {
 						}
 						ariaLabel={view === CustomListView.GRID ? "Show as list" : "Show as grid"}
 					>
-						{view === CustomListView.GRID ? <IoList size={20} /> : <IoGrid size={18} />}
+						{view === CustomListView.GRID ? (
+							<Icon name={IconName.LIST} size={20} />
+						) : (
+							<Icon name={IconName.GRID} size={18} />
+						)}
 					</CircleButton>
 				</div>
 				<div className={styles.tabsRow}>

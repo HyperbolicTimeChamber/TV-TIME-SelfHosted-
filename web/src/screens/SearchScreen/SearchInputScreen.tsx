@@ -1,10 +1,9 @@
-import { IoIosCloseCircle } from "react-icons/io";
+import Icon from "../../components/Icon";
 import { useEffect, useRef } from "react";
-import { IoChevronBackCircleOutline } from "react-icons/io5";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useSearchInput } from "@app/screens/SearchScreen/useSearchInput";
 import { encodeText } from "@app/utils/subjectLink";
-import { SEARCH_MAX_QUERY_LENGTH } from "@app/enums";
+import { SEARCH_MAX_QUERY_LENGTH, IconName } from "@app/enums";
 import { requireOnline } from "@app/utils/requireOnline";
 
 import { Paths } from "../../routes/paths";
@@ -62,7 +61,7 @@ export default function SearchInputScreen() {
 					onClick={() => (overResults ? navigate(-1) : navigate(Paths.SEARCH))}
 					aria-label="Back"
 				>
-					<IoChevronBackCircleOutline size={30} />
+					<Icon name={IconName.CHEVRON_BACK_CIRCLE} size={30} />
 				</button>
 				<div className={styles.searchRow}>
 					<input
@@ -87,7 +86,7 @@ export default function SearchInputScreen() {
 							onClick={() => setQuery("")}
 							aria-label="Clear"
 						>
-							<IoIosCloseCircle size={20} />
+							<Icon name={IconName.CLOSE_CIRCLE} size={20} />
 						</button>
 					)}
 				</div>

@@ -1,13 +1,13 @@
-import { HiCheck } from "react-icons/hi";
+import Icon from "../../components/Icon";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Spin } from "antd";
-import { IoBookmark, IoBookmarkOutline, IoEllipsisVertical } from "react-icons/io5";
 import {
 	ADD_TO_WATCHLIST_LABELS,
 	CircleButtonTone,
 	MARK_WATCHED_LABELS,
 	MediaType,
 	WatchStatus,
+	IconName,
 } from "@app/enums";
 import { resumeRewatchLabels, rewatchLabels } from "@app/utils/format";
 import CircleButton from "../../components/CircleButton";
@@ -107,7 +107,7 @@ export default function ActionPills(p: Props) {
 					: "Add to List"
 			}
 		>
-			{p.listCount > 0 ? <IoBookmark size={26} /> : <IoBookmarkOutline size={22} />}
+			<Icon name={IconName.BOOKMARK} filled={p.listCount > 0} size={p.listCount > 0 ? 26 : 22} />
 		</CircleButton>
 	);
 
@@ -120,7 +120,10 @@ export default function ActionPills(p: Props) {
 			{p.adding ? (
 				<Spin size="small" />
 			) : (
-				<FitLabel labels={MARK_WATCHED_LABELS} icon={<HiCheck size={TICK_PX} />} />
+				<FitLabel
+					labels={MARK_WATCHED_LABELS}
+					icon={<Icon name={IconName.CHECKMARK} size={TICK_PX} />}
+				/>
 			)}
 		</button>
 	);
@@ -184,7 +187,7 @@ export default function ActionPills(p: Props) {
 					onClick={p.onWatchSheetOpen}
 					ariaLabel="Watch count options"
 				>
-					<IoEllipsisVertical size={22} />
+					<Icon name={IconName.ELLIPSIS_VERTICAL} size={22} />
 				</CircleButton>
 			)}
 		</div>

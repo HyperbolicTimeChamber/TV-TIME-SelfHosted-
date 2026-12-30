@@ -1,6 +1,6 @@
-import { IoFilmOutline, IoTvOutline } from "react-icons/io5";
+import Icon from "./Icon";
 import { tmdbPosterUri } from "@app/hooks/useTmdbImage";
-import { MediaType } from "@app/enums";
+import { MediaType, IconName } from "@app/enums";
 import { colors } from "../theme";
 
 const POSTER_WIDTH = 100;
@@ -35,10 +35,10 @@ export default function PosterImage({
 			/>
 		);
 	}
-	const Icon = mediaType === MediaType.MOVIE ? IoFilmOutline : IoTvOutline;
+	const icon = mediaType === MediaType.MOVIE ? IconName.FILM : IconName.TV;
 	return (
 		<div className={`flex flex-col items-center justify-center bg-surface-light p-1 ${className}`}>
-			<Icon size={iconSize ?? (title ? 22 : 28)} color={colors.textMuted} />
+			<Icon name={icon} size={iconSize ?? (title ? 22 : 28)} color={colors.textMuted} />
 			{title && <span className="mt-0.5 text-center text-[9px] text-fg-muted">{title}</span>}
 		</div>
 	);

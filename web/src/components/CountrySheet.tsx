@@ -1,11 +1,11 @@
 import { useMemo, useState, type MouseEvent } from "react";
-import { IoChevronBack, IoChevronForward } from "react-icons/io5";
+import Icon from "./Icon";
 import { useRegionProviders, useStoredRegions } from "@app/hooks/useRegionProviders";
 import { tmdbPosterUri } from "@app/hooks/useTmdbImage";
 import { displayProviders, shortProviderName } from "@app/utils/providerNames";
 import { requireOnline } from "@app/utils/requireOnline";
 import { buildRegionList, regionFlag, regionName, type RegionEntry } from "@app/utils/watchRegions";
-import { COUNTRY_SEARCH_MAX_LENGTH, type MediaType } from "@app/enums";
+import { COUNTRY_SEARCH_MAX_LENGTH, type MediaType, IconName } from "@app/enums";
 import BottomSheet from "./BottomSheet";
 import SkeletonBlock from "./SkeletonBlock";
 import { NothingFound, SheetSearchHeader } from "./SearchSheet";
@@ -102,7 +102,7 @@ export default function CountrySheet({
 								>
 									<span className={styles.flag}>{c.flag}</span>
 									<span className={styles.name}>{c.name}</span>
-									<IoChevronForward size={16} className={styles.chevron} />
+									<Icon name={IconName.CHEVRON_FORWARD} size={16} className={styles.chevron} />
 								</button>
 							))
 						)}
@@ -142,7 +142,7 @@ function RegionDetail({
 						onClick={onBack}
 						aria-label="Back to countries"
 					>
-						<IoChevronBack size={22} />
+						<Icon name={IconName.CHEVRON_BACK} size={22} />
 					</button>
 					<h2 className={`${searchSheetStyles.title} ${styles.detailTitle}`}>
 						{regionFlag(region)} {regionName(region)}

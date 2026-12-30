@@ -1,6 +1,4 @@
-import { HiCheck } from "react-icons/hi";
 import type { TMDBShow } from "@app/types";
-import { IoAdd } from "react-icons/io5";
 import BottomSheet, { SheetGroup, SheetHeader, SheetOption } from "../../components/BottomSheet";
 import ConfirmModal from "../../components/ConfirmModal";
 import AddFailedModal from "../../components/AddFailedModal";
@@ -8,7 +6,7 @@ import UnreleasedMovieModal from "../../components/UnreleasedMovieModal";
 import { colors } from "../../theme/index";
 import { ModalBackdrop, ModalLogo } from "../../components/ModalArt";
 import { getCachedCatalogShow } from "@app/hooks/useWatchlist";
-import { MediaType, WatchProgress } from "@app/enums";
+import { MediaType, WatchProgress, IconName } from "@app/enums";
 import { searchMediaType as mediaTypeOf } from "@app/utils/customLists";
 import type { SearchModalsProps } from "@app/screens/SearchScreen/searchModalProps";
 import MovieSheetInfo from "./MovieSheetInfo";
@@ -57,14 +55,14 @@ export default function SearchModals(p: SearchModalsProps) {
 				{p.movieModal && <MovieSheetInfo tmdbId={p.movieModal.id} year={yearOf(p.movieModal)} />}
 				<SheetGroup>
 					<SheetOption
-						icon={IoAdd}
+						icon={IconName.ADD}
 						color={colors.primary}
 						title="Add to Watchlist"
 						hint="Track it, not watched yet"
 						onClick={p.onMovieAddOnly}
 					/>
 					<SheetOption
-						icon={HiCheck}
+						icon={IconName.CHECKMARK}
 						color={colors.watchedGreen}
 						title="Add & Mark as Watched"
 						hint="Already seen it"

@@ -3,7 +3,7 @@ import { App as AntApp } from "antd";
 
 import { useNavigate } from "react-router-dom";
 import { getFunctions, httpsCallable } from "../../platform/functions";
-import { ACCOUNT_IMPORT_MAX_BYTES, CloudFunction } from "@app/enums";
+import { ACCOUNT_IMPORT_MAX_BYTES, CloudFunction, IconName } from "@app/enums";
 import { foregroundCall } from "@app/services/callQueue";
 import {
 	describeAccountExport,
@@ -50,17 +50,6 @@ import { useAppPrefsStore } from "@app/stores/appPrefsStore";
 import { calendarSummary, homeSummary } from "@app/utils/appPrefs";
 import { displayNameOf } from "@app/utils/localProfile";
 import { themeSummary } from "@app/theme";
-import {
-	IoCalendarOutline,
-	IoColorPaletteOutline,
-	IoDocumentOutline,
-	IoDownloadOutline,
-	IoHomeOutline,
-	IoKeyOutline,
-	IoNotificationsOutline,
-	IoPersonOutline,
-	IoSyncOutline,
-} from "react-icons/io5";
 import { useThemePrefs } from "../../theme/applyTheme";
 import { SettingsLink, SettingsSection } from "./SettingsParts";
 import SettingsPage from "./SettingsPage";
@@ -283,14 +272,14 @@ export default function SettingsScreen() {
 		<SettingsPage title="Settings" className={styles.page}>
 			<SettingsSection title="Preferences">
 				<SettingsLink
-					icon={IoColorPaletteOutline}
+					icon={IconName.PALETTE}
 					label="Appearance"
 					value={themeSummary(themePrefs)}
 					opens
 					onClick={() => navigate(Paths.APPEARANCE)}
 				/>
 				<SettingsLink
-					icon={IoNotificationsOutline}
+					icon={IconName.NOTIFICATIONS}
 					label="Notifications"
 					value="Android app"
 					opens
@@ -300,21 +289,21 @@ export default function SettingsScreen() {
 
 			<SettingsSection title="Pages">
 				<SettingsLink
-					icon={IoHomeOutline}
+					icon={IconName.HOME}
 					label="Home"
 					value={homeSummary(appPrefs)}
 					opens
 					onClick={() => navigate(Paths.HOME_PREFS)}
 				/>
 				<SettingsLink
-					icon={IoCalendarOutline}
+					icon={IconName.CALENDAR}
 					label="Calendar"
 					value={calendarSummary(appPrefs)}
 					opens
 					onClick={() => navigate(Paths.CALENDAR_PREFS)}
 				/>
 				<SettingsLink
-					icon={IoPersonOutline}
+					icon={IconName.PERSON}
 					label="Profile"
 					value={displayNameOf(localProfile, user?.displayName)}
 					opens
@@ -324,21 +313,21 @@ export default function SettingsScreen() {
 
 			<SettingsSection title="Your data">
 				<SettingsLink
-					icon={IoSyncOutline}
+					icon={IconName.SYNC}
 					label={hasCompletedImport ? "Re-sync TV Time Data" : "Import TV Time Data"}
 					hint="Bring in what you watched on TV Time"
 					opens
 					onClick={() => navigate(Paths.IMPORT)}
 				/>
 				<SettingsLink
-					icon={IoDownloadOutline}
+					icon={IconName.DOWNLOAD}
 					label="Export My Data"
 					hint="Save your titles, history and lists to a file"
 					disabled={!!exporting}
 					onClick={() => requireOnline() && setExportSheetVisible(true)}
 				/>
 				<SettingsLink
-					icon={IoDocumentOutline}
+					icon={IconName.DOCUMENT}
 					label="Import Data"
 					hint="Add titles and lists from a Watchloom export"
 					disabled={importing}
@@ -361,7 +350,7 @@ export default function SettingsScreen() {
 			{isEmailUser && (
 				<SettingsSection title="Account">
 					<SettingsLink
-						icon={IoKeyOutline}
+						icon={IconName.KEY}
 						label="Change Password"
 						hint={`Emails a reset link to ${user?.email}`}
 						onClick={() => requireOnline() && setPasswordVisible(true)}

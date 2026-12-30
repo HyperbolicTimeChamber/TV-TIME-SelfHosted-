@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { IoCloseCircle, IoSearch } from "react-icons/io5";
+import Icon from "./Icon";
+import { IconName } from "@app/enums";
 import styles from "./styles/SearchSheet.module.scss";
 
 /** A sheet's header with a search field (Cast, Other Countries). App: modals/SearchSheet */
@@ -26,7 +27,7 @@ export function SheetSearchHeader({
 			<h2 className={styles.title}>{title}</h2>
 			{subtitle && <p className={styles.subtitle}>{subtitle}</p>}
 			<label className={styles.search}>
-				<IoSearch size={16} />
+				<Icon name={IconName.SEARCH} size={16} />
 				<input
 					type="search"
 					value={value}
@@ -38,7 +39,7 @@ export function SheetSearchHeader({
 				/>
 				{value && (
 					<button type="button" onClick={() => onChange("")} aria-label="Clear search">
-						<IoCloseCircle size={18} />
+						<Icon name={IconName.CLOSE_CIRCLE} size={18} />
 					</button>
 				)}
 			</label>

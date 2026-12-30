@@ -1,16 +1,8 @@
 import { useRef } from "react";
 import { motion } from "motion/react";
 import { NavLink, useLocation } from "react-router-dom";
-import {
-	IoCalendar,
-	IoCalendarOutline,
-	IoHome,
-	IoHomeOutline,
-	IoPerson,
-	IoPersonOutline,
-	IoSearch,
-	IoSearchOutline,
-} from "react-icons/io5";
+import Icon from "../components/Icon";
+import { IconName } from "@app/enums";
 import { usePillGlide } from "../hooks/usePillGlide";
 import { useAppPrefsStore } from "@app/stores/appPrefsStore";
 import { colors } from "../theme/index";
@@ -18,10 +10,10 @@ import { Paths } from "../routes/paths";
 import styles from "./styles/TabBar.module.scss";
 
 const TABS = [
-	{ path: Paths.HOME, label: "Home", icon: IoHome, iconOutline: IoHomeOutline },
-	{ path: Paths.CALENDAR, label: "Calendar", icon: IoCalendar, iconOutline: IoCalendarOutline },
-	{ path: Paths.SEARCH, label: "Search", icon: IoSearch, iconOutline: IoSearchOutline },
-	{ path: Paths.PROFILE, label: "Profile", icon: IoPerson, iconOutline: IoPersonOutline },
+	{ path: Paths.HOME, label: "Home", icon: IconName.HOME },
+	{ path: Paths.CALENDAR, label: "Calendar", icon: IconName.CALENDAR },
+	{ path: Paths.SEARCH, label: "Search", icon: IconName.SEARCH },
+	{ path: Paths.PROFILE, label: "Profile", icon: IconName.PERSON },
 ];
 
 /** The side rail's indicator stops this short of its tab's ends */
@@ -48,10 +40,14 @@ export default function TabBar({ hidden = false }: { hidden?: boolean }) {
 			{activePath && <motion.span className={styles.indicator} style={indicator} />}
 			{tabs.map((tab) => {
 				const active = tab.path === activePath;
-				const Icon = active ? tab.icon : tab.iconOutline;
 				return (
 					<NavLink key={tab.path} to={tab.path} className={styles.tab} aria-label={tab.label}>
-						<Icon size={28} color={active ? colors.primary : colors.textMuted} />
+						<Icon
+							name={tab.icon}
+							filled={active}
+							size={28}
+							color={active ? colors.primary : colors.textMuted}
+						/>
 						<span className={styles.label}>{tab.label}</span>
 					</NavLink>
 				);

@@ -1,4 +1,4 @@
-import { IoCreateOutline, IoShareOutline, IoTrashOutline } from "react-icons/io5";
+import { IconName } from "@app/enums";
 import type { CustomList } from "@app/types";
 import { listCoverItem, titleCount } from "@app/utils/customLists";
 import BottomSheet, { SheetGroup, SheetOption } from "../../components/BottomSheet";
@@ -46,13 +46,13 @@ export default function ListMenuSheet({
 					</div>
 					<SheetGroup>
 						<SheetOption
-							icon={IoCreateOutline}
+							icon={IconName.CREATE}
 							color={colors.accent}
 							title="Rename list"
 							onClick={pick(onRename)}
 						/>
 						<SheetOption
-							icon={IoShareOutline}
+							icon={IconName.SHARE}
 							color={colors.accent}
 							title="Share list"
 							hint="As a file anyone can import"
@@ -62,7 +62,7 @@ export default function ListMenuSheet({
 					<div className={styles.menuGap} />
 					<SheetGroup>
 						<SheetOption
-							icon={IoTrashOutline}
+							icon={IconName.TRASH}
 							color={colors.destructiveRed}
 							title="Delete list"
 							hint="Removes the list, not the titles"

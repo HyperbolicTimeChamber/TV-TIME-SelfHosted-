@@ -1,17 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import type { IconType } from "react-icons";
-import {
-	IoAlbumsOutline,
-	IoBookmarksOutline,
-	IoCheckmark,
-	IoCubeOutline,
-	IoFilmOutline,
-	IoListOutline,
-	IoOptionsOutline,
-	IoTvOutline,
-} from "react-icons/io5";
-import { ExportContent, ExportFilter, ExportPart, ExportScope } from "@app/enums";
+import Icon from "./Icon";
+import { ExportContent, ExportFilter, ExportPart, ExportScope, IconName } from "@app/enums";
 import {
 	EXPORT_FILTERS,
 	EXPORT_TITLE_PARTS,
@@ -35,35 +25,35 @@ const COLOR_AMBER = "#f59e0b";
 
 const SCOPES: Array<{
 	scope: ExportScope;
-	icon: IconType;
+	icon: IconName;
 	color: string;
 	title: string;
 	hint: string;
 }> = [
 	{
 		scope: ExportScope.ALL,
-		icon: IoAlbumsOutline,
+		icon: IconName.ALBUMS,
 		color: COLOR_PRIMARY,
 		title: "All",
 		hint: "Every show and movie you track",
 	},
 	{
 		scope: ExportScope.MOVIES,
-		icon: IoFilmOutline,
+		icon: IconName.FILM,
 		color: COLOR_MOVIE,
 		title: "Movies",
 		hint: "Only your movies",
 	},
 	{
 		scope: ExportScope.TV,
-		icon: IoTvOutline,
+		icon: IconName.TV,
 		color: COLOR_GREEN,
 		title: "TV Shows",
 		hint: "Only your shows",
 	},
 	{
 		scope: ExportScope.LISTS,
-		icon: IoBookmarksOutline,
+		icon: IconName.BOOKMARKS,
 		color: COLOR_AMBER,
 		title: "Custom lists",
 		hint: "Just your lists and the titles in them — no tracking data",
@@ -96,14 +86,14 @@ const FILTER_LABELS: Record<ExportFilter, { movies: [string, string]; tv: [strin
 
 const CONTENTS: Array<{
 	content: ExportContent;
-	icon: IconType;
+	icon: IconName;
 	color: string;
 	title: string;
 	hint: string;
 }> = [
 	{
 		content: ExportContent.EVERYTHING,
-		icon: IoCubeOutline,
+		icon: IconName.CUBE,
 		color: COLOR_PRIMARY,
 		title: "All the data",
 		// Replaced for everything (a full backup takes the lists too) — see contentHint
@@ -111,14 +101,14 @@ const CONTENTS: Array<{
 	},
 	{
 		content: ExportContent.CHOSEN,
-		icon: IoOptionsOutline,
+		icon: IconName.OPTIONS,
 		color: COLOR_AMBER,
 		title: "Certain data",
 		hint: "Pick which parts go in the file",
 	},
 	{
 		content: ExportContent.TITLES,
-		icon: IoListOutline,
+		icon: IconName.LIST,
 		color: COLOR_MOVIE,
 		title: "Titles only",
 		hint: "Just the names of the shows and movies — no progress or history",
@@ -160,7 +150,7 @@ function Mark({ on, square = false }: { on: boolean; square?: boolean }) {
 		<span
 			className={`${styles.mark} ${square ? styles.markSquare : ""} ${on ? styles.markOn : ""}`}
 		>
-			{on && <IoCheckmark size={14} />}
+			{on && <Icon name={IconName.CHECKMARK} size={14} />}
 		</span>
 	);
 }
@@ -175,7 +165,7 @@ function ChoiceRow({
 	square = false,
 	sub = false,
 }: {
-	icon?: IconType;
+	icon?: IconName;
 	color?: string;
 	title: string;
 	hint?: string;
