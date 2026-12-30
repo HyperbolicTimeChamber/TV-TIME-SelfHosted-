@@ -1,3 +1,5 @@
+export * from "./iconName";
+
 export enum WatchStatus {
 	WATCHING = "watching",
 	PLAN_TO_WATCH = "plan_to_watch",
