@@ -85,7 +85,7 @@ const mb = (bytes: number) => (bytes / 1_048_576).toFixed(1);
  * close the app
  */
 export default function UpdateSheet({ visible, release, forced }: Readonly<Props>) {
-	const { phase, progress, skip, startDownload, cancelDownload, install } = useUpdateStore();
+	const { phase, progress, close, startDownload, cancelDownload, install } = useUpdateStore();
 	const downloading = phase === UpdatePhase.DOWNLOADING;
 	const ready = phase === UpdatePhase.READY;
 	// One line per opening, kept while it's open
@@ -110,15 +110,15 @@ export default function UpdateSheet({ visible, release, forced }: Readonly<Props
 	}, [downloading, turn]);
 	const ringStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
 
-	// Forced: leaving the drawer leaves the app; otherwise it's "Not now" (cancelling a download)
+	// Forced: leaving the drawer leaves the app; otherwise it's "Not now", or, with a download
+	// running, only out of the way (Cancel Download is the one that stops it)
 	const dismiss = () => {
 		if (forced) {
 			const props = updateEventProps(useUpdateStore.getState());
 			if (props) trackUpdateDrawerAction(UpdateDrawerAction.CLOSE_APP, props);
 			return exitApp();
 		}
-		if (downloading) cancelDownload();
-		skip();
+		close();
 	};
 	const update = () => {
 		Haptics.selectionAsync().catch(() => {});
