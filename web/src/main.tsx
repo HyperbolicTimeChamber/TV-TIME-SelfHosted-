@@ -7,7 +7,7 @@ import { AppOpenSource } from "@app/enums";
 import { initMixpanel, trackAppOpened, flushAnalytics } from "@app/services/mixpanel";
 import { Paths } from "./routes/paths";
 import { useAppPrefsStore } from "@app/stores/appPrefsStore";
-import "./theme/nunito.css";
+import "./theme/nunitoNarrow.css";
 import "./theme/smoochRound.css";
 import "@fontsource/handjet/latin-800.css";
 import "./theme/tailwind.css";

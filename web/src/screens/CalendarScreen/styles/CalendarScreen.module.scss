@@ -125,6 +125,10 @@
 	}
 }
 
+.selectedMarked {
+	color: var(--on-primary);
+}
+
 .today {
 	color: var(--primary);
 	font-weight: 700;
@@ -163,7 +167,7 @@
 		font-weight: 600;
 		line-height: 18px;
 		white-space: nowrap;
-		color: var(--text);
+		color: var(--on-image);
 	}
 
 	.legend {
@@ -206,7 +210,7 @@
 .todayTag {
 	display: inline-block;
 	margin-right: 8px;
-	color: #fff;
+	color: var(--text);
 	font-size: 14px;
 	font-weight: 700;
 	letter-spacing: 1px;
@@ -259,9 +263,9 @@
 	padding: 12px;
 	overflow: hidden;
 	border-radius: 16px;
-	background: var(--surface);
+	background: var(--card-dark);
 	border: none;
-	color: var(--text);
+	color: var(--on-image);
 	text-align: left;
 	cursor: pointer;
 }
@@ -340,7 +344,7 @@
 	align-self: stretch;
 	height: 1px;
 	margin: 6px 0;
-	background: var(--color-fg);
+	background: var(--on-image);
 }
 
 .epSquareValue {
@@ -456,9 +460,9 @@
 	gap: 12px;
 	overflow: hidden;
 	border-radius: 12px;
-	background: var(--surface);
+	background: var(--card-dark);
 	border: none;
-	color: var(--text);
+	color: var(--on-image);
 	text-align: left;
 	cursor: pointer;
 }

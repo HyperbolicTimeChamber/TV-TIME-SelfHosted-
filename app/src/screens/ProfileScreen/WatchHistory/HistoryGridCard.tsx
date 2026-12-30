@@ -8,13 +8,15 @@ import { getCachedCatalogShow } from "../../../hooks/useWatchlist";
 import { deriveHistoryGridTags, type HistoryCard } from "../../../utils";
 import { MediaType } from "../../../enums";
 import type { TMDBShow } from "../../../types";
-import { useWide } from "../../../hooks/useLayout";
+import { usePaneWidth, useWide } from "../../../hooks/useLayout";
 import { colors, spacing, tint, themedStyles } from "../../../theme";
 
 /** Poster bottom → clear: the stats read on any poster without a hard-edged bar */
 const scrim = () =>
 	[tint(colors.background, 0), tint(colors.background, 0.78), colors.background] as const;
 const SCRIM_STOPS = [0, 0.38, 1] as const;
+/** Below this page width "S12 | E24" and "12d 14h 35m" don't fit side by side at full size */
+const SMALL_VALUES_DP = 415;
 
 /**
  * Hall of Shame's grid card: the poster (Search's card, no watchlist badge — everything here is
@@ -34,6 +36,7 @@ function HistoryGridCard({
 }>) {
 	// Four across on an open foldable: narrower than a phone's two
 	const wide = useWide();
+	const smallValues = usePaneWidth() < SMALL_VALUES_DP || wide;
 	const isMovie = card.mediaType === MediaType.MOVIE;
 	const show = useMemo((): TMDBShow => {
 		const catalog = getCachedCatalogShow(card.tmdbId, card.mediaType);
@@ -77,7 +80,7 @@ function HistoryGridCard({
 									<Text style={styles.statLabel} numberOfLines={1}>
 										{s.label}
 									</Text>
-									<Text style={[styles.statValue, wide && styles.statValueSmall]} numberOfLines={1}>
+									<Text style={[styles.statValue, smallValues && styles.statValueSmall]} numberOfLines={1}>
 										{s.value}
 									</Text>
 								</View>

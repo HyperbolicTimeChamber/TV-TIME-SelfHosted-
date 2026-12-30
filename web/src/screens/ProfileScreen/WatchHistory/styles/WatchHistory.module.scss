@@ -570,7 +570,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	padding: 32px 12px 10px;
+	padding: 32px 8px 10px;
 	background: linear-gradient(
 		to bottom,
 		rgba(0, 0, 0, 0) 0%,
@@ -595,7 +595,7 @@
 .gridStats {
 	display: flex;
 	justify-content: space-between;
-	gap: 8px;
+	gap: 4px;
 }
 
 .gridStat {
@@ -612,15 +612,16 @@
 	color: var(--on-image-secondary);
 	font-size: 9px;
 	font-weight: 700;
-	letter-spacing: 0.08em;
+	letter-spacing: 0.3px;
 	text-transform: uppercase;
 	white-space: nowrap;
 }
 
 .gridStatValue {
 	color: rgba(255, 255, 255, 0.95);
-	font-size: 17px;
-	line-height: 20px;
+	/* "S12 | E24" and "12d 14h 35m" side by side on a phone's half-width card */
+	font-size: 14px;
+	line-height: 17px;
 	font-weight: 600;
 	letter-spacing: -0.02em;
 	font-variant-numeric: tabular-nums;
