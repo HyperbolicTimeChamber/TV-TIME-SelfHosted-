@@ -20,12 +20,17 @@
 	left: 0;
 	bottom: 0;
 	background: $accent;
-	padding: 3px 12px;
+	/* Never past the poster (100px) */
+	max-width: 100px;
+	box-sizing: border-box;
+	white-space: nowrap;
+	overflow: hidden;
+	padding: 3px 10px;
 	border-top-right-radius: $card-radius;
 	font-size: 12px;
 	font-weight: 700;
 	color: var(--on-primary);
-	letter-spacing: 0.5px;
+	letter-spacing: 0.3px;
 	line-height: 1.2;
 }
 
