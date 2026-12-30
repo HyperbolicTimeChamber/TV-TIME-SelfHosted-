@@ -142,15 +142,18 @@ export default memo(function ShowCard({
 			    alone can stay at full strength. The amber behind it is faded through a
 			    translucent fill, not opacity, which would take the number with it */}
 			<div className={styles.movieMetaRow}>
-				<span className={`${styles.movieBadge} ${muted ? styles.watchedFade : ""}`}>MOVIE</span>
-				{label && (
-					<>
-						<span className={`${styles.slantArrow} ${muted ? styles.watchedFade : ""}`} />
-						<span className={`${styles.freshTag} ${muted ? styles.watchedFreshTag : ""}`}>
-							{label}
-						</span>
-					</>
-				)}
+				{/* One tag: badge, slant and year touch */}
+				<span className={styles.movieTag}>
+					<span className={`${styles.movieBadge} ${muted ? styles.watchedFade : ""}`}>MOVIE</span>
+					{label && (
+						<>
+							<span className={`${styles.slantArrow} ${muted ? styles.watchedFade : ""}`} />
+							<span className={`${styles.freshTag} ${muted ? styles.watchedFreshTag : ""}`}>
+								{label}
+							</span>
+						</>
+					)}
+				</span>
 				{tag}
 			</div>
 		</>
