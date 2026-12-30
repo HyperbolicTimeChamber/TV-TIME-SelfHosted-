@@ -31,6 +31,7 @@ import { useAuthStore, useUiStore } from "../../stores";
 import { AddToListSheet } from "../../components";
 import { listedTitleKeys, listItemKey, searchMediaType, entryFromSearchResult } from "../../utils";
 import { colors, spacing } from "../../theme";
+import { useMediaFilterStore } from "../../stores/mediaFilterStore";
 import { TMDBShow, SearchStackParamList, MediaType, MediaFilter, Route } from "../../types";
 import {
 	CacheKey,
@@ -213,6 +214,15 @@ export default function SearchScreen() {
 		else navigation.navigate(Route.SEARCH_MAIN);
 	}, [navigation]);
 	const swipeBack = useSwipeBackPop(navigation);
+	// Opened from a Home list's "Add" button: on the tab of the type picked there
+	useFocusEffect(
+		useCallback(() => {
+			const { searchRequest, requestSearch } = useMediaFilterStore.getState();
+			if (!searchRequest) return;
+			setMediaFilter(searchRequest);
+			requestSearch(null);
+		}, []),
+	);
 	// The input screen is replaced by this one while its keyboard is up; on Android the replace can
 	// leave the keyboard showing over the results, so close it once the results page is in front
 	// Once on focus and again when the screen transition ends: a dismiss that lands mid-replace is

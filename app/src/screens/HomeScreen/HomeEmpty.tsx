@@ -9,6 +9,7 @@ import {
 import { Image } from "expo-image";
 import { usePaneWidth } from "../../hooks/useLayout";
 import { colors, fonts, spacing, typography, themedStyles } from "../../theme";
+import { END_OF_LIST_TEXT, MediaFilter } from "../../enums";
 
 export const WELCOME_ART = { source: require("../../../assets/welcome.webp"), ratio: 1080 / 647 };
 export const UPCOMING_EMPTY_ART = {
@@ -53,7 +54,10 @@ interface Props {
 	/** Fill at least this height, content at the top right under the list's pinned header — inline
 	 *  in a list, so it stays put with the header instead of scrolling off */
 	minHeight?: number;
+	buttonLabel?: string;
 	onAddShows: () => void;
+	/** One type's view with nothing up next: a way back to All under the button */
+	onShowAll?: () => void;
 }
 
 /** Home tab empty state: TV-host art, broadcast-style title, and the way to add shows */
@@ -66,7 +70,9 @@ export default function HomeEmpty({
 	compact = false,
 	plainTitle = false,
 	minHeight,
+	buttonLabel = END_OF_LIST_TEXT[MediaFilter.ALL].button,
 	onAddShows,
+	onShowAll,
 }: Props) {
 	const width = usePaneWidth();
 	const frameW = Math.min(width - spacing.lg * 2, FRAME_MAX_W);
@@ -135,8 +141,13 @@ export default function HomeEmpty({
 					style={[styles.button, textW > 0 && { alignSelf: "center", width: textW }]}
 					onPress={onAddShows}
 				>
-					<Text style={styles.buttonText}>+ Add Shows & Movies</Text>
+					<Text style={styles.buttonText}>{buttonLabel}</Text>
 				</TouchableOpacity>
+				{onShowAll && (
+					<TouchableOpacity style={styles.showAll} onPress={onShowAll} accessibilityRole="button">
+						<Text style={styles.showAllText}>Show All</Text>
+					</TouchableOpacity>
+				)}
 			</View>
 		</View>
 	);
@@ -204,6 +215,16 @@ const styles = themedStyles(() => StyleSheet.create({
 		paddingHorizontal: spacing.xl,
 		paddingVertical: spacing.md,
 		borderRadius: 8,
+	},
+	showAll: {
+		alignSelf: "center",
+		paddingHorizontal: spacing.lg,
+		paddingVertical: spacing.md,
+	},
+	showAllText: {
+		...typography.subtitle,
+		fontSize: 14,
+		color: colors.textSecondary,
 	},
 	buttonText: {
 		...typography.subtitle,
