@@ -33,9 +33,9 @@ export const fonts = {
 	 * 400 is Medium … 700 is ExtraBold (Android), as Nunito draws lighter than the icons' lines. Web: theme/nunito.css
 	 */
 	main: "Nunito",
-	/** Smooch Sans — calendar episode square */
-	smoochRegular: "SmoochSans_400Regular",
-	smoochMedium: "SmoochSans_500Medium",
+	/** Smooch Sans with rounded corners (made by scripts/round-font.py) — calendar episode square, air times, stats */
+	smoochRegular: "SmoochSansRound_400Regular",
+	smoochMedium: "SmoochSansRound_500Medium",
 	/** Handjet — pixel-style display (watchlist welcome title) */
 	handjetExtraBold: "Handjet_800ExtraBold",
 	/** VT323 — terminal pixel font (update drawer release notes) */
