@@ -59,6 +59,7 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 	logo: { height: 36, width: "60%", marginBottom: spacing.sm },
 	showTitle: {
 		...typography.subtitle,
+		color: colors.onImage,
 		fontSize: 14,
 	},
 	// SEASON xx title, rule, big Exx (movies: release year); fills the card's inner height

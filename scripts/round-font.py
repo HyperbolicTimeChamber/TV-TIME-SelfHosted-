@@ -1,19 +1,28 @@
 """
-Rounds the outer corners of a font's strokes, leaving weight, widths and joins as they are.
-Makes the app's "Smooch Sans Round" from Smooch Sans (SIL Open Font License, no reserved name):
+Rounds the outer corners of a font's strokes, leaving weight, widths and joins as they are. Makes the app's fonts
+(sources: SIL Open Font License, no reserved names):
   pip install fonttools shapely brotli
-  python scripts/round-font.py SmoochSans_400Regular.ttf out.ttf "Smooch Sans Round"
+
+  "Smooch Sans Round", from Smooch Sans (@expo-google-fonts/smooch-sans)
+    python scripts/round-font.py SmoochSans_400Regular.ttf app/assets/fonts/SmoochSansRound_400Regular.ttf "Smooch Sans Round"
+
+  "Nunito Narrow", from Nunito Sans (Nunito with flat ends, but with a width axis; github.com/google/fonts, ofl/nunitosans),
+  for wght 500, 600, 700, 800, 900 and the italic at 500. wdth: 100 = Nunito's own width
+    python scripts/round-font.py "NunitoSans[YTLC,opsz,wdth,wght].ttf" app/assets/fonts/NunitoNarrow_500Medium.ttf "Nunito Narrow" \\
+      wght=500 wdth=92 opsz=12 YTLC=484
 """
 import math
 import sys
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
 from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 CURVE_STEPS = 10
+WEIGHTS = {500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black"}
 # A turn sharper than this is a corner, not a step of a curve
 CORNER = math.radians(32)
 
@@ -129,8 +138,11 @@ def round_ring(ring, radius):
     return out
 
 
-def main(src, dst, family):
+def main(src, dst, family, *axes):
     font = TTFont(src)
+    if axes:
+        location = {k: float(v) for k, v in (a.split("=") for a in axes)}
+        font = instantiateVariableFont(font, location)
     glyphs, glyf, done = font.getGlyphSet(), font["glyf"], {}
     pen = DecomposingRecordingPen(glyphs)
     glyphs["I"].draw(pen)
@@ -163,15 +175,29 @@ def main(src, dst, family):
     for table in ("fpgm", "prep", "cvt ", "gasp", "hdmx", "LTSH", "VDMX"):
         if table in font:
             del font[table]
-    for record in font["name"].names:
-        if record.nameID in (1, 3, 4, 6, 16):
-            old = record.toUnicode()
-            new = family if record.nameID != 6 else family.replace(" ", "")
-            record.string = old.replace("Smooch Sans", new).replace("SmoochSans", family.replace(" ", ""))
+    names = font["name"]
+    if axes:
+        # The source's own names stop at its preset widths
+        italic = font["post"].italicAngle != 0
+        weight = WEIGHTS[int(location["wght"])]
+        style = f"{weight} Italic" if italic else weight
+        post = f"{family.replace(' ', '')}-{style.replace(' ', '')}"
+        new = {1: f"{family} {weight}", 2: "Italic" if italic else "Regular", 3: post, 4: f"{family} {style}", 6: post, 16: family, 17: style}
+        names.names = [r for r in names.names if r.nameID not in new and r.nameID < 18]
+        for name_id, text in new.items():
+            names.setName(text, name_id, 3, 1, 0x409)
+        if "STAT" in font:
+            del font["STAT"]
+    else:
+        source = names.getDebugName(16) or names.getDebugName(1)
+        for record in names.names:
+            if record.nameID in (1, 3, 4, 6, 16):
+                text = record.toUnicode().replace(source, family)
+                record.string = text.replace(source.replace(" ", ""), family.replace(" ", ""))
     if dst.endswith(".woff2"):
         font.flavor = "woff2"
     font.save(dst)
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:])

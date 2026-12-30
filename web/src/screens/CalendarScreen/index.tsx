@@ -357,7 +357,7 @@ export default function CalendarScreen() {
 									aria-pressed={selected}
 								>
 									<span
-										className={`${styles.dayNumber} ${cell.date === today && !selected ? styles.today : ""} ${selected ? "bg-(--sel)!" : ""}`}
+										className={`${styles.dayNumber} ${cell.date === today && !selected ? styles.today : ""} ${selected ? "bg-(--sel)!" : ""} ${selected && mark?.marked ? styles.selectedMarked : ""}`}
 										style={
 											selected
 												? cssVars({ "--sel": mark?.selectedColor ?? "transparent" })

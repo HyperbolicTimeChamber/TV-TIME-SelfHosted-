@@ -3,9 +3,9 @@ import { colors, spacing, spinnerShape } from "@app/theme";
 
 export { colors, spacing, spinnerShape };
 
-/** Nunito (self-hosted, nunito.css), system fonts while it loads — keep in sync with $font-family */
+/** Nunito Narrow (self-hosted, nunitoNarrow.css), system fonts while it loads — keep in sync with $font-family */
 const FONT_FAMILY =
-	'"Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+	'"Nunito Narrow", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 /** antd theme following the live palette (light or dark algorithm); call again after a theme change */
 export function getAntdThemeConfig(light: boolean): ThemeConfig {
