@@ -1,5 +1,5 @@
 diff --git a/node_modules/react-native/Libraries/Components/TextInput/TextInput.js b/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
-index adca4e3..5c42572 100644
+index adca4e3..f4d0d31 100644
 --- a/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
 +++ b/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
 @@ -673,6 +673,10 @@ function InternalTextInput(props: TextInputProps): React.Node {
@@ -36,13 +36,13 @@ index adca4e3..5c42572 100644
  const styles = StyleSheet.create({
 +  // PATCH(watchloom)
 +  appFont: {
-+    fontFamily: 'Nunito',
++    fontFamily: 'Nunito Narrow',
 +  },
    multilineDefault: {
      // This default top inset makes RCTMultilineTextInputView seem as close as possible
      // to single-line RCTSinglelineTextInputView defaults, using the system defaults
 diff --git a/node_modules/react-native/Libraries/Text/Text.js b/node_modules/react-native/Libraries/Text/Text.js
-index 8e7b29c..d07d722 100644
+index 8e7b29c..698cfcd 100644
 --- a/node_modules/react-native/Libraries/Text/Text.js
 +++ b/node_modules/react-native/Libraries/Text/Text.js
 @@ -167,6 +167,8 @@ const TextImpl: component(
@@ -89,7 +89,7 @@ index 8e7b29c..d07d722 100644
  const styles = StyleSheet.create({
 +  // PATCH(watchloom): app.json's expo-font family
 +  appFont: {
-+    fontFamily: 'Nunito',
++    fontFamily: 'Nunito Narrow',
 +  },
    // Native components have historically acted like overflow: 'hidden'. We set
    // this, as part of the default style, to let client differentiate with

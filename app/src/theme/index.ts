@@ -28,11 +28,11 @@ export function applyThemePrefs(prefs: ThemePrefs, system?: "light" | "dark" | n
 /** Custom font families (loaded in App via useFonts). Android: never pair with fontWeight. */
 export const fonts = {
 	/**
-	 * Nunito, every text's font without setting it (react-native patch: Text / TextInput); needed only where a
+	 * Nunito Narrow (Nunito a little narrower, made by scripts/round-font.py), every text's font without setting it (react-native patch: Text / TextInput); needed only where a
 	 * library sets its own. Built into the app by expo-font (app.json), each weight a step bolder than its name:
-	 * 400 is Medium … 700 is ExtraBold (Android), as Nunito draws lighter than the icons' lines. Web: theme/nunito.css
+	 * 400 is Medium … 700 is ExtraBold (Android), as Nunito draws lighter than the icons' lines. Web: theme/nunitoNarrow.css
 	 */
-	main: "Nunito",
+	main: "Nunito Narrow",
 	/** Smooch Sans with rounded corners (made by scripts/round-font.py) — calendar episode square, air times, stats */
 	smoochRegular: "SmoochSansRound_400Regular",
 	smoochMedium: "SmoochSansRound_500Medium",

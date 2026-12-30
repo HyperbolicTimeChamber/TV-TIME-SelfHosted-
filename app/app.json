@@ -74,26 +74,26 @@
 					"android": {
 						"fonts": [
 							{
-								"fontFamily": "Nunito",
+								"fontFamily": "Nunito Narrow",
 								"fontDefinitions": [
-									{ "path": "node_modules/@expo-google-fonts/nunito/500Medium/Nunito_500Medium.ttf", "weight": 400 },
-									{ "path": "node_modules/@expo-google-fonts/nunito/600SemiBold/Nunito_600SemiBold.ttf", "weight": 500 },
-									{ "path": "node_modules/@expo-google-fonts/nunito/700Bold/Nunito_700Bold.ttf", "weight": 600 },
-									{ "path": "node_modules/@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf", "weight": 700 },
-									{ "path": "node_modules/@expo-google-fonts/nunito/900Black/Nunito_900Black.ttf", "weight": 800 },
-									{ "path": "node_modules/@expo-google-fonts/nunito/500Medium_Italic/Nunito_500Medium_Italic.ttf", "weight": 400, "style": "italic" }
+									{ "path": "./assets/fonts/NunitoNarrow_500Medium.ttf", "weight": 400 },
+									{ "path": "./assets/fonts/NunitoNarrow_600SemiBold.ttf", "weight": 500 },
+									{ "path": "./assets/fonts/NunitoNarrow_700Bold.ttf", "weight": 600 },
+									{ "path": "./assets/fonts/NunitoNarrow_800ExtraBold.ttf", "weight": 700 },
+									{ "path": "./assets/fonts/NunitoNarrow_900Black.ttf", "weight": 800 },
+									{ "path": "./assets/fonts/NunitoNarrow_500Medium_Italic.ttf", "weight": 400, "style": "italic" }
 								]
 							}
 						]
 					},
 					"ios": {
 						"fonts": [
-							"node_modules/@expo-google-fonts/nunito/500Medium/Nunito_500Medium.ttf",
-							"node_modules/@expo-google-fonts/nunito/600SemiBold/Nunito_600SemiBold.ttf",
-							"node_modules/@expo-google-fonts/nunito/700Bold/Nunito_700Bold.ttf",
-							"node_modules/@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf",
-							"node_modules/@expo-google-fonts/nunito/900Black/Nunito_900Black.ttf",
-							"node_modules/@expo-google-fonts/nunito/500Medium_Italic/Nunito_500Medium_Italic.ttf"
+							"./assets/fonts/NunitoNarrow_500Medium.ttf",
+							"./assets/fonts/NunitoNarrow_600SemiBold.ttf",
+							"./assets/fonts/NunitoNarrow_700Bold.ttf",
+							"./assets/fonts/NunitoNarrow_800ExtraBold.ttf",
+							"./assets/fonts/NunitoNarrow_900Black.ttf",
+							"./assets/fonts/NunitoNarrow_500Medium_Italic.ttf"
 						]
 					}
 				}
