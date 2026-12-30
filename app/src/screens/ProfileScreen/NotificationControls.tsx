@@ -90,6 +90,7 @@ export function LinkRow({
 	picked,
 	disabled,
 	first,
+	live,
 }: {
 	icon?: IconName;
 	label: string;
@@ -102,6 +103,8 @@ export function LinkRow({
 	picked?: boolean;
 	disabled?: boolean;
 	first?: boolean;
+	/** The hint reports on the row's own action: read out as it changes */
+	live?: boolean;
 }) {
 	const touched = useContext(RowTouchContext);
 	return (
@@ -117,8 +120,9 @@ export function LinkRow({
 			onTouchStart={() => !disabled && touched?.(onPress)}
 			disabled={disabled}
 			accessibilityRole="button"
-			accessibilityLabel={[label, value].filter(Boolean).join(", ")}
-			accessibilityHint={hint}
+			accessibilityLabel={[label, value, live && hint].filter(Boolean).join(", ")}
+			accessibilityHint={live ? undefined : hint}
+			accessibilityLiveRegion={live ? "polite" : undefined}
 			accessibilityState={{ selected: picked, expanded, disabled }}
 		>
 			{icon ? <Icon name={icon} size={20} color={colors.primary} /> : null}

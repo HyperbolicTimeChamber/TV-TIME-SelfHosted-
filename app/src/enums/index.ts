@@ -864,6 +864,18 @@ export enum ReplanSource {
 export const UPDATE_APK_FILE = "watchloom-update.apk";
 /** Progress events are coalesced to this often (the notification can't redraw faster) */
 export const UPDATE_PROGRESS_INTERVAL_MS = 500;
+/** A startup read (app config, user flags) or an asked-for update check gives up after this */
+export const STARTUP_READ_TIMEOUT_MS = 10_000;
+/** How long Settings → Check for Updates says "You're up to date" before showing the version again */
+export const UPDATE_CHECK_NOTE_MS = 4000;
+
+/** Where Settings → Check for Updates stands */
+export enum UpdateCheckState {
+	IDLE = "idle",
+	CHECKING = "checking",
+	UP_TO_DATE = "up_to_date",
+	FAILED = "failed",
+}
 /** Cards not out yet saved with the watchlist (soonest first), ready for a launch after they air */
 export const PENDING_CARD_LIMIT = 40;
 /** This many watchlist cards joining / leaving at once (a catch-up, launch or live) are applied as

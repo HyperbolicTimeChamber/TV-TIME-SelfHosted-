@@ -70,6 +70,7 @@ import { requireOnline } from "../../utils/requireOnline";
 import { useWide } from "../../hooks/useLayout";
 import { SettingsPaneContext } from "./SettingsFrame";
 import { LinkRow, Section } from "./NotificationControls";
+import CheckUpdatesSection from "./CheckUpdatesSection";
 import { useAppPrefsStore } from "../../stores/appPrefsStore";
 import { useLocalProfile } from "../../stores/localProfileStore";
 import { getActiveThemePrefs } from "../../theme/prefs";
@@ -429,6 +430,8 @@ export default function SettingsScreen() {
 
 					{/* Staging / dev builds: the in-app update test flow (docs/testing/in-app-update.md) */}
 					{UPDATES_SUPPORTED && UPDATE_CHANNEL === ReleaseChannel.DEV && <UpdateTestSection />}
+
+					{UPDATES_SUPPORTED && <CheckUpdatesSection />}
 
 					{isEmailUser && (
 						<Section title="Account">

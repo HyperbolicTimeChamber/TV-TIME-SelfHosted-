@@ -18,7 +18,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { DocumentSnapshot } from "@react-native-firebase/firestore";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
-import { MIN_BUILD_FIELD, RELEASE_CHANNEL, ReleaseChannel } from "../enums";
+import { MIN_BUILD_FIELD, RELEASE_CHANNEL, ReleaseChannel, STARTUP_READ_TIMEOUT_MS } from "../enums";
 import { importDoneKey, mergeImportFlag } from "../utils/importFlag";
 import {
 	DEFAULT_PROFILE_PREFS,
@@ -31,7 +31,6 @@ import {
 } from "../utils/profilePrefs";
 
 /** Max wait on a startup server read when nothing is cached (then fall back; a late answer still applies) */
-const STARTUP_READ_TIMEOUT = 10_000;
 
 interface AuthState {
 	user: User | null;
@@ -118,7 +117,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 			.catch(() => false);
 		if (cached) set({ appTmdbApiKeyLoading: false });
 		// Nothing cached → don't block the app forever on a slow network
-		const timeout = setTimeout(() => set({ appTmdbApiKeyLoading: false }), STARTUP_READ_TIMEOUT);
+		const timeout = setTimeout(() => set({ appTmdbApiKeyLoading: false }), STARTUP_READ_TIMEOUT_MS);
 		try {
 			apply(await getDocFromServer(ref));
 		} catch (error) {
@@ -179,7 +178,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 			.catch(() => false);
 		if (cached || localDone) set({ userFlagsLoading: false });
 		// Nothing cached → wait for the server, but not forever (a late answer still applies)
-		const timeout = setTimeout(() => set({ userFlagsLoading: false }), STARTUP_READ_TIMEOUT);
+		const timeout = setTimeout(() => set({ userFlagsLoading: false }), STARTUP_READ_TIMEOUT_MS);
 		try {
 			const server = await getDocFromServer(ref);
 			apply(server);
