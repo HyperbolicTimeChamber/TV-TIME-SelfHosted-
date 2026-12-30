@@ -14,6 +14,7 @@ import { isLightTheme } from "@app/theme";
 import { funnelMorphPath, growXPath, pillMotion, typeIconMotion } from "@app/utils/filterMorph";
 import styles from "./styles/FilterButton.module.scss";
 
+/** One choice: the button stands still where the pill ends up, only the drawing in it moves (app) */
 function Pill({
 	index,
 	choice,
@@ -31,17 +32,20 @@ function Pill({
 	const y = useTransform(progress, (p) => pillMotion(p, index).translateY);
 	const scale = useTransform(progress, (p) => pillMotion(p, index).scale);
 	return (
-		<motion.div className={styles.pillSlot} style={{ opacity, y, scale }}>
-			<button
-				type="button"
+		<button
+			type="button"
+			className={styles.pillTap}
+			onClick={() => onPick(choice.key)}
+			aria-pressed={selected}
+		>
+			<motion.span
 				className={`${styles.pill} ${selected ? styles.selected : ""}`}
-				onClick={() => onPick(choice.key)}
-				aria-pressed={selected}
+				style={{ opacity, y, scale }}
 			>
 				<Icon name={choice.icon} size={20} />
 				{choice.label}
-			</button>
-		</motion.div>
+			</motion.span>
+		</button>
 	);
 }
 
