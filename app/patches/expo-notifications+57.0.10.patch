@@ -70,10 +70,10 @@ index 610d303..1dc19d6 100644
      val shouldVibrate = shouldVibrate()
 diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomAlertCards.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomAlertCards.kt
 new file mode 100644
-index 0000000..c7dcbb3
+index 0000000..b9efa6d
 --- /dev/null
 +++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/WatchloomAlertCards.kt
-@@ -0,0 +1,337 @@
+@@ -0,0 +1,383 @@
 +package expo.modules.notifications.notifications.presentation.builders
 +
 +import android.app.PendingIntent
@@ -85,6 +85,7 @@ index 0000000..c7dcbb3
 +import android.graphics.LinearGradient
 +import android.graphics.Matrix
 +import android.graphics.Paint
++import android.graphics.Path
 +import android.graphics.RectF
 +import android.graphics.Shader
 +import android.graphics.Typeface
@@ -110,7 +111,8 @@ index 0000000..c7dcbb3
 + * PATCH(watchloom): the airing alerts' cards, drawn inside Android's own notification frame.
 + *
 + *  - picture card (`bigPicture`, `bigPictureLogo`, `bigPictureCaption`): the art with the title logo and the
-+ *    caption at its bottom left, on a dark fade
++ *    caption at its bottom left, on a dark fade. An upright picture (a movie without a banner sends its poster)
++ *    is shown whole at the right instead, on a blur of itself
 + *  - list card (`list` rows, `listText`, `listPoster`): title and text beside the cover, then the episodes; also
 + *    what a picture card becomes when its picture can't be downloaded
 + *  - week card (`week`): the weekly digest, drawn by WatchloomWeekCard
@@ -122,6 +124,8 @@ index 0000000..c7dcbb3
 + */
 +object WatchloomAlertCards {
 +  private const val PICTURE_RATIO = 2.55f
++  /** Space around the words, of the picture's width */
++  private const val PAD = 0.045f
 +  private const val PICTURE_MIN_WIDTH = 480
 +  private const val PICTURE_MAX_WIDTH = 1024
 +  private const val MAX_ROWS = 3
@@ -231,15 +235,17 @@ index 0000000..c7dcbb3
 +  // ---- the two cards -------------------------------------------------------------------------------
 +
 +  fun applyPicture(context: Context, builder: NotificationCompat.Builder, card: Card, source: Bitmap, logo: Bitmap?) {
-+    val still = thumb(context, source, 80f, 45f, 8f)
++    val upright = source.height > source.width
++    val cover = if (upright) thumb(context, source, 32f, 48f, 5f) else null
++    val still = if (upright) null else thumb(context, source, 80f, 45f, 8f)
 +    val caption = card.caption.ifEmpty { listOf(card.text).filter { it.isNotBlank() } }
 +    val expanded = RemoteViews(context.packageName, R.layout.watchloom_alert_picture).apply {
-+      setImageViewBitmap(R.id.watchloom_picture, composePicture(source, logo, card.title, caption))
++      setImageViewBitmap(R.id.watchloom_picture, if (upright) composePoster(source, logo, card.title, caption) else composePicture(source, logo, card.title, caption))
 +      // The words are in the picture: a screen reader gets them from here
 +      setContentDescription(R.id.watchloom_picture, (listOf(card.title) + caption).joinToString(", "))
 +      setBar(context, this, card.bar)
 +    }
-+    setViews(builder, collapsed(context, card, null, still), expanded)
++    setViews(builder, collapsed(context, card, cover, still), expanded)
 +  }
 +
 +  fun applyList(context: Context, builder: NotificationCompat.Builder, card: Card, poster: Bitmap?) {
@@ -379,8 +385,36 @@ index 0000000..c7dcbb3
 +    shade(0f, h.toFloat(), w * 0.75f, h * 0.7f, 0xE6000000.toInt(), 0x80000000.toInt())
 +    shade(0f, h.toFloat(), 0f, h * 0.35f, 0xB3000000.toInt(), 0x4D000000)
 +
-+    val pad = w * 0.045f
-+    val room = w - pad * 2
++    drawWords(canvas, w, h, w * (1 - PAD * 2), logo, title, caption, 1)
++    return out
++  }
++
++  /** An upright poster, whole, at the right edge; the words left of it on a dark blur of the same poster */
++  fun composePoster(source: Bitmap, logo: Bitmap?, title: String, caption: List<String>): Bitmap {
++    val w = PICTURE_MAX_WIDTH
++    val h = (w / PICTURE_RATIO).roundToInt()
++    val radius = w * 0.037f
++    // Shrunk to a few pixels and back up: a blur that works on every Android version
++    val tiny = Bitmap.createScaledBitmap(source, 12, 18, true)
++    val out = rounded(tiny, w, h, radius)
++    val canvas = Canvas(out)
++    val frame = RectF(0f, 0f, w.toFloat(), h.toFloat())
++    canvas.drawRoundRect(frame, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xA6000000.toInt() })
++    val posterW = min(w * 0.4f, h.toFloat() * source.width / source.height)
++    canvas.save()
++    canvas.clipPath(Path().apply { addRoundRect(frame, radius, radius, Path.Direction.CW) })
++    canvas.clipRect(w - posterW, 0f, w.toFloat(), h.toFloat())
++    val posterH = posterW * source.height / source.width
++    val top = (h - posterH) / 2
++    canvas.drawBitmap(source, null, RectF(w - posterW, top, w.toFloat(), top + posterH), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
++    canvas.restore()
++    drawWords(canvas, w, h, w * (1 - PAD * 2) - posterW, logo, title, caption, 2)
++    return out
++  }
++
++  /** The caption at the bottom left, `room` wide, and the logo (or the title, up to `titleLines` lines) above it */
++  private fun drawWords(canvas: Canvas, w: Int, h: Int, room: Float, logo: Bitmap?, title: String, caption: List<String>, titleLines: Int) {
++    val pad = w * PAD
 +    var bottom = h - pad
 +    // Caption, from the last row up: the first row is the larger one
 +    for (i in caption.indices.reversed()) {
@@ -390,13 +424,25 @@ index 0000000..c7dcbb3
 +    }
 +    if (caption.isNotEmpty()) bottom -= h * 0.03f
 +    if (logo != null && logo.width > 0 && logo.height > 0) {
-+      val scale = min(w * 0.52f / logo.width, h * 0.38f / logo.height)
++      val scale = min(min(w * 0.52f, room) / logo.width, h * 0.38f / logo.height)
 +      val lw = max(1f, logo.width * scale)
 +      val lh = max(1f, logo.height * scale)
 +      canvas.drawBitmap(logo, null, RectF(pad, bottom - lh, pad + lw, bottom), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
 +    } else if (title.isNotBlank()) {
-+      val paint = text(h * 0.19f, true, 0xFFFFFFFF.toInt())
-+      canvas.drawText(fit(title, paint, room), pad, bottom - paint.descent(), paint)
++      val paint = text(h * if (titleLines > 1) 0.16f else 0.19f, true, 0xFFFFFFFF.toInt())
++      for (line in lines(title, paint, room, titleLines).reversed()) {
++        canvas.drawText(fit(line, paint, room), pad, bottom - paint.descent(), paint)
++        bottom -= paint.descent() - paint.ascent()
++      }
++    }
++  }
++
++  /** `value` over at most `max` lines, broken between words; the last one takes whatever is left */
++  private fun lines(value: String, paint: TextPaint, room: Float, max: Int): List<String> {
++    val out = mutableListOf("")
++    for (word in value.trim().split(Regex("\\s+"))) {
++      val longer = if (out.last().isEmpty()) word else "${out.last()} $word"
++      if (out.last().isNotEmpty() && out.size < max && paint.measureText(longer) > room) out.add(word) else out[out.lastIndex] = longer
 +    }
 +    return out
 +  }

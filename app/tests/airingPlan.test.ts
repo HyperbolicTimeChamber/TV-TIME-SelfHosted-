@@ -203,17 +203,32 @@ test("a premiere held overnight says it has started", () => {
 	assert.equal(a.body, "Season 2 has started");
 });
 
-test("a movie release alert carries its backdrop, logo and button; the reminder its cover and date", () => {
+test("a movie release alert carries its backdrop, logo and button; the reminder the same with its date", () => {
 	const film = { ...movie(9, "Film", "2026-11-26"), backdropPath: "/bd.jpg", logoPath: "/logo.png", posterPath: "/p.jpg" };
 	const out = plan([film], { prefs: prefs(noDigest) });
 	const release = out.find((a) => a.type === AlertType.MOVIE);
 	assert.deepEqual(release?.image, { picturePath: "/bd.jpg", logoPath: "/logo.png", caption: ["Out today"] });
 	assert.deepEqual(release?.mark, { label: "Mark watched" });
 	const reminder = out.find((a) => a.type === AlertType.MOVIE_REMINDER);
-	assert.equal(reminder?.image, undefined);
+	assert.deepEqual(reminder?.image, {
+		picturePath: "/bd.jpg",
+		logoPath: "/logo.png",
+		caption: ["Out in 7 days", "Thu 26 Nov"],
+	});
 	assert.equal(reminder?.mark, undefined);
 	assert.deepEqual(reminder?.list, { posterPath: "/p.jpg", rows: [], text: "Out Thu 26 Nov" });
 	assert.equal(plan([movie(9, "Film", "2026-11-26")], { prefs: prefs(noDigest) })[0].image, undefined);
+});
+
+test("a movie without a backdrop shows its poster; pictures off shows neither", () => {
+	const film = { ...movie(9, "Film", "2026-11-26"), posterPath: "/p.jpg" };
+	for (const a of plan([film], { prefs: prefs(noDigest) })) {
+		assert.equal(a.image?.picturePath, "/p.jpg");
+		assert.equal(a.image?.poster, true);
+	}
+	const plain = prefs(noDigest);
+	plain.look.picture = PictureStyle.PLAIN;
+	for (const a of plan([{ ...film, backdropPath: "/bd.jpg" }], { prefs: plain })) assert.equal(a.image, undefined);
 });
 
 test("premieres / new episodes switches decide E1 and the rest", () => {
