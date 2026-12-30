@@ -103,13 +103,13 @@ const styles = themedStyles(() => StyleSheet.create({
 		bottom: 0,
 		// Scrim starts above the text so the fade, not the text, meets the poster
 		paddingTop: spacing.xl + spacing.sm,
-		paddingHorizontal: spacing.md,
+		paddingHorizontal: spacing.sm,
 		paddingBottom: spacing.sm + 2,
 		gap: spacing.sm,
 	},
 	title: { color: colors.text, fontSize: 14, fontWeight: "700" },
 	// Two numbers, left and right — one each when only one is known
-	stats: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
+	stats: { flexDirection: "row", justifyContent: "space-between", gap: spacing.xs },
 	stat: { flexShrink: 1 },
 	statRight: { alignItems: "flex-end" },
 	// The list card's label-over-value pair, scaled to the poster
@@ -117,7 +117,7 @@ const styles = themedStyles(() => StyleSheet.create({
 		color: colors.textSecondary,
 		fontSize: 9,
 		fontWeight: "700",
-		letterSpacing: 0.8,
+		letterSpacing: 0.3,
 	},
 	statValueSmall: { fontSize: 14, lineHeight: 17 },
 	statValue: {

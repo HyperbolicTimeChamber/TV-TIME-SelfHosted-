@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { colors, themedStyles } from "../theme";
+import { COMPACT_PILL_MAX_SCALE } from "../enums";
 
 interface Props {
 	label: string;
@@ -19,6 +20,7 @@ interface Props {
 export default function StatusPill({ label, color, count, compact = false }: Readonly<Props>) {
 	const size = compact ? compactStyles : fullStyles;
 	const withCount = count != null;
+	const maxScale = compact ? COMPACT_PILL_MAX_SCALE : undefined;
 	return (
 		<View
 			style={[
@@ -29,10 +31,14 @@ export default function StatusPill({ label, color, count, compact = false }: Rea
 				{ backgroundColor: color },
 			]}
 		>
-			<Text style={[styles.text, size.text]}>{label}</Text>
+			<Text maxFontSizeMultiplier={maxScale} style={[styles.text, size.text]}>
+				{label}
+			</Text>
 			{withCount && (
 				<View style={[styles.circle, size.circle]}>
-					<Text style={[styles.countText, size.countText]}>{count}</Text>
+					<Text maxFontSizeMultiplier={maxScale} style={[styles.countText, size.countText]}>
+						{count}
+					</Text>
 				</View>
 			)}
 		</View>

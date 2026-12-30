@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { colors, tint, themedStyles } from "../theme";
+import { COMPACT_PILL_MAX_SCALE } from "../enums";
 
 interface Props {
 	count: number;
@@ -23,11 +24,16 @@ export default function WatchCountPill({
 	overlay = false,
 }: Readonly<Props>) {
 	const size = compact ? compactStyles : fullStyles;
+	const maxScale = compact ? COMPACT_PILL_MAX_SCALE : undefined;
 	return (
 		<View style={[styles.pill, size.pill, overlay && styles.overlay]}>
-			<Text style={[styles.text, size.text]}>{label}</Text>
+			<Text maxFontSizeMultiplier={maxScale} style={[styles.text, size.text]}>
+				{label}
+			</Text>
 			<View style={[styles.circle, size.circle]}>
-				<Text style={[styles.text, size.text]}>{count}</Text>
+				<Text maxFontSizeMultiplier={maxScale} style={[styles.text, size.text]}>
+					{count}
+				</Text>
 			</View>
 		</View>
 	);
