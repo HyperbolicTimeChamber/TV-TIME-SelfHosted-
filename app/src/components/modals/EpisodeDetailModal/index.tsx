@@ -200,6 +200,26 @@ export default function EpisodeDetailModal({
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [visible]);
 
+	/** Runs a card's mark / unwatch; its count moves only once that's saved */
+	const applyCount = useCallback(
+		async (key: string, delta: 1 | -1, action: Promise<boolean | void>) => {
+			setMarkingKey(key);
+			try {
+				if ((await action) === false) return;
+				setLocalWatched((prev) => {
+					const next = new Map(prev);
+					const count = (next.get(key) ?? 0) + delta;
+					if (count <= 0) next.delete(key);
+					else next.set(key, count);
+					return next;
+				});
+			} finally {
+				setMarkingKey(null);
+			}
+		},
+		[],
+	);
+
 	const handleMark = useCallback(
 		(ep: CarouselEpisode) => {
 			// Offline: nothing is marked, the card stays as it is (popup from requireOnline)
@@ -209,14 +229,13 @@ export default function EpisodeDetailModal({
 				setConfirmVisible(true);
 				return;
 			}
-			const key = epKey(ep.season, ep.episode);
-			setMarkingKey(key);
-			onMarkWatched(tmdbId, ep.season, ep.episode, ep.runtime).finally(() => {
-				setLocalWatched((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1));
-				setMarkingKey(null);
-			});
+			void applyCount(
+				epKey(ep.season, ep.episode),
+				1,
+				onMarkWatched(tmdbId, ep.season, ep.episode, ep.runtime),
+			);
 		},
-		[currentNextEpisode, episodes, localWatched, runBase, tmdbId, onMarkWatched],
+		[currentNextEpisode, episodes, localWatched, runBase, tmdbId, onMarkWatched, applyCount],
 	);
 
 	const handleConfirmBackfill = useCallback(async () => {
@@ -231,6 +250,8 @@ export default function EpisodeDetailModal({
 				confirmTarget.season,
 				confirmTarget.episode,
 			);
+			// Failed (the handler said so): the carousel stays where it is
+			if (markedRefs === false) return;
 			// Mirror the write: the episodes the handler reports, else every episode from the
 			// current next one through the target gets one more watch (already-counted ones too
 			// during a rewatch)
@@ -261,7 +282,7 @@ export default function EpisodeDetailModal({
 			setConfirmVisible(false);
 			setConfirmTarget(null);
 		}
-		// Caught up through this card (a failed mark threw above): slide on to the next one, or close
+		// Caught up through this card (a failed mark returned above): slide on to the next one, or close
 		// after the last
 		const at = enrichedEps.findIndex(
 			(e) => e.season === confirmTarget.season && e.episode === confirmTarget.episode,
@@ -284,20 +305,18 @@ export default function EpisodeDetailModal({
 	const handleDeclineBackfill = useCallback(async () => {
 		if (!confirmTarget || !requireOnline()) return;
 		setConfirmVisible(false);
-		const key = epKey(confirmTarget.season, confirmTarget.episode);
-		setMarkingKey(key);
-
+		const { season, episode } = confirmTarget;
+		const target = enrichedEps.find((e) => e.season === season && e.episode === episode);
 		try {
-			const target = enrichedEps.find(
-				(e) => e.season === confirmTarget.season && e.episode === confirmTarget.episode,
+			await applyCount(
+				epKey(season, episode),
+				1,
+				onMarkWatched(tmdbId, season, episode, target?.runtime),
 			);
-			await onMarkWatched(tmdbId, confirmTarget.season, confirmTarget.episode, target?.runtime);
-			setLocalWatched((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1));
 		} finally {
-			setMarkingKey(null);
 			setConfirmTarget(null);
 		}
-	}, [confirmTarget, tmdbId, enrichedEps, onMarkWatched]);
+	}, [confirmTarget, tmdbId, enrichedEps, onMarkWatched, applyCount]);
 
 	// One height for every card: the longest text block + the tallest bottom block, never below the
 	// old fixed size, capped near the screen (then the description scrolls)
@@ -364,28 +383,15 @@ export default function EpisodeDetailModal({
 								onMarkWatched={() => handleMark(item)}
 								onUnwatch={() => {
 									if (!requireOnline()) return;
-									setMarkingKey(key);
-									onUnmarkWatched(tmdbId, item.season, item.episode).finally(() => {
-										setLocalWatched((prev) => {
-											const n = new Map(prev);
-											const count = n.get(key) ?? 1;
-											if (count <= 1) {
-												n.delete(key);
-											} else {
-												n.set(key, count - 1);
-											}
-											return n;
-										});
-										setMarkingKey(null);
-									});
+									void applyCount(key, -1, onUnmarkWatched(tmdbId, item.season, item.episode));
 								}}
 								onRewatch={() => {
 									if (!requireOnline()) return;
-									setMarkingKey(key);
-									onMarkWatched(tmdbId, item.season, item.episode, item.runtime).finally(() => {
-										setLocalWatched((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1));
-										setMarkingKey(null);
-									});
+									void applyCount(
+										key,
+										1,
+										onMarkWatched(tmdbId, item.season, item.episode, item.runtime),
+									);
 								}}
 								onSkip={onSkip}
 								onShowPress={onShowPress}
@@ -402,6 +408,7 @@ export default function EpisodeDetailModal({
 			markingKey,
 			readOnly,
 			handleMark,
+			applyCount,
 			showTitle,
 			showPosterPath,
 			showBackdropPath,

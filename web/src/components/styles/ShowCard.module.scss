@@ -175,6 +175,10 @@
 
 
 
+.movieTag {
+	display: flex;
+}
+
 .movieBadge {
 	/* Fixed 18px: matches the slanted arrow (9 + 9px borders) whatever the font */
 	display: flex;

@@ -49,6 +49,19 @@ function formatDate(dateStr: string) {
 	});
 }
 
+type HeaderItem = Extract<ListItem, { type: "header" }>;
+type EpisodeItem = Exclude<ListItem, HeaderItem>;
+
+/** The list's rows under their day (every day starts with its header) */
+function daysOf(list: readonly ListItem[]) {
+	const days: { header: HeaderItem; rows: EpisodeItem[] }[] = [];
+	for (const item of list) {
+		if (item.type === "header") days.push({ header: item, rows: [] });
+		else days[days.length - 1]?.rows.push(item);
+	}
+	return days;
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 function UpcomingRow({
@@ -197,33 +210,31 @@ export default function UpcomingTab() {
 	return (
 		<>
 			<div className={styles.list}>
-				{u.listData.map((item: ListItem) => {
-					if (item.type === "header") {
-						const isFirstUpcoming = item.date === firstUpcomingDate?.date;
-						return (
-							<div
-								key={upcomingRowKey(item)}
-								className={styles.sectionHeader}
-								ref={isFirstUpcoming ? todayRef : undefined}
+				{/* Each day is a box of its own: its pinned date leaves with it instead of the next
+				    day's date landing on top */}
+				{daysOf(u.listData).map(({ header, rows }) => (
+					<div
+						key={upcomingRowKey(header)}
+						className={styles.daySection}
+						ref={header.date === firstUpcomingDate?.date ? todayRef : undefined}
+					>
+						<div className={styles.sectionHeader}>
+							<span
+								className={`${styles.sectionPill} ${header.date < today ? styles.sectionPillPast : ""}`}
 							>
-								<span
-									className={`${styles.sectionPill} ${item.date < today ? styles.sectionPillPast : ""}`}
-								>
-									{formatDate(item.date)}
-								</span>
-							</div>
-						);
-					}
-					const ep = item.episode;
-					return (
-						<UpcomingRow
-							key={upcomingRowKey(item)}
-							episode={ep}
-							onPress={u.handleEpisodePress}
-							onTitlePress={u.handleTitlePress}
-						/>
-					);
-				})}
+								{formatDate(header.date)}
+							</span>
+						</div>
+						{rows.map((item) => (
+							<UpcomingRow
+								key={upcomingRowKey(item)}
+								episode={item.episode}
+								onPress={u.handleEpisodePress}
+								onTitlePress={u.handleTitlePress}
+							/>
+						))}
+					</div>
+				))}
 			</div>
 			{nothingUpcoming ? emptyState : <div className="min-h-[60dvh]" />}
 			<JumpPill
