@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from "react";
-import { AccessibilityInfo, Animated, Easing, View, Text, StyleSheet } from "react-native";
+import React from "react";
+import { Animated, View, Text, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { useGrowBars } from "../hooks/useGrowBars";
 import { colors, spacing, tint, typography, themedStyles } from "../theme";
 
 interface DayData {
@@ -18,51 +19,7 @@ interface Props {
 	animate?: boolean;
 }
 
-const GROW_MS = 450;
-const GROW_STAGGER_MS = 60;
-
-/** One value per day, each growing 0 → 1 from the chart baseline, a beat apart */
-function useGrow(count: number, animate: boolean) {
-	const bars = useRef<Animated.Value[]>([]);
-	if (bars.current.length !== count) {
-		bars.current = Array.from({ length: count }, () => new Animated.Value(animate ? 0 : 1));
-	}
-
-	useEffect(() => {
-		if (!animate) return;
-		const values = bars.current;
-		// `animate` can turn on after mount (this screen is preloaded offscreen), so drop the
-		// bars back to the baseline before growing them
-		values.forEach((v) => v.setValue(0));
-		let cancelled = false;
-		AccessibilityInfo.isReduceMotionEnabled()
-			.catch(() => false)
-			.then((reduced) => {
-				if (cancelled) return;
-				if (reduced) {
-					values.forEach((v) => v.setValue(1));
-					return;
-				}
-				Animated.stagger(
-					GROW_STAGGER_MS,
-					values.map((v) =>
-						Animated.timing(v, {
-							toValue: 1,
-							duration: GROW_MS,
-							easing: Easing.out(Easing.cubic),
-							useNativeDriver: true,
-						}),
-					),
-				).start();
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [animate, count]);
-
-	return bars.current;
-}
-
+const GROW = { durationMs: 450, staggerMs: 60 };
 const CHART_HEIGHT = 160;
 const GLOW_HEIGHT = 24;
 const TOTAL_HEIGHT = CHART_HEIGHT + GLOW_HEIGHT;
@@ -281,7 +238,7 @@ export default function WeeklyChart({
 		}),
 	);
 	const hasData = data.some((d) => d.episodes > 0 || d.movies > 0);
-	const grow = useGrow(data.length, animate);
+	const grow = useGrowBars(data.length, animate, GROW);
 
 	return (
 		<View style={styles.container}>

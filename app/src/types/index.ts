@@ -39,8 +39,8 @@ export type {
 	CalendarStackParamList,
 	ProfileStackParamList,
 } from "./navigation";
-export type { CarouselEpisode, EnrichedEpisode, EpisodeDetailModalProps } from "./episodeCarousel";
-export type { WatchlistListItem } from "./watchlist";
+export type { EpisodeCardData, CarouselEpisode, EnrichedEpisode, EpisodeDetailModalProps } from "./episodeCarousel";
+export type { EnrichedTrackingItem, WatchlistListItem } from "./watchlist";
 export { WatchAction } from "./watchAction";
 export type { AddFailure } from "./addFailure";
 export type { ShowDrawerData } from "./showDrawer";

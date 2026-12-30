@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
 	Linking,
 	Modal,
@@ -12,27 +12,17 @@ import {
 } from "react-native";
 // Gesture-handler Pressable: React Native's loses taps inside the cast sheet's gestures
 import { Pressable } from "react-native-gesture-handler";
-import Reanimated, {
-	Easing,
-	interpolate,
-	runOnJS,
-	useAnimatedStyle,
-	useSharedValue,
-	withTiming,
-} from "react-native-reanimated";
+import Reanimated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useZoomFromThumb, type ScreenRect } from "../hooks/useZoomFromThumb";
 import { useSubjectLink } from "../hooks/useSubjectLink";
 import { tmdbLogoUri, tmdbPosterUri } from "../hooks/useTmdbImage";
 import { PhotoSubjectKind } from "../enums";
 import type { PhotoSubject } from "../types";
 import { colors, spacing, typography, themedStyles } from "../theme";
 
-const OPEN_MS = 280;
-const CLOSE_MS = 220;
-/** iOS drawer curve, as the app's sheets */
-const EASE = Easing.bezier(0.32, 0.72, 0, 1);
 /** A person's photo is a circle, like a profile picture; a studio's logo sits on a chip the row's shape */
 const PERSON_ASPECT = 1;
 const STUDIO_ASPECT = 2;
@@ -41,8 +31,6 @@ const STUDIO_RADIUS = 20;
 const PILL_H = 48;
 const PILL_GAP = spacing.lg;
 const PHOTO_FADE_MS = 150;
-
-type Rect = { x: number; y: number; width: number; height: number };
 
 const photoUri = (subject: PhotoSubject, width: number) =>
 	subject.kind === PhotoSubjectKind.STUDIO
@@ -58,7 +46,7 @@ function PhotoViewer({
 	onClose,
 }: Readonly<{
 	subject: PhotoSubject;
-	origin: Rect;
+	origin: ScreenRect;
 	originRadius: number;
 	thumbWidth: number;
 	onClose: () => void;
@@ -76,30 +64,12 @@ function PhotoViewer({
 		return { width: w, height: h, left: (width - w) / 2, top: (height - h - PILL_GAP - PILL_H) / 2 };
 	}, [width, height, insets.top, insets.bottom, studio, subject.kind]);
 	const frameRadius = studio ? STUDIO_RADIUS : frame.width / 2;
-	const startScale = Math.max(origin.width / frame.width, origin.height / frame.height);
-	const startX = origin.x + origin.width / 2 - (frame.left + frame.width / 2);
-	const startY = origin.y + origin.height / 2 - (frame.top + frame.height / 2);
+	const { progress, startScale, fade, zoom, close } = useZoomFromThumb(origin, frame, onClose);
 
-	const progress = useSharedValue(0);
-	useEffect(() => {
-		progress.value = withTiming(1, { duration: OPEN_MS, easing: EASE });
-	}, [progress]);
-	const close = () => {
-		progress.value = withTiming(0, { duration: CLOSE_MS, easing: EASE }, (finished) => {
-			if (finished) runOnJS(onClose)();
-		});
-	};
-
-	const backdrop = useAnimatedStyle(() => ({ opacity: progress.value }));
 	const photo = useAnimatedStyle(() => ({
 		// Fades in over the first stretch: a portrait cast card isn't the circle it grows into
 		opacity: interpolate(progress.value, [0, 0.2], [0, 1]),
 		borderRadius: interpolate(progress.value, [0, 1], [originRadius / startScale, frameRadius]),
-		transform: [
-			{ translateX: interpolate(progress.value, [0, 1], [startX, 0]) },
-			{ translateY: interpolate(progress.value, [0, 1], [startY, 0]) },
-			{ scale: interpolate(progress.value, [0, 1], [startScale, 1]) },
-		],
 	}));
 	const pill = useAnimatedStyle(() => ({
 		opacity: interpolate(progress.value, [0.5, 1], [0, 1]),
@@ -115,7 +85,7 @@ function PhotoViewer({
 			navigationBarTranslucent
 			onRequestClose={close}
 		>
-			<Reanimated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdrop]}>
+			<Reanimated.View style={[StyleSheet.absoluteFill, styles.backdrop, fade]}>
 				<RNPressable
 					style={StyleSheet.absoluteFill}
 					onPress={close}
@@ -125,7 +95,7 @@ function PhotoViewer({
 			</Reanimated.View>
 			<Reanimated.View
 				pointerEvents="none"
-				style={[styles.frame, studio && styles.studioFrame, frame, photo]}
+				style={[styles.frame, studio && styles.studioFrame, frame, photo, zoom]}
 			>
 				<Image
 					source={{ uri: photoUri(subject, frame.width) }}
@@ -182,7 +152,7 @@ export default function PhotoTrigger({
 	children: ReactNode;
 }>) {
 	const ref = useRef<View>(null);
-	const [origin, setOrigin] = useState<Rect | null>(null);
+	const [origin, setOrigin] = useState<ScreenRect | null>(null);
 	if (!subject) return <View style={style}>{children}</View>;
 	return (
 		<View ref={ref} collapsable={false} style={style}>

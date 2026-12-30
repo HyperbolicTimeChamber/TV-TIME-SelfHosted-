@@ -111,6 +111,19 @@ export default function ActionPills({
 	const rewatchNth = isTv ? runs + 2 : movieWatchCount + 1;
 	const startLabels = useMemo(() => rewatchLabels(rewatchNth), [rewatchNth]);
 	const resumeLabels = useMemo(() => resumeRewatchLabels(runs), [runs]);
+	const markWatched = (
+		<TouchableOpacity
+			style={[styles.pill, styles.pillWatched, adding && styles.pillDisabled]}
+			onPress={onMarkMovieWatched}
+			disabled={adding}
+		>
+			{adding ? (
+				<ActivityIndicator size="small" color={colors.text} />
+			) : (
+				<FitLabel labels={MARK_WATCHED_LABELS} icon={<HiCheck size={TICK} />} />
+			)}
+		</TouchableOpacity>
+	);
 	return (
 		<View style={styles.pillRow}>
 			{!watchlistItem ? (
@@ -126,35 +139,11 @@ export default function ActionPills({
 							<FitLabel labels={ADD_TO_WATCHLIST_LABELS} />
 						)}
 					</TouchableOpacity>
-					{mediaType === MediaType.MOVIE && (
-						<TouchableOpacity
-							style={[styles.pill, styles.pillWatched, adding && styles.pillDisabled]}
-							onPress={onMarkMovieWatched}
-							disabled={adding}
-						>
-							{adding ? (
-								<ActivityIndicator size="small" color={colors.text} />
-							) : (
-								<FitLabel labels={MARK_WATCHED_LABELS} icon={<HiCheck size={TICK} />} />
-							)}
-						</TouchableOpacity>
-					)}
+					{!isTv && markWatched}
 				</>
 			) : (
 				<>
-					{mediaType === MediaType.MOVIE && watchlistItem.status !== WatchStatus.COMPLETED && (
-						<TouchableOpacity
-							style={[styles.pill, styles.pillWatched, adding && styles.pillDisabled]}
-							onPress={onMarkMovieWatched}
-							disabled={adding}
-						>
-							{adding ? (
-								<ActivityIndicator size="small" color={colors.text} />
-							) : (
-								<FitLabel labels={MARK_WATCHED_LABELS} icon={<HiCheck size={TICK} />} />
-							)}
-						</TouchableOpacity>
-					)}
+					{!isTv && !completed && markWatched}
 					{(watchlistItem.status === WatchStatus.COMPLETED ||
 						watchlistItem.status === WatchStatus.PAUSED ||
 						watchlistItem.status === WatchStatus.PAUSED_REWATCH) && (
@@ -188,7 +177,7 @@ export default function ActionPills({
 							{removing ? (
 								<ActivityIndicator size="small" color={colors.destructiveRed} />
 							) : (
-								<Text style={styles.pillRemoveText}>Remove</Text>
+								<Text style={styles.pillText}>Remove</Text>
 							)}
 						</TouchableOpacity>
 					)}
@@ -265,11 +254,6 @@ const styles = themedStyles(() => StyleSheet.create({
 		opacity: 0.6,
 	},
 	pillText: {
-		...typography.subtitle,
-		fontSize: 13,
-		color: colors.onPrimary,
-	},
-	pillRemoveText: {
 		...typography.subtitle,
 		fontSize: 13,
 		color: colors.onPrimary,

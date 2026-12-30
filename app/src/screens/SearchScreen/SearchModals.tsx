@@ -7,10 +7,11 @@ import BottomSheet, {
 import { ModalBackdrop, ModalLogo } from "../../components/modals/ModalArt";
 import { getCachedCatalogShow } from "../../hooks/useWatchlist";
 import { colors } from "../../theme";
-import { MediaType, TMDBShow, type AddFailure } from "../../types";
+import { MediaType, TMDBShow } from "../../types";
 import { WatchProgress } from "../../enums";
 import { searchMediaType as mediaTypeOf } from "../../utils";
 import { HiCheck } from "../../components/HiIcons";
+import type { SearchModalsProps } from "./searchModalProps";
 import MovieSheetInfo from "./MovieSheetInfo";
 
 const pad = (n?: number) => String(n).padStart(2, "0");
@@ -22,35 +23,6 @@ const yearOf = (item: TMDBShow | null | undefined) => item?.release_date?.slice(
 
 const epCode = (ep?: { season: number; episode: number }) =>
 	`S${pad(ep?.season)}E${pad(ep?.episode)}`;
-
-interface Props {
-	movieModal: TMDBShow | null;
-	onMovieModalClose: () => void;
-	onMovieAddOnly: () => void;
-	onMovieAddAndWatch: () => void;
-	removeModal: TMDBShow | null;
-	removeError: string | null;
-	removing: boolean;
-	onConfirmRemove: () => void;
-	onRemoveModalClose: () => void;
-	/** Remove refused — already watched */
-	watchedBlock: { item: TMDBShow; progress: WatchProgress } | null;
-	onGoToShow: (item: TMDBShow) => void;
-	onWatchedBlockClose: () => void;
-	unreleasedModal: { title: string } | null;
-	onUnreleasedClose: () => void;
-	resumeModal: {
-		item: TMDBShow;
-		highestEp: { season: number; episode: number };
-		nextEp: { season: number; episode: number };
-	} | null;
-	onResumeFromWhere: () => void;
-	onStartFresh: () => void;
-	onResumeModalClose: () => void;
-	addFailure: AddFailure | null;
-	onRetryAdd: () => void;
-	onAddFailureClose: () => void;
-}
 
 export default function SearchModals({
 	movieModal,
@@ -74,7 +46,7 @@ export default function SearchModals({
 	addFailure,
 	onRetryAdd,
 	onAddFailureClose,
-}: Props) {
+}: SearchModalsProps) {
 	const removeMediaType = mediaTypeOf(removeModal);
 	const blocked = watchedBlock?.item ?? null;
 	const blockedMediaType = mediaTypeOf(blocked);

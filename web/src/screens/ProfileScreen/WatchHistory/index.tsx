@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { showFromListItem } from "@app/utils/customLists";
 import { AnimatePresence, motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import InfiniteScroll from "react-infinite-scroll-component";
@@ -182,17 +183,10 @@ function HistoryGridCard({
 	const show = useMemo((): TMDBShow => {
 		const catalog = getCachedCatalogShow(card.tmdbId, card.mediaType);
 		const date = (isMovie ? catalog?.releaseDate : catalog?.firstAirDate) ?? undefined;
-		return {
-			id: card.tmdbId,
-			media_type: card.mediaType,
-			...(isMovie ? { title: card.title } : { name: card.title }),
-			poster_path: catalog?.posterPath ?? null,
-			backdrop_path: card.backdropPath,
-			overview: "",
-			vote_average: 0,
-			genre_ids: [],
-			...(isMovie ? { release_date: date } : { first_air_date: date }),
-		};
+		return showFromListItem(
+			{ ...card, posterPath: catalog?.posterPath ?? null },
+			{ backdropPath: card.backdropPath, releaseDate: date },
+		);
 	}, [card, isMovie]);
 	const tags = useMemo(() => deriveHistoryGridTags(card), [card]);
 	const stats = [

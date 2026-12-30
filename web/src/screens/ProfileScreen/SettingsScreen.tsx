@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { motion } from "motion/react";
 import { App as AntApp } from "antd";
 
 import { useNavigate } from "react-router-dom";
@@ -29,7 +28,6 @@ import {
 import { resetPassword, signOut } from "../../services/auth";
 import { useAppSelector } from "../../store";
 import { Paths } from "../../routes/paths";
-import { CircleBackButton, CircleButtonSpacer } from "../../components/CircleButton";
 import ConfirmModal from "../../components/ConfirmModal";
 import ExportingModal from "../../components/ExportingModal";
 import ImportingScreen from "../../components/ImportingScreen";
@@ -65,10 +63,8 @@ import {
 } from "react-icons/io5";
 import { useThemePrefs } from "../../theme/applyTheme";
 import { SettingsLink, SettingsSection } from "./SettingsParts";
+import SettingsPage from "./SettingsPage";
 import styles from "./styles/SettingsScreen.module.scss";
-
-/** Swipe right farther than this to go back (as on the app) */
-const SWIPE_BACK_PX = 60;
 
 /** Why a picked import file can't be read */
 const IMPORT_FILE_ERRORS = {
@@ -284,23 +280,7 @@ export default function SettingsScreen() {
 	};
 
 	return (
-		// Swipe right goes back (vertical scroll stays native)
-		<motion.div
-			drag="x"
-			dragDirectionLock
-			dragConstraints={{ left: 0, right: 0 }}
-			dragElastic={0.2}
-			className={`${styles.container} touch-pan-y`}
-			onDragEnd={(_, info) => {
-				if (info.offset.x > SWIPE_BACK_PX) navigate(-1);
-			}}
-		>
-			<div className={styles.headerRow}>
-				<CircleBackButton onClick={() => navigate(-1)} />
-				<h1 className={styles.headerTitle}>Settings</h1>
-				<CircleButtonSpacer />
-			</div>
-
+		<SettingsPage title="Settings" className={styles.page}>
 			<SettingsSection title="Preferences">
 				<SettingsLink
 					icon={IoColorPaletteOutline}
@@ -525,6 +505,6 @@ export default function SettingsScreen() {
 				onConfirm={() => setImportCancelled(false)}
 				onClose={() => setImportCancelled(false)}
 			/>
-		</motion.div>
+		</SettingsPage>
 	);
 }

@@ -18,6 +18,7 @@ import {
 	depthOf,
 } from "@app/utils/carouselDepth";
 import { todayStr } from "@app/utils/todayStr";
+import { skipsUnwatched } from "@app/utils/backfillCheck";
 import { requireOnline } from "@app/utils/requireOnline";
 import { epKey } from "./helpers";
 import styles from "./styles/EpisodeDetailModal.module.scss";
@@ -193,19 +194,8 @@ export default function EpisodeDetailModal({
 	const handleMark = (ep: CarouselEpisode) => {
 		// Offline: nothing is marked, the card stays as it is (popup from requireOnline)
 		if (!requireOnline()) return;
-		if (!currentNextEpisode) return markOne(ep);
-		const isAhead =
-			ep.season > currentNextEpisode.season ||
-			(ep.season === currentNextEpisode.season && ep.episode > currentNextEpisode.episode);
-		if (!isAhead) return markOne(ep);
-		const hasGaps = episodes.some((e) => {
-			const between =
-				(e.season > currentNextEpisode.season ||
-					(e.season === currentNextEpisode.season && e.episode >= currentNextEpisode.episode)) &&
-				(e.season < ep.season || (e.season === ep.season && e.episode < ep.episode));
-			return between && (localWatched.get(epKey(e.season, e.episode)) ?? 0) <= runBase;
-		});
-		if (hasGaps) setConfirmTarget({ season: ep.season, episode: ep.episode });
+		if (skipsUnwatched(ep, currentNextEpisode, episodes, localWatched, runBase))
+			setConfirmTarget({ season: ep.season, episode: ep.episode });
 		else markOne(ep);
 	};
 

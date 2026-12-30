@@ -2,8 +2,14 @@ import { Timestamp } from "@react-native-firebase/firestore";
 import { getCachedCatalogShow } from "../../hooks/useWatchlist";
 import { getSeasonDetails } from "../../services";
 import { showDocId } from "../../utils";
-import type { EnrichedTrackingItem } from "../../hooks/useWatchlist";
-import { MediaType, WatchStatus, CatalogShow, TMDBShow } from "../../types";
+import {
+	type EnrichedTrackingItem,
+	MediaType,
+	WatchStatus,
+	CatalogShow,
+	TMDBShow,
+	UpcomingEpisode,
+} from "../../types";
 
 export interface EpInfo {
 	name: string | null;
@@ -99,6 +105,49 @@ export async function fetchFirstEpisodeInfo(
 	}
 
 	return { name: null, airDate: null, runtime: null, catalog: null, tmdbEpisodes: [] };
+}
+
+/** A just added show's episodes from `today` on, for Upcoming and the Calendar: every season of a
+ *  known catalog, else the first season TMDB gave */
+export function upcomingFromEpInfo(
+	item: TMDBShow,
+	epInfo: EpInfo,
+	today: string,
+): UpcomingEpisode[] {
+	const title = item.title || item.name || "";
+	const episodes = epInfo.catalog?.seasons?.length
+		? epInfo.catalog.seasons
+				.filter((s) => s.seasonNumber !== 0)
+				.flatMap((s) =>
+					s.episodes.map((ep) => ({
+						season: s.seasonNumber,
+						episode: ep.episodeNumber,
+						episodeTitle: ep.title || "",
+						airDate: ep.airDate,
+						runtime: ep.runtime ?? null,
+					})),
+				)
+		: epInfo.tmdbEpisodes.map((ep) => ({
+				season: ep.season,
+				episode: ep.episode,
+				episodeTitle: ep.name || title,
+				airDate: ep.airDate,
+				runtime: ep.runtime ?? null,
+			}));
+	return episodes.flatMap((ep) =>
+		ep.airDate && ep.airDate >= today
+			? [
+					{
+						tmdbShowId: item.id,
+						showTitle: title,
+						posterPath: item.poster_path || null,
+						...ep,
+						airDate: ep.airDate,
+						mediaType: MediaType.TV,
+					},
+				]
+			: [],
+	);
 }
 
 export function buildOptimisticItem(

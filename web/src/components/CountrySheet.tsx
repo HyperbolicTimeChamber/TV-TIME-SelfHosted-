@@ -1,5 +1,5 @@
 import { useMemo, useState, type MouseEvent } from "react";
-import { IoChevronBack, IoChevronForward, IoCloseCircle, IoSearch } from "react-icons/io5";
+import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import { useRegionProviders, useStoredRegions } from "@app/hooks/useRegionProviders";
 import { tmdbPosterUri } from "@app/hooks/useTmdbImage";
 import { displayProviders, shortProviderName } from "@app/utils/providerNames";
@@ -8,6 +8,8 @@ import { buildRegionList, regionFlag, regionName, type RegionEntry } from "@app/
 import { COUNTRY_SEARCH_MAX_LENGTH, type MediaType } from "@app/enums";
 import BottomSheet from "./BottomSheet";
 import SkeletonBlock from "./SkeletonBlock";
+import { NothingFound, SheetSearchHeader } from "./SearchSheet";
+import searchSheetStyles from "./styles/SearchSheet.module.scss";
 import styles from "./styles/CountrySheet.module.scss";
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4];
@@ -73,37 +75,22 @@ export default function CountrySheet({
 				/>
 			) : (
 				<>
-					<header className={styles.header}>
-						<h2 className={styles.title}>Other Countries</h2>
-						<label className={styles.search}>
-							<IoSearch size={16} />
-							<input
-								type="search"
-								value={input}
-								onChange={(e) => setInput(e.target.value)}
-								placeholder="Search countries"
-								maxLength={COUNTRY_SEARCH_MAX_LENGTH}
-								aria-label="Search countries"
-								autoComplete="off"
-							/>
-							{input && (
-								<button type="button" onClick={() => setInput("")} aria-label="Clear search">
-									<IoCloseCircle size={18} />
-								</button>
-							)}
-						</label>
-					</header>
-					<div className={`${styles.list} ${list.length === 0 ? styles.listEmpty : ""}`}>
+					<SheetSearchHeader
+						title="Other Countries"
+						value={input}
+						onChange={setInput}
+						placeholder="Search countries"
+						maxLength={COUNTRY_SEARCH_MAX_LENGTH}
+						label="Search countries"
+					/>
+					<div
+						className={`${searchSheetStyles.list} ${styles.list} ${list.length === 0 ? searchSheetStyles.listEmpty : ""}`}
+					>
 						{list.length === 0 ? (
-							// Search's Nothing Found: Zoro climbing out of the sheet's bottom edge
-							<div className={styles.empty}>
-								<p className={styles.emptyTitle}>NOTHING FOUND</p>
-								<p className={styles.emptyHint}>
-									Looked through every country for "{input.trim()}", but found none. Have you lost
-									the way?
-								</p>
-								<img className={styles.emptyArt} src="/no-results.webp" alt="" aria-hidden />
-							</div>
+							<NothingFound>
+								Looked through every country for "{input.trim()}", but found none. Have you lost the
+								way?
+							</NothingFound>
 						) : (
 							list.map((c) => (
 								<button
@@ -147,7 +134,7 @@ function RegionDetail({
 
 	return (
 		<>
-			<header className={styles.header}>
+			<header className={searchSheetStyles.header}>
 				<div className={styles.detailHead}>
 					<button
 						type="button"
@@ -157,13 +144,13 @@ function RegionDetail({
 					>
 						<IoChevronBack size={22} />
 					</button>
-					<h2 className={styles.title}>
+					<h2 className={`${searchSheetStyles.title} ${styles.detailTitle}`}>
 						{regionFlag(region)} {regionName(region)}
 					</h2>
 					{shown.length > 0 && <span className={styles.credit}>via JustWatch</span>}
 				</div>
 			</header>
-			<div className={styles.list}>
+			<div className={`${searchSheetStyles.list} ${styles.list}`}>
 				{isPending ? (
 					<div aria-busy aria-label="Loading where to watch">
 						{SKELETON_ROWS.map((i) => (

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Animated } from "react-native";
+import { View, Text, StyleSheet, Animated } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, themedStyles } from "../theme";
 import { LoadErrorKind, MediaType } from "../enums";
 import type { LoadErrorInfo } from "../utils";
+import { MessageButton, MessageText } from "./MessageScreenParts";
 import NotFoundArt, { useArtHeight } from "./NotFoundArt";
 
 interface Action {
@@ -59,23 +60,9 @@ export default function ErrorState({ info, mediaType, primary, secondary }: Prop
 					</View>
 				)}
 				<Text style={styles.title}>{info.title}</Text>
-				<Text style={styles.message}>{info.message}</Text>
-				<TouchableOpacity
-					style={styles.primaryButton}
-					onPress={primary.onPress}
-					activeOpacity={0.8}
-				>
-					<Text style={styles.primaryText}>{primary.label}</Text>
-				</TouchableOpacity>
-				{secondary && (
-					<TouchableOpacity
-						style={styles.secondaryButton}
-						onPress={secondary.onPress}
-						activeOpacity={0.7}
-					>
-						<Text style={styles.secondaryText}>{secondary.label}</Text>
-					</TouchableOpacity>
-				)}
+				<MessageText>{info.message}</MessageText>
+				<MessageButton {...primary} />
+				{secondary && <MessageButton {...secondary} secondary />}
 				{info.code && !showArt && <Text style={styles.code}>Error {info.code}</Text>}
 			</Animated.View>
 		</View>
@@ -113,39 +100,6 @@ const styles = themedStyles(() => StyleSheet.create({
 		...typography.title,
 		fontSize: 20,
 		textAlign: "center",
-	},
-	message: {
-		...typography.body,
-		color: colors.textSecondary,
-		textAlign: "center",
-		lineHeight: 21,
-		marginTop: spacing.sm,
-		marginBottom: spacing.xl,
-	},
-	primaryButton: {
-		alignSelf: "stretch",
-		backgroundColor: colors.primary,
-		paddingVertical: spacing.md + 2,
-		borderRadius: 12,
-		alignItems: "center",
-	},
-	primaryText: {
-		...typography.subtitle,
-		fontSize: 15,
-		color: colors.onPrimary,
-	},
-	secondaryButton: {
-		alignSelf: "stretch",
-		paddingVertical: spacing.md + 2,
-		borderRadius: 12,
-		alignItems: "center",
-		marginTop: spacing.sm,
-		backgroundColor: colors.surface,
-	},
-	secondaryText: {
-		...typography.subtitle,
-		fontSize: 15,
-		color: colors.text,
 	},
 	code: {
 		...typography.caption,

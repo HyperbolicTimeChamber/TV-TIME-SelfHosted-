@@ -38,7 +38,8 @@ import CustomLists from "./CustomLists";
 import SettingsGear from "./SettingsGear";
 import { styles } from "./styles";
 import { formatCount, formatTime, scaledPhotoURL } from "../../utils";
-import ProfilePhotoViewer, { type ThumbRect } from "./ProfilePhotoViewer";
+import ProfilePhotoViewer from "./ProfilePhotoViewer";
+import type { ScreenRect } from "../../hooks/useZoomFromThumb";
 import { useLocalProfile } from "../../stores/localProfileStore";
 import { profilePhotoUri } from "../../services/profilePhoto";
 import { displayNameOf } from "../../utils/localProfile";
@@ -73,7 +74,7 @@ export default function ProfileScreen() {
 	const wide = useWide();
 	const avatarRef = useRef<View>(null);
 	// Set while the full-screen photo is open: where the avatar sits, for it to grow from
-	const [photoOrigin, setPhotoOrigin] = useState<ThumbRect | null>(null);
+	const [photoOrigin, setPhotoOrigin] = useState<ScreenRect | null>(null);
 	const openPhoto = () =>
 		avatarRef.current?.measureInWindow((x, y, width, height) =>
 			setPhotoOrigin({ x, y, width, height }),

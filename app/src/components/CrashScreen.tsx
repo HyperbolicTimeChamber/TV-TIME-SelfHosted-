@@ -1,7 +1,8 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { colors, spacing, themedStyles, typography } from "../theme";
+import { MessageButton, MessageText } from "./MessageScreenParts";
 import type { CrashCopy } from "../utils/crashCopy";
 
 const ART = require("../../assets/crashed.webp");
@@ -34,15 +35,9 @@ export default function CrashScreen({ copy, onRetry, onHome, reported, compact }
 			<View style={styles.content} accessibilityRole="alert">
 				<Image source={ART} style={[styles.art, { maxWidth }]} contentFit="contain" />
 				<Text style={styles.title}>{copy.title}</Text>
-				<Text style={styles.message}>{copy.message}</Text>
-				<TouchableOpacity style={styles.primaryButton} onPress={onRetry} activeOpacity={0.8}>
-					<Text style={styles.primaryText}>Try Again</Text>
-				</TouchableOpacity>
-				{onHome && (
-					<TouchableOpacity style={styles.secondaryButton} onPress={onHome} activeOpacity={0.7}>
-						<Text style={styles.secondaryText}>Go to Watch List</Text>
-					</TouchableOpacity>
-				)}
+				<MessageText>{copy.message}</MessageText>
+				<MessageButton label="Try Again" onPress={onRetry} />
+				{onHome && <MessageButton label="Go to Watch List" onPress={onHome} secondary />}
 				{reported && <Text style={styles.reported}>Error report sent</Text>}
 			</View>
 		</ScrollView>
@@ -62,31 +57,6 @@ const styles = themedStyles(() =>
 		content: { width: "100%", maxWidth: CONTENT_MAX_WIDTH, alignItems: "center" },
 		art: { width: "100%", aspectRatio: ART_RATIO, marginBottom: spacing.xxl },
 		title: { ...typography.title, fontWeight: "700", textAlign: "center" },
-		message: {
-			...typography.body,
-			color: colors.textSecondary,
-			textAlign: "center",
-			lineHeight: 21,
-			marginTop: spacing.sm,
-			marginBottom: spacing.xl,
-		},
-		primaryButton: {
-			alignSelf: "stretch",
-			backgroundColor: colors.primary,
-			paddingVertical: spacing.md + 2,
-			borderRadius: 12,
-			alignItems: "center",
-		},
-		primaryText: { ...typography.subtitle, fontSize: 15, color: colors.onPrimary },
-		secondaryButton: {
-			alignSelf: "stretch",
-			backgroundColor: colors.surface,
-			paddingVertical: spacing.md + 2,
-			borderRadius: 12,
-			alignItems: "center",
-			marginTop: spacing.sm,
-		},
-		secondaryText: { ...typography.subtitle, fontSize: 15, color: colors.text },
 		reported: { ...typography.caption, color: colors.textMuted, marginTop: spacing.xl },
 	}),
 );

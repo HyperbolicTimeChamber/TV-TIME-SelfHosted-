@@ -27,6 +27,7 @@ import { usePaneWidth, useWide } from "../../hooks/useLayout";
 import { colors, spacing, typography, themedStyles, tint } from "../../theme";
 import { ListGridCard, ListItemPreview, ListRow, ReorderRow } from "./ListItemViews";
 import { useSearchActions } from "../SearchScreen/useSearchActions";
+import { searchModalProps } from "../SearchScreen/searchModalProps";
 import SearchModals from "../SearchScreen/SearchModals";
 import { styles as searchStyles } from "../SearchScreen/styles";
 import { HiCheck } from "../../components/HiIcons";
@@ -413,36 +414,12 @@ export function ListDetailView({
 			/>
 
 			<SearchModals
-				movieModal={actions.movieModal}
-				onMovieModalClose={() => actions.setMovieModal(null)}
-				onMovieAddOnly={actions.handleMovieAddOnly}
-				onMovieAddAndWatch={actions.handleMovieAddAndWatch}
-				removeModal={actions.removeModal}
-				removeError={actions.removeError}
-				watchedBlock={actions.watchedBlock}
-				onGoToShow={(show) => {
-					actions.setWatchedBlock(null);
+				{...searchModalProps(actions, (show) =>
 					openTitle({
 						tmdbId: show.id,
 						mediaType: show.media_type ?? MediaType.TV,
-					} as CustomListItem);
-				}}
-				onWatchedBlockClose={() => actions.setWatchedBlock(null)}
-				removing={actions.removing}
-				onConfirmRemove={actions.handleConfirmRemove}
-				onRemoveModalClose={() => {
-					actions.setRemoveModal(null);
-					actions.setRemoveError(null);
-				}}
-				unreleasedModal={actions.unreleasedModal}
-				onUnreleasedClose={() => actions.setUnreleasedModal(null)}
-				resumeModal={actions.resumeModal}
-				onResumeFromWhere={actions.handleResumeFromWhere}
-				onStartFresh={actions.handleStartFresh}
-				onResumeModalClose={() => actions.setResumeModal(null)}
-				addFailure={actions.addFailure}
-				onRetryAdd={actions.retryAdd}
-				onAddFailureClose={actions.dismissAddFailure}
+					} as CustomListItem),
+				)}
 			/>
 
 			<ListNameModal
@@ -489,56 +466,58 @@ export function ListDetailView({
 	);
 }
 
-const styles = themedStyles(() => StyleSheet.create({
-	container: { flex: 1, backgroundColor: colors.background },
-	topBar: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.md,
-		paddingHorizontal: spacing.lg,
-		paddingBottom: spacing.md,
-		backgroundColor: colors.background,
-	},
-	title: { flex: 1, fontSize: 20, fontWeight: "700", color: colors.text },
-	subBar: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.lg,
-		paddingHorizontal: spacing.lg,
-		paddingBottom: spacing.md,
-	},
-	count: { ...typography.caption },
-	countGrow: { flex: 1 },
-	// Search's grid padding (16) plus its row padding (8) read wider here than on the Search page,
-	// whose list drops the row's: 4 + the row's 8 = the same 12 side margin
-	listArea: { flex: 1 },
-	// Empty cell completing an odd last row (the card is flex: 1)
-	gridSpacer: { flex: 1 },
-	topFade: { position: "absolute", top: 0, left: 0, right: 0, height: FADE_HEIGHT },
-	// Top: the fade's height, so the first card rests clear of it and only fades once scrolled
-	gridContent: {
-		paddingHorizontal: spacing.xs,
-		paddingTop: FADE_HEIGHT,
-		paddingBottom: spacing.xxl * 2,
-	},
-	listContent: {
-		paddingHorizontal: spacing.lg,
-		paddingTop: FADE_HEIGHT,
-		paddingBottom: spacing.xxl * 2,
-	},
-	reorderContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl * 2 },
-	empty: {
-		flex: 1,
-		alignItems: "center",
-		justifyContent: "center",
-		paddingHorizontal: spacing.xxl,
-		paddingBottom: 120,
-		gap: spacing.md,
-	},
-	emptyText: {
-		...typography.body,
-		color: colors.textSecondary,
-		fontStyle: "italic",
-		textAlign: "center",
-	},
-}));
+const styles = themedStyles(() =>
+	StyleSheet.create({
+		container: { flex: 1, backgroundColor: colors.background },
+		topBar: {
+			flexDirection: "row",
+			alignItems: "center",
+			gap: spacing.md,
+			paddingHorizontal: spacing.lg,
+			paddingBottom: spacing.md,
+			backgroundColor: colors.background,
+		},
+		title: { flex: 1, fontSize: 20, fontWeight: "700", color: colors.text },
+		subBar: {
+			flexDirection: "row",
+			alignItems: "center",
+			gap: spacing.lg,
+			paddingHorizontal: spacing.lg,
+			paddingBottom: spacing.md,
+		},
+		count: { ...typography.caption },
+		countGrow: { flex: 1 },
+		// Search's grid padding (16) plus its row padding (8) read wider here than on the Search page,
+		// whose list drops the row's: 4 + the row's 8 = the same 12 side margin
+		listArea: { flex: 1 },
+		// Empty cell completing an odd last row (the card is flex: 1)
+		gridSpacer: { flex: 1 },
+		topFade: { position: "absolute", top: 0, left: 0, right: 0, height: FADE_HEIGHT },
+		// Top: the fade's height, so the first card rests clear of it and only fades once scrolled
+		gridContent: {
+			paddingHorizontal: spacing.xs,
+			paddingTop: FADE_HEIGHT,
+			paddingBottom: spacing.xxl * 2,
+		},
+		listContent: {
+			paddingHorizontal: spacing.lg,
+			paddingTop: FADE_HEIGHT,
+			paddingBottom: spacing.xxl * 2,
+		},
+		reorderContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl * 2 },
+		empty: {
+			flex: 1,
+			alignItems: "center",
+			justifyContent: "center",
+			paddingHorizontal: spacing.xxl,
+			paddingBottom: 120,
+			gap: spacing.md,
+		},
+		emptyText: {
+			...typography.body,
+			color: colors.textSecondary,
+			fontStyle: "italic",
+			textAlign: "center",
+		},
+	}),
+);

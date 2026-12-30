@@ -30,6 +30,7 @@ import SwipeBackPage from "../../components/SwipeBackPage";
 import { Paths, showPath } from "../../routes/paths";
 import { ListGridCard, ListItemPreview, ListRow, ReorderRow } from "./ListItemViews";
 import { useSearchActions } from "@app/screens/SearchScreen/useSearchActions";
+import { searchModalProps } from "@app/screens/SearchScreen/searchModalProps";
 import SearchModals from "../SearchScreen/SearchModals";
 import searchStyles from "../SearchScreen/styles/SearchScreen.module.scss";
 import styles from "./styles/ListDetail.module.scss";
@@ -297,33 +298,9 @@ export default function ListDetailScreen() {
 			/>
 
 			<SearchModals
-				movieModal={actions.movieModal}
-				onMovieModalClose={() => actions.setMovieModal(null)}
-				onMovieAddOnly={actions.handleMovieAddOnly}
-				onMovieAddAndWatch={actions.handleMovieAddAndWatch}
-				removeModal={actions.removeModal}
-				removeError={actions.removeError}
-				watchedBlock={actions.watchedBlock}
-				onGoToShow={(show) => {
-					actions.setWatchedBlock(null);
-					navigate(showPath(show.media_type ?? MediaType.TV, show.id));
-				}}
-				onWatchedBlockClose={() => actions.setWatchedBlock(null)}
-				removing={actions.removing}
-				onConfirmRemove={actions.handleConfirmRemove}
-				onRemoveModalClose={() => {
-					actions.setRemoveModal(null);
-					actions.setRemoveError(null);
-				}}
-				unreleasedModal={actions.unreleasedModal}
-				onUnreleasedClose={() => actions.setUnreleasedModal(null)}
-				resumeModal={actions.resumeModal}
-				onResumeFromWhere={actions.handleResumeFromWhere}
-				onStartFresh={actions.handleStartFresh}
-				onResumeModalClose={() => actions.setResumeModal(null)}
-				addFailure={actions.addFailure}
-				onRetryAdd={actions.retryAdd}
-				onAddFailureClose={actions.dismissAddFailure}
+				{...searchModalProps(actions, (show) =>
+					navigate(showPath(show.media_type ?? MediaType.TV, show.id)),
+				)}
 			/>
 
 			<ListNameModal
@@ -355,8 +332,7 @@ export default function ListDetailScreen() {
 				confirmLabel="Remove"
 				onConfirm={() => {
 					if (!requireOnline()) return;
-					if (removeTarget) removeFromList(
-listId, removeTarget.tmdbId, removeTarget.mediaType);
+					if (removeTarget) removeFromList(listId, removeTarget.tmdbId, removeTarget.mediaType);
 					setRemoveTarget(null);
 				}}
 				onClose={() => setRemoveTarget(null)}

@@ -3,9 +3,8 @@ import { colors, spacing, spinnerShape } from "@app/theme";
 
 export { colors, spacing, spinnerShape };
 
-
 /** Poppins (self-hosted in main.tsx), system fonts while it loads — keep in sync with $font-family */
-export const FONT_FAMILY =
+const FONT_FAMILY =
 	'"Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 /** antd theme following the live palette (light or dark algorithm); call again after a theme change */

@@ -1,22 +1,16 @@
-import { motion } from "motion/react";
 import { IoAdd, IoRemove } from "react-icons/io5";
-import { useNavigate } from "react-router-dom";
 import { PROFILE_LIST_COUNT_MAX, PROFILE_LIST_COUNT_MIN } from "@app/enums";
 import { requireOnline } from "@app/utils/requireOnline";
 import type { ProfilePrefs } from "@app/utils/profilePrefs";
-import { CircleBackButton, CircleButtonSpacer } from "../../components/CircleButton";
 import { useAppDispatch, useAppSelector } from "../../store";
 import { saveProfilePrefs } from "../../store/authSlice";
 import NameSection from "./NameSection";
 import { SettingsSection, SettingsSwitch } from "./SettingsParts";
+import SettingsPage from "./SettingsPage";
 import styles from "./styles/SettingsPlaceholder.module.scss";
-
-/** Swipe right farther than this to go back (as on the app) */
-const SWIPE_BACK_PX = 60;
 
 /** Settings -> Profile (app ProfilePrefsScreen): the name, lists on the profile and the completed rows */
 export default function ProfilePrefsScreen() {
-	const navigate = useNavigate();
 	const dispatch = useAppDispatch();
 	const user = useAppSelector((s) => s.auth.user);
 	const prefs = useAppSelector((s) => s.auth.profilePrefs);
@@ -30,22 +24,7 @@ export default function ProfilePrefsScreen() {
 	};
 
 	return (
-		<motion.div
-			drag="x"
-			dragDirectionLock
-			dragConstraints={{ left: 0, right: 0 }}
-			dragElastic={0.2}
-			className={`${styles.container} touch-pan-y`}
-			onDragEnd={(_, info) => {
-				if (info.offset.x > SWIPE_BACK_PX) navigate(-1);
-			}}
-		>
-			<div className={styles.headerRow}>
-				<CircleBackButton onClick={() => navigate(-1)} />
-				<h1 className={styles.headerTitle}>Profile</h1>
-				<CircleButtonSpacer />
-			</div>
-
+		<SettingsPage title="Profile">
 			<NameSection />
 
 			<SettingsSection title="On your profile">
@@ -85,6 +64,6 @@ export default function ProfilePrefsScreen() {
 					onChange={(showCompleted) => change({ showCompleted })}
 				/>
 			</SettingsSection>
-		</motion.div>
+		</SettingsPage>
 	);
 }

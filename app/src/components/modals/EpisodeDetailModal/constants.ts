@@ -21,6 +21,4 @@ export function formatDate(dateStr: string): string {
 	return `${Number.parseInt(d, 10)} ${MONTHS[Number.parseInt(m, 10) - 1]} ${y}`;
 }
 
-export function epKey(s: number, e: number): string {
-	return `S${String(s).padStart(2, "0")}E${String(e).padStart(2, "0")}`;
-}
+export { cardEpisodeKey as epKey } from "../../../utils/backfillCheck";

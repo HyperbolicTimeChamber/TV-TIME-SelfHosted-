@@ -26,6 +26,7 @@ import { Paths, showPath, SEARCH_TYPE_PARAM } from "../../routes/paths";
 import AddToListSheet from "../../components/AddToListSheet";
 import SearchCard from "./SearchCard";
 import { mediaTypeOf } from "./mediaTypeOf";
+import { searchModalProps } from "@app/screens/SearchScreen/searchModalProps";
 import SearchModals from "./SearchModals";
 import styles from "./styles/SearchScreen.module.scss";
 import { cssVars, px } from "../../utils/cssVars";
@@ -265,35 +266,7 @@ export default function SearchScreen() {
 			{signedIn && <AddToListSheet entry={listEntry} onClose={() => setListTarget(null)} />}
 
 			{signedIn && (
-				<SearchModals
-					movieModal={actions.movieModal}
-					onMovieModalClose={() => actions.setMovieModal(null)}
-					onMovieAddOnly={actions.handleMovieAddOnly}
-					onMovieAddAndWatch={actions.handleMovieAddAndWatch}
-					removeModal={actions.removeModal}
-					removeError={actions.removeError}
-					watchedBlock={actions.watchedBlock}
-					onGoToShow={(item) => {
-						actions.setWatchedBlock(null);
-						handlePress(item);
-					}}
-					onWatchedBlockClose={() => actions.setWatchedBlock(null)}
-					removing={actions.removing}
-					onConfirmRemove={actions.handleConfirmRemove}
-					onRemoveModalClose={() => {
-						actions.setRemoveModal(null);
-						actions.setRemoveError(null);
-					}}
-					unreleasedModal={actions.unreleasedModal}
-					onUnreleasedClose={() => actions.setUnreleasedModal(null)}
-					resumeModal={actions.resumeModal}
-					onResumeFromWhere={actions.handleResumeFromWhere}
-					onStartFresh={actions.handleStartFresh}
-					onResumeModalClose={() => actions.setResumeModal(null)}
-					addFailure={actions.addFailure}
-					onRetryAdd={actions.retryAdd}
-					onAddFailureClose={actions.dismissAddFailure}
-				/>
+				<SearchModals {...searchModalProps(actions, handlePress)} />
 			)}
 		</div>
 	);

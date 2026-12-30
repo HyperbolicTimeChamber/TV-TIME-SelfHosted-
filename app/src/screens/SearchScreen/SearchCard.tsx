@@ -8,6 +8,7 @@ import { TMDBShow, MediaType } from "../../types";
 import { CustomListView } from "../../enums";
 import PosterImage from "../../components/PosterImage";
 import { tmdbBlurredBackdropUri } from "../../hooks/useTmdbImage";
+import { searchMediaType } from "../../utils";
 import { styles } from "./styles";
 import { HiCheck } from "../../components/HiIcons";
 
@@ -63,9 +64,7 @@ function SearchCard({
 }: Readonly<Props>) {
 	const title = item.name || item.title || "";
 	const year = (item.first_air_date || item.release_date || "").substring(0, 4);
-	const mediaType: MediaType =
-		item.media_type ||
-		(item.first_air_date || (item.name && !item.title) ? MediaType.TV : MediaType.MOVIE);
+	const mediaType = searchMediaType(item);
 	const isList = layout === CustomListView.LIST;
 
 	const watchlistBadge = onAdd && onRemove && (

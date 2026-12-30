@@ -33,6 +33,7 @@ import SearchCard from "./SearchCard";
 import SearchSkeleton from "./SearchSkeleton";
 import ErrorState from "../../components/ErrorState";
 import { describeSearchError } from "../../utils";
+import { searchModalProps } from "./searchModalProps";
 import SearchModals from "./SearchModals";
 import { CLEAR_ICON_SIZE, ROW_HEIGHT, styles } from "./styles";
 import { IoIosCloseCircle } from "../../components/HiIcons";
@@ -199,33 +200,8 @@ export default function SearchScreen() {
 		navigation.push(Route.SEARCH_INPUT, { currentQuery: undefined });
 	}, [navigation]);
 
-	const {
-		trackedIds,
-		addingIds,
-		movieModal,
-		setMovieModal,
-		removeModal,
-		setRemoveModal,
-		watchedBlock,
-		setWatchedBlock,
-		removing,
-		removeError,
-		setRemoveError,
-		unreleasedModal,
-		setUnreleasedModal,
-		resumeModal,
-		handleAddToWatchlist,
-		addFailure,
-		retryAdd,
-		dismissAddFailure,
-		handleRemoveFromWatchlist,
-		handleConfirmRemove,
-		handleMovieAddOnly,
-		handleMovieAddAndWatch,
-		handleResumeFromWhere,
-		handleStartFresh,
-		setResumeModal,
-	} = useSearchActions();
+	const actions = useSearchActions();
+	const { trackedIds, addingIds, handleAddToWatchlist, handleRemoveFromWatchlist } = actions;
 
 	const {
 		data: searchData,
@@ -297,9 +273,7 @@ export default function SearchScreen() {
 
 	const handlePress = useCallback(
 		(item: TMDBShow) => {
-			const mediaType: MediaType =
-				item.media_type ||
-				(item.first_air_date || (item.name && !item.title) ? MediaType.TV : MediaType.MOVIE);
+			const mediaType = searchMediaType(item);
 			navigation.navigate(Route.SHOW_DETAIL, { tmdbId: item.id, mediaType });
 		},
 		[navigation],
@@ -475,35 +449,7 @@ export default function SearchScreen() {
 
 			<AddToListSheet entry={listEntry} onClose={() => setListTarget(null)} />
 
-			<SearchModals
-				movieModal={movieModal}
-				onMovieModalClose={() => setMovieModal(null)}
-				onMovieAddOnly={handleMovieAddOnly}
-				onMovieAddAndWatch={handleMovieAddAndWatch}
-				removeModal={removeModal}
-				removeError={removeError}
-				watchedBlock={watchedBlock}
-				onGoToShow={(item) => {
-					setWatchedBlock(null);
-					handlePress(item);
-				}}
-				onWatchedBlockClose={() => setWatchedBlock(null)}
-				removing={removing}
-				onConfirmRemove={handleConfirmRemove}
-				onRemoveModalClose={() => {
-					setRemoveModal(null);
-					setRemoveError(null);
-				}}
-				unreleasedModal={unreleasedModal}
-				onUnreleasedClose={() => setUnreleasedModal(null)}
-				resumeModal={resumeModal}
-				onResumeFromWhere={handleResumeFromWhere}
-				onStartFresh={handleStartFresh}
-				onResumeModalClose={() => setResumeModal(null)}
-				addFailure={addFailure}
-				onRetryAdd={retryAdd}
-				onAddFailureClose={dismissAddFailure}
-			/>
+			<SearchModals {...searchModalProps(actions, handlePress)} />
 		</>
 	);
 

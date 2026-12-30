@@ -22,7 +22,7 @@ export {
 	removeWatchedEpisodeCache,
 	setWatchedEpisodeCountsCache,
 } from "./useWatchedEpisodes";
-export { useWatchedMovies, insertWatchedMovieCache, WATCHED_MOVIES_PAGE_SIZE } from "./useWatchedMovies";
+export { useWatchedMovies, insertWatchedMovieCache, setWatchedMovieCount, WATCHED_MOVIES_PAGE_SIZE } from "./useWatchedMovies";
 export type { EnrichedTrackingItem } from "./useWatchlist";
 export {
 	useWatchlist,

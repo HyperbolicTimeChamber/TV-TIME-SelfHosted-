@@ -27,6 +27,7 @@ import ShowDrawer, {
 	type ShowDrawerData,
 } from "../../components/ShowDrawer";
 import { colors, spacing, typography, themedStyles } from "../../theme";
+import { showFromListItem } from "../../utils/customLists";
 import { deriveHistoryCard, deriveListTags, formatRuntime, todayStr } from "../../utils";
 import ListCardTags from "./ListCardTags";
 import SearchCard from "../SearchScreen/SearchCard";
@@ -133,19 +134,7 @@ export function ListRow({
 		: { label: "EPISODES", value: info?.totalEpisodes ? String(info.totalEpisodes) : null };
 	// What the shared add flow takes (Search's): a movie's release date decides whether it is
 	// added as unreleased, so the button waits for it
-	const addShow = (): TMDBShow => ({
-		id: item.tmdbId,
-		media_type: item.mediaType,
-		...(isMovie ? { title: item.title } : { name: item.title }),
-		poster_path: item.posterPath ?? info?.posterPath ?? null,
-		backdrop_path: info?.backdropPath ?? null,
-		overview: "",
-		vote_average: 0,
-		genre_ids: [],
-		...(isMovie
-			? { release_date: info?.releaseDate ?? undefined }
-			: { first_air_date: info?.releaseDate ?? undefined }),
-	});
+	const addShow = () => showFromListItem(item, info);
 	// Tags: Watch History's, from the title's own tracking doc (none → no tags)
 	const { tags, entry } = useListTags(item.tmdbId, item.mediaType);
 	// Paused: Resume (blue) in place of the Watchlist tag
@@ -338,25 +327,9 @@ export function ListGridCard({
 	onRemove: (show: TMDBShow) => void;
 }>) {
 	const { data: info } = useTitleInfo(item.tmdbId, item.mediaType);
-	const isMovie = item.mediaType === MediaType.MOVIE;
 	// The same state pills as a list card, one per row over the poster's top-left
 	const { tags } = useListTags(item.tmdbId, item.mediaType);
-	const show = useMemo(
-		(): TMDBShow => ({
-			id: item.tmdbId,
-			media_type: item.mediaType,
-			...(isMovie ? { title: item.title } : { name: item.title }),
-			poster_path: item.posterPath ?? info?.posterPath ?? null,
-			backdrop_path: info?.backdropPath ?? null,
-			overview: "",
-			vote_average: 0,
-			genre_ids: [],
-			...(isMovie
-				? { release_date: info?.releaseDate ?? undefined }
-				: { first_air_date: info?.releaseDate ?? undefined }),
-		}),
-		[item, isMovie, info],
-	);
+	const show = useMemo(() => showFromListItem(item, info), [item, info]);
 	return (
 		<SearchCard
 			item={show}

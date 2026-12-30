@@ -5,7 +5,7 @@ import { useUpcomingEpisodes, loadSeasonEpisodes } from "../../../hooks";
 import { getCachedCatalogShow } from "../../../hooks/useWatchlist";
 import { getCatalogShow, getShowDetails } from "../../../services";
 import type { CalendarEpisode } from "../../useCalendarScreen";
-import { UpcomingEpisode, MediaType, ShowDrawerData, CarouselEpisode } from "../../../types";
+import { UpcomingEpisode, MediaType, ShowDrawerData, CarouselEpisode, EpisodeCardData } from "../../../types";
 import { todayStr } from "../../../utils";
 import { sortByAirTime } from "../../../utils/airTime";
 import { uniqueRows } from "../../../utils/uniqueRows";
@@ -31,16 +31,7 @@ export function useUpcomingScreen(handleNavigateToShow: (tmdbShowId: number) => 
 
 	// Episode detail modal
 	const [epModalVisible, setEpModalVisible] = useState(false);
-	const [epModalData, setEpModalData] = useState<{
-		tmdbId: number;
-		showTitle: string;
-		showPosterPath: string | null;
-		showBackdropPath: string | null;
-		episodes: CarouselEpisode[];
-		initialIndex: number;
-		watchedKeys: Map<string, number>;
-		currentNextEpisode: null;
-	} | null>(null);
+	const [epModalData, setEpModalData] = useState<EpisodeCardData | null>(null);
 	// Aired episode: opened with its real watched state and buttons (TrackedEpisodeInfo, as the
 	// Calendar's). Unaired, or not loadable for marking: the read-only card above
 	const [trackedInfo, setTrackedInfo] = useState<CalendarEpisode | null>(null);

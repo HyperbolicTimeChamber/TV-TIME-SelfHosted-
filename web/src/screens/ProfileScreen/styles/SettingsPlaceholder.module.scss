@@ -1,8 +1,8 @@
 @use "../../../theme/tokens" as *;
 
-/* Appearance + Notifications placeholders (app AppearanceScreen / NotificationsScreen) */
+/* Every settings page's box and header (SettingsPage), and the rows the sub-pages share */
 .container {
-	min-height: 100dvh;
+	min-height: var(--page-h, 100dvh);
 	padding-top: env(safe-area-inset-top);
 	max-width: 640px;
 	margin: 0 auto;

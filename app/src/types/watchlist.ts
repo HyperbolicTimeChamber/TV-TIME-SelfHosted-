@@ -1,5 +1,11 @@
-import { EnrichedTrackingItem } from "../hooks";
-import { WatchedEpisode, WatchedMovie } from "./user";
+import type { CatalogShow } from "./catalog";
+import type { TrackingItem, WatchedEpisode, WatchedMovie } from "./user";
+export interface EnrichedTrackingItem extends TrackingItem {
+	title: string;
+	posterPath: string | null;
+	totalEpisodes: number;
+	catalogShow: CatalogShow | null;
+}
 
 export type WatchlistListItem =
 	| { type: "sectionHeader"; title: string }

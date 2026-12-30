@@ -111,6 +111,20 @@ export default function ActionPills(p: Props) {
 		</CircleButton>
 	);
 
+	const markWatched = (
+		<button
+			className={`${styles.pill} ${styles.pillWatched}`}
+			onClick={p.onMarkMovieWatched}
+			disabled={p.adding}
+		>
+			{p.adding ? (
+				<Spin size="small" />
+			) : (
+				<FitLabel labels={MARK_WATCHED_LABELS} icon={<HiCheck size={TICK_PX} />} />
+			)}
+		</button>
+	);
+
 	if (!p.watchlistItem) {
 		return (
 			<div className={styles.pillRow}>
@@ -121,19 +135,7 @@ export default function ActionPills(p: Props) {
 				>
 					{p.adding ? <Spin size="small" /> : <FitLabel labels={ADD_TO_WATCHLIST_LABELS} />}
 				</button>
-				{isMovie && (
-					<button
-						className={`${styles.pill} ${styles.pillWatched}`}
-						onClick={p.onMarkMovieWatched}
-						disabled={p.adding}
-					>
-						{p.adding ? (
-							<Spin size="small" />
-						) : (
-							<FitLabel labels={MARK_WATCHED_LABELS} icon={<HiCheck size={TICK_PX} />} />
-						)}
-					</button>
-				)}
+				{isMovie && markWatched}
 				{listButton}
 			</div>
 		);
@@ -146,19 +148,7 @@ export default function ActionPills(p: Props) {
 
 	return (
 		<div className={styles.pillRow}>
-			{isMovie && status !== WatchStatus.COMPLETED && (
-				<button
-					className={`${styles.pill} ${styles.pillWatched}`}
-					onClick={p.onMarkMovieWatched}
-					disabled={p.adding}
-				>
-					{p.adding ? (
-						<Spin size="small" />
-					) : (
-						<FitLabel labels={MARK_WATCHED_LABELS} icon={<HiCheck size={TICK_PX} />} />
-					)}
-				</button>
-			)}
+			{isMovie && !completed && markWatched}
 			{showResume && (
 				<button className={`${styles.pill} ${styles.pillAccent}`} onClick={p.onResumeOrRewatch}>
 					{status === WatchStatus.PAUSED ? (

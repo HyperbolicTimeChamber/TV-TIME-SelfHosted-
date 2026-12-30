@@ -362,50 +362,30 @@ export default function ShowDetailScreen() {
 						<View style={styles.content}>
 							<View style={styles.statsBar}>
 								{mediaType === MediaType.MOVIE && show.runtime ? (
-									<>
-										<View style={styles.statItem}>
-											<Text style={styles.statValue}>
-												{Math.floor(show.runtime / 60)}h {show.runtime % 60}m
-											</Text>
-											<Text style={styles.statLabel}>RUNTIME</Text>
-										</View>
-										<View style={styles.statDivider} />
-									</>
+									<Stat
+										first
+										value={`${Math.floor(show.runtime / 60)}h ${show.runtime % 60}m`}
+										label="RUNTIME"
+									/>
 								) : null}
-								<View style={styles.statItem}>
-									<Text style={styles.statValue}>{year || "—"}</Text>
-									<Text style={styles.statLabel}>
-										{mediaType === MediaType.MOVIE ? releaseStatLabel(show.release_date) : "YEAR"}
-									</Text>
-								</View>
+								<Stat
+									first={mediaType !== MediaType.MOVIE || !show.runtime}
+									value={year || "—"}
+									label={
+										mediaType === MediaType.MOVIE ? releaseStatLabel(show.release_date) : "YEAR"
+									}
+								/>
 								{mediaType === MediaType.TV && show.number_of_seasons ? (
-									<>
-										<View style={styles.statDivider} />
-										<View style={styles.statItem}>
-											<Text style={styles.statValue}>{show.number_of_seasons}</Text>
-											<Text style={styles.statLabel}>
-												{show.number_of_seasons > 1 ? "SEASONS" : "SEASON"}
-											</Text>
-										</View>
-									</>
+									<Stat
+										value={show.number_of_seasons}
+										label={show.number_of_seasons > 1 ? "SEASONS" : "SEASON"}
+									/>
 								) : null}
 								{mediaType === MediaType.TV && show.number_of_episodes ? (
-									<>
-										<View style={styles.statDivider} />
-										<View style={styles.statItem}>
-											<Text style={styles.statValue}>{show.number_of_episodes}</Text>
-											<Text style={styles.statLabel}>EPISODES</Text>
-										</View>
-									</>
+									<Stat value={show.number_of_episodes} label="EPISODES" />
 								) : null}
 								{show.vote_average ? (
-									<>
-										<View style={styles.statDivider} />
-										<View style={styles.statItem}>
-											<Text style={styles.statValue}>{show.vote_average.toFixed(1)}</Text>
-											<Text style={styles.statLabel}>RATING</Text>
-										</View>
-									</>
+									<Stat value={show.vote_average.toFixed(1)} label="RATING" />
 								) : null}
 							</View>
 							<Text style={styles.overview}>{show.overview}</Text>
@@ -594,6 +574,23 @@ export default function ShowDetailScreen() {
 				onClose={() => setMovieSheetVisible(false)}
 			/>
 		</SwipeBackView>
+	);
+}
+
+/** One number of the info page's stats row; a line before all but the first */
+function Stat({
+	value,
+	label,
+	first = false,
+}: Readonly<{ value: string | number; label: string; first?: boolean }>) {
+	return (
+		<>
+			{!first && <View style={styles.statDivider} />}
+			<View style={styles.statItem}>
+				<Text style={styles.statValue}>{value}</Text>
+				<Text style={styles.statLabel}>{label}</Text>
+			</View>
+		</>
 	);
 }
 

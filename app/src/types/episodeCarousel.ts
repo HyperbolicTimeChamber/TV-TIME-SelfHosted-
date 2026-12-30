@@ -12,8 +12,8 @@ export interface EnrichedEpisode extends CarouselEpisode {
 	loaded?: boolean;
 }
 
-export interface EpisodeDetailModalProps {
-	visible: boolean;
+/** The show and episodes an episode card is opened with */
+export interface EpisodeCardData {
 	tmdbId: number;
 	showTitle: string;
 	showPosterPath: string | null;
@@ -22,6 +22,10 @@ export interface EpisodeDetailModalProps {
 	initialIndex: number;
 	watchedKeys: Map<string, number>;
 	currentNextEpisode: { season: number; episode: number } | null;
+}
+
+export interface EpisodeDetailModalProps extends EpisodeCardData {
+	visible: boolean;
 	/** Rewatch run number while rewatching (0/undefined = first watch). An episode counts
 	 *  as watched in this run only once its watch count exceeds it. */
 	rewatchCount?: number;

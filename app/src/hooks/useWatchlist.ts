@@ -30,6 +30,7 @@ import {
 	QueryKey,
 	type TitleExtras,
 	type TMDBEpisode,
+	type EnrichedTrackingItem,
 } from "../types";
 import { EpisodeType, RefreshReason } from "../enums";
 import {
@@ -50,12 +51,7 @@ import {
 import { catalogChanges, type SavedCatalog } from "../utils/catalogPersist";
 import { requestAiringReplan } from "../utils/airingReplanSignal";
 
-export interface EnrichedTrackingItem extends TrackingItem {
-	title: string;
-	posterPath: string | null;
-	totalEpisodes: number;
-	catalogShow: CatalogShow | null;
-}
+export type { EnrichedTrackingItem } from "../types/watchlist";
 
 // Android reads a stored value through a 2MB window (UTF-16, so ~1M chars): the whole catalog as
 // one value (~2M chars) failed to load on every start ("Row too big to fit into CursorWindow"), so

@@ -16,6 +16,7 @@ import { useSwipeDownClose } from "./useSwipeDownClose";
 import { markWatchedLabel } from "../../../utils/format";
 import { todayStr } from "../../../utils/todayStr";
 import { carouselRunBase } from "../../../utils/trackingAdvance";
+import { skipsUnwatched } from "../../../utils/backfillCheck";
 import { requireOnline } from "../../../utils/requireOnline";
 import type {
 	CarouselEpisode,
@@ -203,50 +204,17 @@ export default function EpisodeDetailModal({
 		(ep: CarouselEpisode) => {
 			// Offline: nothing is marked, the card stays as it is (popup from requireOnline)
 			if (!requireOnline()) return;
-			const key = epKey(ep.season, ep.episode);
-			if (!currentNextEpisode) {
-				setMarkingKey(key);
-				onMarkWatched(tmdbId, ep.season, ep.episode, ep.runtime).finally(() => {
-					setLocalWatched((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1));
-					setMarkingKey(null);
-				});
+			if (skipsUnwatched(ep, currentNextEpisode, episodes, localWatched, runBase)) {
+				setConfirmTarget({ season: ep.season, episode: ep.episode });
+				setConfirmVisible(true);
 				return;
 			}
-
-			const isAhead =
-				ep.season > currentNextEpisode.season ||
-				(ep.season === currentNextEpisode.season && ep.episode > currentNextEpisode.episode);
-			const isNext =
-				ep.season === currentNextEpisode.season && ep.episode === currentNextEpisode.episode;
-
-			if (isNext || !isAhead) {
-				setMarkingKey(key);
-				onMarkWatched(tmdbId, ep.season, ep.episode, ep.runtime).finally(() => {
-					setLocalWatched((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1));
-					setMarkingKey(null);
-				});
-			} else {
-				const hasGaps = episodes.some((e) => {
-					const eKey = epKey(e.season, e.episode);
-					const isBetween =
-						(e.season > currentNextEpisode.season ||
-							(e.season === currentNextEpisode.season &&
-								e.episode >= currentNextEpisode.episode)) &&
-						(e.season < ep.season || (e.season === ep.season && e.episode < ep.episode));
-					return isBetween && (localWatched.get(eKey) ?? 0) <= runBase;
-				});
-
-				if (hasGaps) {
-					setConfirmTarget({ season: ep.season, episode: ep.episode });
-					setConfirmVisible(true);
-				} else {
-					setMarkingKey(key);
-					onMarkWatched(tmdbId, ep.season, ep.episode, ep.runtime).finally(() => {
-						setLocalWatched((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1));
-						setMarkingKey(null);
-					});
-				}
-			}
+			const key = epKey(ep.season, ep.episode);
+			setMarkingKey(key);
+			onMarkWatched(tmdbId, ep.season, ep.episode, ep.runtime).finally(() => {
+				setLocalWatched((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1));
+				setMarkingKey(null);
+			});
 		},
 		[currentNextEpisode, episodes, localWatched, runBase, tmdbId, onMarkWatched],
 	);
