@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "antd";
 import { useNavigate } from "react-router-dom";
-import { Paths } from "../../routes/paths";
+import { END_OF_LIST_TEXT, MediaFilter } from "@app/enums";
+import { Paths, SEARCH_TYPE_PARAM } from "../../routes/paths";
 import styles from "./styles/HomeScreen.module.scss";
 
 /** TV-headed host art for the Home tabs' empty states */
@@ -22,10 +23,15 @@ interface Props {
 	compact?: boolean;
 	/** Regular bold title instead of the pixel font (art that isn't a TV / glitch look) */
 	plainTitle?: boolean;
+	buttonLabel?: string;
+	/** Search opens on this type's tab */
+	searchType?: MediaFilter;
+	/** One type's view with nothing up next: a way back to All under the button */
+	onShowAll?: () => void;
 }
 
 /** Width of the widest rendered line in these elements (a wrapped line's box is wider than its text) */
-function useWidestLine(refs: Array<React.RefObject<HTMLElement | null>>) {
+function useWidestLine(refs: Array<React.RefObject<HTMLElement | null>>, text: string) {
 	const [width, setWidth] = useState(0);
 	useLayoutEffect(() => {
 		const measure = () => {
@@ -45,8 +51,8 @@ function useWidestLine(refs: Array<React.RefObject<HTMLElement | null>>) {
 		const observer = new ResizeObserver(measure);
 		for (const ref of refs) if (ref.current) observer.observe(ref.current);
 		return () => observer.disconnect();
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- refs; measured again when the words change
+	}, [text]);
 	return width;
 }
 
@@ -59,11 +65,18 @@ export default function HomeEmpty({
 	framed = false,
 	compact = false,
 	plainTitle = false,
+	buttonLabel = END_OF_LIST_TEXT[MediaFilter.ALL].button,
+	searchType = MediaFilter.ALL,
+	onShowAll,
 }: Props) {
 	const navigate = useNavigate();
 	const subtitleRef = useRef<HTMLParagraphElement>(null);
 	const taglineRef = useRef<HTMLParagraphElement>(null);
-	const textW = useWidestLine([subtitleRef, taglineRef]);
+	const textW = useWidestLine([subtitleRef, taglineRef], subtitle + tagline);
+	const search =
+		searchType === MediaFilter.ALL
+			? Paths.SEARCH
+			: `${Paths.SEARCH}?${SEARCH_TYPE_PARAM}=${searchType}`;
 	return (
 		<div className={`${styles.center} ${styles.welcome}`}>
 			{/* Edge to edge on phones; inside the streaming-overlay frame from tablet width up */}
@@ -96,10 +109,15 @@ export default function HomeEmpty({
 					block
 					className="self-center"
 					style={textW ? { width: textW } : undefined}
-					onClick={() => navigate(Paths.SEARCH)}
+					onClick={() => navigate(search)}
 				>
-					+ Add Shows & Movies
+					{buttonLabel}
 				</Button>
+				{onShowAll && (
+					<Button type="text" className="self-center mt-2" onClick={onShowAll}>
+						<span className={styles.showAll}>Show All</span>
+					</Button>
+				)}
 			</div>
 		</div>
 	);
