@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.ServiceCompat
 import java.io.File
 import java.net.HttpURLConnection
@@ -15,7 +16,7 @@ import kotlin.concurrent.thread
 /**
  * The notification's Install: downloads the APK to the app cache as a foreground service (Android
  * keeps it alive with the app closed), its card showing the progress, then the "downloaded" card
- * opens the installer. Cancel stops it and removes the card
+ * opens the installer. Failed: a card that says so, with Try Again. Cancel stops it and removes the card
  */
 class UpdateDownloadService : Service() {
   companion object {
@@ -27,6 +28,9 @@ class UpdateDownloadService : Service() {
     const val EXTRA_NOTES = "notes"
     /** Progress repaints at most this often (the notification can't redraw faster) */
     private const val PROGRESS_INTERVAL_MS = 500L
+    private const val TAG = "UpdateDownload"
+    /** The file is gone: CI deletes a version's older builds once a newer one is out */
+    private val GONE = setOf(HttpURLConnection.HTTP_NOT_FOUND, HttpURLConnection.HTTP_GONE)
 
     /** The app's update drawer, while it's open: progress / done / failed / cancelled (module events) */
     @Volatile var listener: ((event: String, data: Map<String, Any?>) -> Unit)? = null
@@ -47,6 +51,9 @@ class UpdateDownloadService : Service() {
    * download still winding down, start nothing and leave its card on "Starting…" for good
    */
   private class Job
+
+  private class HttpError(val code: Int) : Exception("HTTP $code")
+
   @Volatile private var current: Job? = null
   /** Release notes, for the expanded "downloaded" card */
   private var notes = ""
@@ -119,7 +126,7 @@ class UpdateDownloadService : Service() {
         connectTimeout = 15_000
         readTimeout = 30_000
       }
-      if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
+      if (connection.responseCode !in 200..299) throw HttpError(connection.responseCode)
       val length = connection.contentLengthLong
       val total = length.takeIf { it > 0 } ?: expectedSize
       var written = 0L
@@ -149,15 +156,16 @@ class UpdateDownloadService : Service() {
         target.delete()
         if (!partial.renameTo(target)) throw IllegalStateException("Couldn't save the download")
         end()
-        finish(removeCard = true)
         // The APK is in: a card that can't be shown must not keep the drawer from installing it
-        runCatching { UpdateNotifications.showDownloaded(this, version, notes) }
+        replaceCard { UpdateNotifications.showDownloaded(this, version, notes) }
       }
       if (done) emit("done", mapOf("uri" to android.net.Uri.fromFile(target).toString()))
-    } catch (_: Exception) {
+    } catch (e: Exception) {
       val failed = ifCurrent(job) {
+        Log.w(TAG, "Update $version didn't download", e)
         end()
-        finish(removeCard = true)
+        val gone = e is HttpError && e.code in GONE
+        replaceCard { UpdateNotifications.showFailed(this, version, notes, url, expectedSize, gone) }
       }
       if (failed) emit("failed")
     } finally {
@@ -168,6 +176,15 @@ class UpdateDownloadService : Service() {
   private fun end() {
     current = null
     downloading = false
+  }
+
+  /**
+   * The next card takes the progress card's place. Detached, not removed: Android removes it a moment later, by its
+   * id, and could take the new card with it
+   */
+  private fun replaceCard(show: () -> Unit) {
+    finish(removeCard = false)
+    if (runCatching(show).isFailure) UpdateNotifications.cancel(this)
   }
 
   private fun finish(removeCard: Boolean) {
