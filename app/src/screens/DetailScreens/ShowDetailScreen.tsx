@@ -129,7 +129,8 @@ export default function ShowDetailScreen() {
 	// The directors' photos for the credits (every extras section reads the same query)
 	const { data: extras, isPending: extrasPending } = useTitleExtras(tmdbId, mediaType);
 	const extrasSlow = useSlowPending(extrasPending && tmdbId > 0);
-	const [trailerPlaying, setTrailerPlaying] = useState(false);
+	// Dragging the trailer's seek bar isn't a swipe back
+	const seekTouch = useSharedValue(false);
 	const insets = useSafeAreaInsets();
 	const wide = useWide();
 	// "Add to List" button (next to Share): blue once the title is in any list
@@ -305,8 +306,7 @@ export default function ShowDetailScreen() {
 		<SwipeBackView
 			onBack={handleBack}
 			{...swipeBack}
-			// Dragging the trailer's seek bar isn't a swipe back
-			disabled={trailerPlaying}
+			touchTaken={seekTouch}
 			style={styles.container}
 		>
 			{/* The poster runs under the status bar: light icons on it, whatever the theme */}
@@ -398,7 +398,7 @@ export default function ShowDetailScreen() {
 								tmdbId={tmdbId}
 								mediaType={mediaType}
 								title={title ?? ""}
-								onPlayingChange={setTrailerPlaying}
+								seekTouch={seekTouch}
 							/>
 
 							{mediaType === MediaType.MOVIE && (
