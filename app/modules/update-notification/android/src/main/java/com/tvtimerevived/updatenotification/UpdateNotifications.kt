@@ -19,6 +19,7 @@ import java.io.File
  *  - progress (the service's foreground card): dark, white text, red bar, red Cancel; expanded,
  *    the drawer's dial spins beside the numbers
  *  - downloaded: "Tap to install" + a red Install button, straight to Android's installer
+ *  - failed: Try Again, or Open when that build was replaced by a newer one
  */
 object UpdateNotifications {
   const val CHANNEL_ID = "app-updates"
@@ -65,6 +66,14 @@ object UpdateNotifications {
     }
   }
 
+  private fun downloadIntent(context: Context, version: String, notes: String, apkUrl: String, size: Long) =
+    serviceIntent(context, UpdateDownloadService.ACTION_DOWNLOAD) {
+      putExtra(UpdateDownloadService.EXTRA_URL, apkUrl)
+      putExtra(UpdateDownloadService.EXTRA_VERSION, version)
+      putExtra(UpdateDownloadService.EXTRA_SIZE, size)
+      putExtra(UpdateDownloadService.EXTRA_NOTES, notes)
+    }
+
   private fun card(context: Context, layout: Int, title: String, body: String, action: String, onAction: PendingIntent?, size: String = "") =
     RemoteViews(context.packageName, layout).apply {
       setTextViewText(R.id.update_title, title)
@@ -94,12 +103,7 @@ object UpdateNotifications {
     ensureChannel(context)
     val title = "Version $version is ready"
     val body = notes.lineSequence().firstOrNull { it.isNotBlank() } ?: "Tap Upgrade to download the update."
-    val install = serviceIntent(context, UpdateDownloadService.ACTION_DOWNLOAD) {
-      putExtra(UpdateDownloadService.EXTRA_URL, apkUrl)
-      putExtra(UpdateDownloadService.EXTRA_VERSION, version)
-      putExtra(UpdateDownloadService.EXTRA_SIZE, size)
-      putExtra(UpdateDownloadService.EXTRA_NOTES, notes)
-    }
+    val install = downloadIntent(context, version, notes, apkUrl, size)
     val builder = NotificationCompat.Builder(context, CHANNEL_ID)
       .setSmallIcon(smallIcon(context))
       .setColor(BRAND_RED)
@@ -171,6 +175,29 @@ object UpdateNotifications {
       .setCustomBigContentView(card(context, R.layout.update_card_big, title, notes.trim(), "Install", install))
       .setContentIntent(install)
       .addExtras(android.os.Bundle().apply { putLong(EXTRA_DOWNLOADED_BUILD, downloadedBuild) })
+      .setAutoCancel(true)
+    notify(context, builder)
+  }
+
+  /**
+   * The download failed: the progress card used to just vanish. `gone`: the file isn't there any more, as a newer
+   * build replaced it. Trying again can't work, but the app offers the newer one as it opens
+   */
+  fun showFailed(context: Context, version: String, notes: String, apkUrl: String, size: Long, gone: Boolean) {
+    ensureChannel(context)
+    val title = if (gone) "A newer update is out" else "Version $version didn't download"
+    val body = if (gone) "Open Watchloom to get it." else "Check your connection and try again."
+    val action = if (gone) "Open" else "Try Again"
+    val onAction = if (gone) openApp(context) else downloadIntent(context, version, notes, apkUrl, size)
+    val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+      .setSmallIcon(smallIcon(context))
+      .setColor(BRAND_RED)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+      .setCustomContentView(card(context, R.layout.update_card_small, title, body, action, onAction))
+      .setCustomBigContentView(card(context, R.layout.update_card_big, title, body, action, onAction))
+      .setContentIntent(openApp(context))
       .setAutoCancel(true)
     notify(context, builder)
   }
