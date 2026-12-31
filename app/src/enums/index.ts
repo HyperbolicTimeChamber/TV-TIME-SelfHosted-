@@ -378,6 +378,8 @@ export const YOUTUBE_IFRAME_API_URL = "https://www.youtube.com/iframe_api";
 export const YOUTUBE_ANDROID_PACKAGE = "com.google.android.youtube";
 /** The player not up after this long → "Open in YouTube" */
 export const TRAILER_GIVE_UP_MS = 15000;
+/** From here down (share of the player's height) a drag is the seek bar's, never the page's swipe back */
+export const TRAILER_SEEK_FROM = 0.5;
 export enum TrailerState {
 	IDLE = "idle",
 	PLAYING = "playing",
