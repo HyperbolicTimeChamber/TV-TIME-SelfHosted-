@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { useSharedValue, type SharedValue } from "react-native-reanimated";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import Icon from "./Icon";
-import { MediaType, TrailerState, YOUTUBE_ANDROID_PACKAGE, IconName } from "../enums";
+import { MediaType, TRAILER_SEEK_FROM, TrailerState, YOUTUBE_ANDROID_PACKAGE, IconName } from "../enums";
 import { useTitleExtras } from "../hooks/useTitleExtras";
 import { useTrailer } from "../hooks/useTrailer";
 import { colors, spacing, themedStyles, typography } from "../theme";
@@ -26,12 +28,12 @@ interface Props {
 	tmdbId: number;
 	mediaType: MediaType;
 	title: string;
-	/** The player opened / closed (the page's swipe back would take the seek bar's drags) */
-	onPlayingChange?: (playing: boolean) => void;
+	/** Set as a finger lands on the player's seek bar (SwipeBackView `touchTaken`: its drags aren't a swipe back) */
+	seekTouch: SharedValue<boolean>;
 }
 
 /** Info page trailer, under Where to Watch: its thumbnail, played in place by YouTube's player. None → nothing */
-export default function TrailerCard({ tmdbId, mediaType, title, onPlayingChange }: Readonly<Props>) {
+export default function TrailerCard({ tmdbId, mediaType, title, seekTouch }: Readonly<Props>) {
 	const { trailers, trailersPending } = useTitleExtras(tmdbId, mediaType);
 	const shimmer = useSharedShimmer();
 	if (trailers?.length) {
@@ -42,7 +44,7 @@ export default function TrailerCard({ tmdbId, mediaType, title, onPlayingChange 
 				trailers={trailers}
 				mediaType={mediaType}
 				title={title}
-				onPlayingChange={onPlayingChange}
+				seekTouch={seekTouch}
 			/>
 		);
 	}
@@ -54,7 +56,7 @@ function Card({
 	trailers,
 	mediaType,
 	title,
-	onPlayingChange,
+	seekTouch,
 }: Readonly<Omit<Props, "tmdbId"> & { trailers: Trailer[] }>) {
 	const { state, trailer, play, stop, block, fail } = useTrailer(trailers);
 	const thumbs = trailerThumbs(trailers[0].key);
@@ -68,16 +70,32 @@ function Card({
 	useEffect(() => {
 		if (!focused) stop();
 	}, [focused, stop]);
-	useEffect(() => {
-		onPlayingChange?.(playing);
-		return () => onPlayingChange?.(false);
-	}, [playing, onPlayingChange]);
+	const height = useSharedValue(0);
+	const seekWatch = useMemo(
+		() =>
+			Gesture.Manual().onTouchesDown((e, state) => {
+				"worklet";
+				const touch = e.allTouches[0];
+				seekTouch.value = !!touch && touch.y > height.value * TRAILER_SEEK_FROM;
+				// Only looks: the player keeps the touch
+				state.fail();
+			}),
+		[seekTouch, height],
+	);
 
 	if (playing) {
 		return (
-			<View style={styles.card}>
-				<TrailerPlayer key={trailer.key} videoKey={trailer.key} onFail={fail} onBlock={block} />
-			</View>
+			<GestureDetector gesture={seekWatch}>
+				<View
+					collapsable={false}
+					style={styles.card}
+					onLayout={(e) => {
+						height.value = e.nativeEvent.layout.height;
+					}}
+				>
+					<TrailerPlayer key={trailer.key} videoKey={trailer.key} onFail={fail} onBlock={block} />
+				</View>
+			</GestureDetector>
 		);
 	}
 	return (

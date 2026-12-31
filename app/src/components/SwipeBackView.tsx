@@ -33,12 +33,15 @@ export default function SwipeBackView({
 	onSwipeStart,
 	onSwipeCancel,
 	disabled,
+	touchTaken,
 	style,
 	children,
 }: {
 	onBack: () => void;
 	/** Gesture off (a drag-to-reorder list on the page needs every touch) */
 	disabled?: boolean;
+	/** Set by something on the page as a finger lands on it: that touch isn't a swipe back (the trailer's seek bar) */
+	touchTaken?: SharedValue<boolean>;
 	/** The drag was claimed — the screen is about to follow the finger (see `useSwipeBackPop`) */
 	onSwipeStart?: () => void;
 	/** …and let go short of the threshold, so the screen stays */
@@ -51,8 +54,8 @@ export default function SwipeBackView({
 	// translationX at activation — the pan only starts after START_PX, without this it jumps
 	const grab = useSharedValue(0);
 	const pan = useMemo(
-		() =>
-			Gesture.Pan()
+		() => {
+			const gesture = Gesture.Pan()
 				.enabled(!disabled)
 				.activeOffsetX(START_PX)
 				.failOffsetY([-15, 15])
@@ -73,8 +76,17 @@ export default function SwipeBackView({
 						x.value = withTiming(0, { duration: SWIPE_BACK_SLIDE_MS });
 						if (onSwipeCancel) runOnJS(onSwipeCancel)();
 					}
-				}),
-		[width, x, grab, onBack, onSwipeStart, onSwipeCancel, disabled],
+				});
+			if (!touchTaken) return gesture;
+			// What's on the page hears of a touch before the page does
+			return gesture.onTouchesDown((_e, state) => {
+				"worklet";
+				if (!touchTaken.value) return;
+				touchTaken.value = false;
+				state.fail();
+			});
+		},
+		[width, x, grab, onBack, onSwipeStart, onSwipeCancel, disabled, touchTaken],
 	);
 	const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 	return (
