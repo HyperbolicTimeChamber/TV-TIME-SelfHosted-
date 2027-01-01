@@ -26,6 +26,7 @@ import { epKey } from "./helpers";
 import styles from "./styles/EpisodeDetailModal.module.scss";
 import { cssVars } from "../../utils/cssVars";
 import { useSwipeDownClose } from "../../hooks/useSwipeDownClose";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 
 // readOnly (no watch buttons): logged-out visitors and the Calendar
 type Props = EpisodeDetailModalProps;
@@ -79,6 +80,8 @@ export default function EpisodeDetailModal({
 	const [confirmLoading, setConfirmLoading] = useState(false);
 
 	useSwipeDownClose(scrollerRef, visible, onClose);
+	const [dialog, setDialog] = useState<HTMLDivElement | null>(null);
+	useDialogFocus(dialog, visible);
 
 	useEffect(() => setLocalWatched(watchedKeys), [watchedKeys]);
 
@@ -172,13 +175,18 @@ export default function EpisodeDetailModal({
 	useEffect(() => {
 		if (!visible) return;
 		const onKey = (e: KeyboardEvent) => {
+			// The popup on top has the keys: Escape closes only it (nothing while it saves)
+			if (confirmTarget) {
+				if (e.key === "Escape" && !confirmLoading) setConfirmTarget(null);
+				return;
+			}
 			if (e.key === "Escape") onClose();
 			if (e.key === "ArrowRight") scrollTo(Math.min(activeIndex + 1, enrichedEps.length - 1));
 			if (e.key === "ArrowLeft") scrollTo(Math.max(activeIndex - 1, 0));
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [visible, activeIndex, enrichedEps.length, onClose, scrollTo]);
+	}, [visible, activeIndex, enrichedEps.length, onClose, scrollTo, confirmTarget, confirmLoading]);
 
 	/** Runs a card's mark / unwatch; its count moves only once that's saved (app parity). A card
 	 *  already saving is left alone: the action isn't even started */
@@ -266,7 +274,12 @@ export default function EpisodeDetailModal({
 			<AnimatePresence>
 				{visible && (
 					<motion.div
-						className={styles.overlay}
+						ref={setDialog}
+						role="dialog"
+						aria-modal="true"
+						aria-label={`${showTitle} episodes`}
+						tabIndex={-1}
+						className={`${styles.overlay} outline-none`}
 						initial={{ opacity: 0 }}
 						animate={{ opacity: 1 }}
 						exit={{ opacity: 0 }}
@@ -301,41 +314,44 @@ export default function EpisodeDetailModal({
 												"--blur": `${blur}px`,
 											})}
 										>
-											<EpisodeCard
-												tmdbId={tmdbId}
-												ep={ep}
-												showTitle={showTitle}
-												showPosterPath={showPosterPath}
-												showBackdropPath={showBackdropPath}
-												// Rewatch n is a fresh run: watched only once seen more than n times
-												isWatched={wc > runBase}
-												watchCount={wc}
-												isLoaded={!!ep.loaded}
-												isMarking={pendingKeys.has(key)}
-												markLabel={markWatchedLabel(runBase)}
-												// Not aired yet: nothing to watch
-												readOnly={readOnly || (!!ep.airDate && ep.airDate > todayStr())}
-												onMarkWatched={() => handleMark(ep)}
-												onUnwatch={() => {
-													if (!requireOnline()) return;
-													void applyCount(key, -1, () =>
-														onUnmarkWatched(tmdbId, ep.season, ep.episode),
-													);
-												}}
-												onRewatch={() => markOne(ep)}
-												onSkip={
-													onSkipEpisode && isCurrentNext && !readOnly
-														? () => {
-																if (!requireOnline() || pendingRef.current.has(key)) return;
-																setPending(key, true);
-																onSkipEpisode(tmdbId, ep.season, ep.episode).finally(() =>
-																	setPending(key, false),
-																);
-															}
-														: undefined
-												}
-												onShowPress={onShowPress}
-											/>
+											{/* A side card is out of the keyboard's reach (the wrapper takes its clicks) */}
+											<div className={styles.cardInner} inert={index !== activeIndex}>
+												<EpisodeCard
+													tmdbId={tmdbId}
+													ep={ep}
+													showTitle={showTitle}
+													showPosterPath={showPosterPath}
+													showBackdropPath={showBackdropPath}
+													// Rewatch n is a fresh run: watched only once seen more than n times
+													isWatched={wc > runBase}
+													watchCount={wc}
+													isLoaded={!!ep.loaded}
+													isMarking={pendingKeys.has(key)}
+													markLabel={markWatchedLabel(runBase)}
+													// Not aired yet: nothing to watch
+													readOnly={readOnly || (!!ep.airDate && ep.airDate > todayStr())}
+													onMarkWatched={() => handleMark(ep)}
+													onUnwatch={() => {
+														if (!requireOnline()) return;
+														void applyCount(key, -1, () =>
+															onUnmarkWatched(tmdbId, ep.season, ep.episode),
+														);
+													}}
+													onRewatch={() => markOne(ep)}
+													onSkip={
+														onSkipEpisode && isCurrentNext && !readOnly
+															? () => {
+																	if (!requireOnline() || pendingRef.current.has(key)) return;
+																	setPending(key, true);
+																	onSkipEpisode(tmdbId, ep.season, ep.episode).finally(() =>
+																		setPending(key, false),
+																	);
+																}
+															: undefined
+													}
+													onShowPress={onShowPress}
+												/>
+											</div>
 										</div>
 									</div>
 								);

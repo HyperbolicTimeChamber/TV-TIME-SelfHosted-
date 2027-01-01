@@ -96,40 +96,43 @@ function EpisodeCard(p: Props) {
 				<div className={styles.imageGradient} />
 			</div>
 
-			<div className={styles.metaSection}>
-				<button className={styles.titlePill} onClick={p.onShowPress} disabled={!p.onShowPress}>
-					<span className={styles.titlePillText}>{p.showTitle.toUpperCase()}</span>
-					{p.onShowPress && <span className={styles.titlePillArrow}>›</span>}
-				</button>
-				{ep.title && <p className={styles.episodeTitle}>{ep.title}</p>}
-				<p className={styles.label}>{label}</p>
-			</div>
+			{/* Short windows: everything between the image and the buttons scrolls as one */}
+			<div className={styles.cardBody}>
+				<div className={styles.metaSection}>
+					<button className={styles.titlePill} onClick={p.onShowPress} disabled={!p.onShowPress}>
+						<span className={styles.titlePillText}>{p.showTitle.toUpperCase()}</span>
+						{p.onShowPress && <span className={styles.titlePillArrow}>›</span>}
+					</button>
+					{ep.title && <p className={styles.episodeTitle}>{ep.title}</p>}
+					<p className={styles.label}>{label}</p>
+				</div>
 
-			<div className={styles.overviewContainer}>
-				<p className={styles.meta}>
-					{ep.airDate ? formatDate(ep.airDate) : ""}
-					{ep.runtime ? `${ep.airDate ? " · " : ""}${ep.runtime} min` : ""}
-				</p>
-				{ep.overview ? (
-					<p className={styles.overview}>{ep.overview}</p>
-				) : (
-					<p className={`${styles.overview} ${styles.overviewEmpty}`}>
-						No description available yet.
+				<div className={styles.overviewContainer}>
+					<p className={styles.meta}>
+						{ep.airDate ? formatDate(ep.airDate) : ""}
+						{ep.runtime ? `${ep.airDate ? " · " : ""}${ep.runtime} min` : ""}
 					</p>
+					{ep.overview ? (
+						<p className={styles.overview}>{ep.overview}</p>
+					) : (
+						<p className={`${styles.overview} ${styles.overviewEmpty}`}>
+							No description available yet.
+						</p>
+					)}
+				</div>
+
+				{/* "Watch on": the show's services, small, right under the description (nothing when none) */}
+				{p.tmdbId != null && (
+					<div className={styles.watchOn}>
+						<WhereToWatchCompact
+							tmdbId={p.tmdbId}
+							mediaType={MediaType.TV}
+							title={p.showTitle}
+							placement={WhereToWatchPlacement.MODAL}
+						/>
+					</div>
 				)}
 			</div>
-
-			{/* "Watch on": the show's services, small, right under the description (nothing when none) */}
-			{p.tmdbId != null && (
-				<div className={styles.watchOn}>
-					<WhereToWatchCompact
-						tmdbId={p.tmdbId}
-						mediaType={MediaType.TV}
-						title={p.showTitle}
-						placement={WhereToWatchPlacement.MODAL}
-					/>
-				</div>
-			)}
 			<div className={styles.cardSpacer} />
 
 			{!p.readOnly &&

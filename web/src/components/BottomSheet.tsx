@@ -21,6 +21,7 @@ import { MediaType, IconName } from "@app/enums";
 import styles from "./styles/BottomSheet.module.scss";
 import { cssVars, px } from "../utils/cssVars";
 import { useKeyboardInset } from "../hooks/useKeyboardInset";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 /** Slide-in: critically damped (damping ≥ 2·√stiffness), never past its resting place — an
  *  overshoot lifted the sheet off the bottom edge and showed the page under it (app SHEET_SPRING) */
@@ -90,8 +91,11 @@ export default function BottomSheet({
 	background,
 	art,
 	locked = false,
+	trapFocus = false,
 }: {
 	visible: boolean;
+	/** Takes the keyboard focus while open, and gives it back (useDialogFocus) */
+	trapFocus?: boolean;
 	/** Dialog's accessible name */
 	label: string;
 	onClose: () => void;
@@ -107,6 +111,8 @@ export default function BottomSheet({
 	// A field in the sheet raised the keyboard: the sheet sits on top of it (the page is laid out
 	// under it), and --sheet-room tells the content how much height is left above it
 	const keyboard = useKeyboardInset(visible);
+	const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
+	useDialogFocus(trapFocus ? sheet : null, visible);
 	return createPortal(
 		<AnimatePresence>
 			{visible && (
@@ -130,7 +136,10 @@ export default function BottomSheet({
 						onClick={locked ? undefined : onClose}
 					/>
 					<motion.div
-						className={styles.sheet}
+						ref={setSheet}
+						className={`${styles.sheet} outline-none`}
+						tabIndex={trapFocus ? -1 : undefined}
+						aria-modal={trapFocus || undefined}
 						role="dialog"
 						aria-label={label}
 						initial={{ y: "100%" }}
