@@ -102,6 +102,7 @@ import { holdKey, oncePerKey, savingMarks, savingUnmarks, writeKey } from "../..
 import { skipAheadRange } from "../../../utils/skipAhead";
 import { watchlistHold } from "../../../utils/listHold";
 import { steadyList } from "../../../utils/steadyList";
+import { errorText } from "../../../utils/errorText";
 
 /** Only schedule the air-time re-check for episodes airing within a day */
 const AIR_RECHECK_MAX_MS = 86_400_000;
@@ -700,6 +701,8 @@ export function useWatchlistData(userId: string | undefined) {
 	// rebuild the list
 	const [catalogFillTick, setCatalogFillTick] = useState(0);
 	useEffect(() => {
+		// Not before the first load: the cards' titles come in one read, and it waited for each of these
+		if (allLoading) return;
 		for (const item of new Set([...prevWatchedItems, ...viewPrevItems])) {
 			const [id, type] =
 				item.kind === MediaType.MOVIE
@@ -710,7 +713,7 @@ export function useWatchlistData(userId: string | undefined) {
 				if (catalog) setCatalogFillTick((t) => t + 1);
 			});
 		}
-	}, [prevWatchedItems, viewPrevItems, showMap]);
+	}, [allLoading, prevWatchedItems, viewPrevItems, showMap]);
 
 	const buildList = useCallback(
 		(history: PrevItem[], active: EnrichedTrackingItem[]): CacheableWatchlistListItem[] => {
@@ -1333,7 +1336,7 @@ export function useWatchlistData(userId: string | undefined) {
 						return next;
 					});
 					console.error("markMovieWatched failed:", err);
-					Alert.alert("Error", err.message || "Failed to mark as watched.");
+					Alert.alert("Error", errorText(err, "Failed to mark as watched."));
 					return;
 				}
 				// Spinner stays until the listener confirms COMPLETED (effect below clears it).
@@ -1487,7 +1490,7 @@ export function useWatchlistData(userId: string | undefined) {
 					return next;
 				});
 				console.error("markEpisodeWatched failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark as watched.");
+				Alert.alert("Error", errorText(err, "Failed to mark as watched."));
 				return false;
 			}
 		},
@@ -1623,7 +1626,7 @@ export function useWatchlistData(userId: string | undefined) {
 				} catch (err: any) {
 					unpromote(tmdbId);
 					console.error("markWatchedThrough failed:", err);
-					Alert.alert("Error", err.message || "Failed to mark episodes.");
+					Alert.alert("Error", errorText(err, "Failed to mark episodes."));
 				}
 
 				// Insert what was saved into watched cache + update daily counter, at the same back-to-back finish
@@ -1711,7 +1714,7 @@ export function useWatchlistData(userId: string | undefined) {
 				);
 			} catch (err: any) {
 				console.error("Unwatch failed:", err);
-				Alert.alert("Error", err.message || "Couldn't unwatch it.");
+				Alert.alert("Error", errorText(err, "Couldn't unwatch it."));
 				return false;
 			}
 			decrementDailyWatch("episode");
@@ -1823,7 +1826,7 @@ export function useWatchlistData(userId: string | undefined) {
 				);
 			} catch (err: any) {
 				console.error("markEpisodeWatched failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark as watched.");
+				Alert.alert("Error", errorText(err, "Failed to mark as watched."));
 				return false;
 			}
 
@@ -1884,7 +1887,7 @@ export function useWatchlistData(userId: string | undefined) {
 					next?.airDate ?? null,
 				);
 			} catch (err: any) {
-				Alert.alert("Error", err.message || "Failed to skip episode.");
+				Alert.alert("Error", errorText(err, "Failed to skip episode."));
 				return;
 			}
 			if (nextEpisode) {

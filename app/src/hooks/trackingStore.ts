@@ -506,11 +506,12 @@ async function fullFetch(s: Store, pages: number) {
 	const run = s.run;
 	// Sets from before this fetch: what changed between their sync point and its baseline is skipped
 	const before = Object.values(s.sets);
-	const baseline = await newestStamp(s.uid);
+	// Side by side: a change landing between the two is inside the listener's overlap (TRACKING_SYNC_OVERLAP_MS)
+	const [baseline, first] = await Promise.all([newestStamp(s.uid), fetchPage(s.uid, null)]);
 	const docs: TrackingDoc[] = [];
 	let hasMore = true;
 	for (let i = 0; i < pages && hasMore; i++) {
-		const page = await fetchPage(s.uid, docs[docs.length - 1] ?? null);
+		const page = i === 0 ? first : await fetchPage(s.uid, docs[docs.length - 1] ?? null);
 		docs.push(...page);
 		hasMore = page.length >= TRACKING_PAGE_SIZE;
 	}
