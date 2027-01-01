@@ -11,13 +11,7 @@ import { colors } from "../../theme/index";
 import EpisodeCard from "./EpisodeCard";
 import { markWatchedLabel } from "@app/utils/format";
 import { carouselRunBase } from "@app/utils/trackingAdvance";
-import {
-	SIDE_BLUR,
-	SIDE_GAP,
-	SIDE_ROTATE_DEG,
-	SIDE_SCALE,
-	depthOf,
-} from "@app/utils/carouselDepth";
+import { SIDE_BLUR, SIDE_GAP, depthOf, sidePose } from "@app/utils/carouselDepth";
 import { todayStr } from "@app/utils/todayStr";
 import { skipsUnwatched } from "@app/utils/backfillCheck";
 import { countsAfterMark, skipAheadLabel, skipAheadRange } from "@app/utils/skipAhead";
@@ -31,12 +25,9 @@ import { useDialogFocus } from "../../hooks/useDialogFocus";
 // readOnly (no watch buttons): logged-out visitors and the Calendar
 type Props = EpisodeDetailModalProps;
 
-/** A side card's move towards the centre (app sideShift, with the card's CSS width) */
-const SIDE_SHIFT = `(var(--card-w) * ${(1 - SIDE_SCALE) / 2} - ${SIDE_GAP}px)`;
-
 /**
  * Swipeable episode carousel (app EpisodeDetailModal): scroll-snap on touch,
- * arrows/keys on desktop, side cards smaller, tilted and blurred, seasons loaded lazily.
+ * arrows/keys on desktop, side cards smaller and blurred, seasons loaded lazily.
  */
 export default function EpisodeDetailModal({
 	visible,
@@ -74,6 +65,9 @@ export default function EpisodeDetailModal({
 		setPendingKeys(new Set(pendingRef.current));
 	}, []);
 	const [activeIndex, setActiveIndex] = useState(initialIndex);
+	// The centred card as of the last scroll event: two can come before a render, and the second was
+	// compared with a stale index (the card on screen then stayed inert)
+	const centred = useRef(initialIndex);
 	const [confirmTarget, setConfirmTarget] = useState<{ season: number; episode: number } | null>(
 		null,
 	);
@@ -107,6 +101,7 @@ export default function EpisodeDetailModal({
 		setEnrichedEps(
 			episodes.map((ep) => ({ ...ep, loaded: noLoader || !!(ep.overview && ep.stillPath) })),
 		);
+		centred.current = initialIndex;
 		setActiveIndex(initialIndex);
 		setScrollPos(initialIndex);
 	}, [visible, episodes, initialIndex, noLoader]);
@@ -162,7 +157,8 @@ export default function EpisodeDetailModal({
 		const pos = el.scrollLeft / snapWidth();
 		setScrollPos(pos);
 		const idx = Math.round(pos);
-		if (idx !== activeIndex) {
+		if (idx !== centred.current) {
+			centred.current = idx;
 			setActiveIndex(idx);
 			onIndexChange?.(idx, enrichedEps.length);
 		}
@@ -293,8 +289,7 @@ export default function EpisodeDetailModal({
 								const distance = index - scrollPos;
 								const depth = depthOf(distance);
 								const side = Math.sign(distance);
-								// Wide screens show cards beyond the neighbours: each closes up the gaps before it too
-								const steps = depth + 2 * Math.max(0, Math.abs(distance) - 1);
+								const { scale, share, gaps } = sidePose(distance);
 								const blur = depth * SIDE_BLUR;
 								const isCurrentNext =
 									currentNextEpisode?.season === ep.season &&
@@ -302,16 +297,16 @@ export default function EpisodeDetailModal({
 								return (
 									<div key={key} className={styles.slide}>
 										<div
-											className={`${styles.cardWrapper} ${index !== activeIndex ? styles.sideCard : ""} ${blur > 0.1 ? styles.blurred : ""} [transform:perspective(900px)_translateX(var(--tx))_rotateY(var(--ry))_scale(var(--sc))]`}
+											className={`${styles.cardWrapper} ${index !== activeIndex ? styles.sideCard : ""} ${blur > 0.1 ? styles.blurred : ""} [transform:translateX(var(--tx))_scale(var(--sc))]`}
 											onClick={(e) => {
 												e.stopPropagation();
 												// Side card: bring it to the centre instead of acting on it
 												if (index !== activeIndex) scrollTo(index);
 											}}
 											style={cssVars({
-												"--tx": `calc(${-side * steps} * ${SIDE_SHIFT})`,
-												"--ry": `${-side * depth * SIDE_ROTATE_DEG}deg`,
-												"--sc": 1 - depth * (1 - SIDE_SCALE),
+												// App sideShift, with the card's CSS width
+												"--tx": `calc(${-side} * (var(--card-w) * ${share} - ${gaps * SIDE_GAP}px))`,
+												"--sc": scale,
 												"--blur": `${blur}px`,
 											})}
 										>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import EpisodeDetailModal from "../../src/components/EpisodeDetailModal";
 import { renderWithProviders } from "../render";
@@ -62,6 +62,30 @@ const markThird = () => {
 describe("Episode card keyboard (web)", () => {
 	beforeAll(() => {
 		Element.prototype.scrollTo = () => {};
+	});
+
+	it("the card the scroll ends on is the live one, however fast the scroll events come", () => {
+		const width = vi
+			.spyOn(Element.prototype, "getBoundingClientRect")
+			.mockReturnValue({ width: 100 } as DOMRect);
+		const { dialog } = openCarousel();
+		const live = () =>
+			screen
+				.getAllByRole("button", { name: "Mark as Watched", hidden: true })
+				.map((button) => !button.closest("[inert]"));
+		expect(live()).toEqual([false, false, true]);
+		const scroller = [dialog, ...dialog.querySelectorAll("*")].find((el) =>
+			el.className.toString().includes("scroller"),
+		)!;
+		// Opening jumps to the card: an event from before the jump and one after, in one render
+		act(() => {
+			for (const left of [0, 200]) {
+				scroller.scrollLeft = left;
+				scroller.dispatchEvent(new Event("scroll"));
+			}
+		});
+		expect(live()).toEqual([false, false, true]);
+		width.mockRestore();
 	});
 
 	it("Escape with the popup open closes only the popup; arrows do nothing meanwhile", async () => {
