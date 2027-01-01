@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { applyThemePrefs, buildPalette, parseThemePrefs, resolveScheme, ThemeMode } from "@app/theme";
+import {
+	applyThemePrefs,
+	buildPalette,
+	parseThemePrefs,
+	resolveScheme,
+	ThemeMode,
+} from "@app/theme";
 import type { ThemePrefs } from "@app/theme";
 
 const STORAGE_KEY = "theme_prefs_v1";
@@ -10,6 +16,14 @@ const CSS_VARS: Record<string, string[]> = {
 	surface: ["--surface", "--color-surface"],
 	surfaceLight: ["--surface-light", "--color-surface-light"],
 	cardDark: ["--card-dark"],
+	cardFace: ["--card-face"],
+	cardWash: ["--card-wash"],
+	onCard: ["--on-card"],
+	onCardSecondary: ["--on-card-secondary"],
+	cardWell: ["--card-well"],
+	cardChip: ["--card-chip"],
+	cardChipStrong: ["--card-chip-strong"],
+	cardPillBase: ["--card-pill-base"],
 	primary: ["--primary", "--color-primary"],
 	primaryDark: ["--primary-dark", "--color-primary-dark"],
 	accent: ["--accent", "--color-accent"],

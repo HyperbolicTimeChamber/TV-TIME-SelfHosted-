@@ -118,6 +118,10 @@ async function upcomingShowIds(): Promise<number[]> {
 	return [...ids];
 }
 
+/** A month with no title in memory yet: built again after this, this often */
+const CATALOG_WAIT_MS = 1500;
+const CATALOG_WAIT_TRIES = 20;
+
 // Global mutation listeners (cross-screen)
 type CalendarRemoveCallback = (tmdbId: number) => void;
 type CalendarAddMovieCallback = (movie: UpcomingEpisode) => void;
@@ -158,6 +162,13 @@ export function useCalendarEpisodes(userId: string | undefined) {
 	// Asked for while already building — run again once that build ends
 	const queued = useRef(new Set<string>());
 	const loadRef = useRef<(year: number, month: number) => void>(() => {});
+	/** Months built before any title was in memory: how often they were tried again */
+	const waits = useRef(new Map<string, number>());
+	const waitTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+	useEffect(() => {
+		const timers = waitTimers.current;
+		return () => timers.forEach(clearTimeout);
+	}, []);
 
 	// AsyncStorage only: cached months render at once, whatever the network does. Staleness
 	// (backend synced since a month was built) is checked per month in loadMonthEpisodes
@@ -219,6 +230,7 @@ export function useCalendarEpisodes(userId: string | undefined) {
 			}
 
 			building.current.add(monthKey);
+			let waiting = false;
 			try {
 				// Wait for the real tracked set — an empty one would save an empty month to
 				// AsyncStorage until the next catalog sync
@@ -317,9 +329,20 @@ export function useCalendarEpisodes(userId: string | undefined) {
 				}
 				episodes.sort((a, b) => a.airDate.localeCompare(b.airDate));
 
-				// Tracked shows but no catalogs in memory yet → show nothing for now, but don't
-				// save the month, so the next visit loads it again
+				// Tracked shows but no catalogs in memory yet (the Watch List is still fetching them) → the month stays
+				// loading ("nothing to watch" would be wrong) and is built again shortly. Never saved like this
 				if (tracked.size > 0 && tvCatalogs.length + movieCatalogs.length === 0) {
+					const tries = waits.current.get(monthKey) ?? 0;
+					if (tries < CATALOG_WAIT_TRIES) {
+						waits.current.set(monthKey, tries + 1);
+						waiting = true;
+						const timer = setTimeout(() => {
+							waitTimers.current.delete(timer);
+							loadRef.current(year, month);
+						}, CATALOG_WAIT_MS);
+						waitTimers.current.add(timer);
+						return;
+					}
 					// Asked for with the button: offer it again rather than spin
 					if (askedRef.current.has(monthKey)) {
 						setFailedMonths((prev) => new Set(prev).add(monthKey));
@@ -352,7 +375,10 @@ export function useCalendarEpisodes(userId: string | undefined) {
 				setFailedMonths((prev) => (prev.has(monthKey) ? prev : new Set(prev).add(monthKey)));
 			} finally {
 				building.current.delete(monthKey);
-				setSettled((prev) => (prev.has(monthKey) ? prev : new Set(prev).add(monthKey)));
+				if (!waiting) {
+					waits.current.delete(monthKey);
+					setSettled((prev) => (prev.has(monthKey) ? prev : new Set(prev).add(monthKey)));
+				}
 				if (queued.current.delete(monthKey)) loadRef.current(year, month);
 			}
 		},

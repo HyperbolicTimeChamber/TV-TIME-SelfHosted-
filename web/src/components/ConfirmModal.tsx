@@ -135,7 +135,7 @@ export default function ConfirmModal({
 		// or tapping outside cancels
 		const line = question ?? (hideTitle ? undefined : title);
 		return (
-			<BottomSheet visible={visible} label={title} onClose={onClose} locked={!!loading}>
+			<BottomSheet visible={visible} label={title} onClose={onClose} locked={!!loading} trapFocus>
 				{photo ? (
 					<div className={styles.drawerBanner}>{image}</div>
 				) : (
@@ -161,13 +161,14 @@ export default function ConfirmModal({
 	}
 	// Two answers sit side by side; more of them (or a long one) go under each other
 	const choices = [secondaryLabel && onSecondary, tertiaryLabel && onTertiary].some(Boolean);
-	const beside =
-		!choices && !hideCancel && (holdLabel ?? confirmLabel).length <= BESIDE_MAX_CHARS;
+	const beside = !choices && !hideCancel && (holdLabel ?? confirmLabel).length <= BESIDE_MAX_CHARS;
 	const action = (label: string, onClick: () => void, color: string, busy = false) => (
 		<button
 			className={`${styles.action} ${busy ? styles.actionBusy : ""} text-(--answer)!`}
 			// As words the brand red reads as a warning: a harmless answer is plain (app parity)
-			style={cssVars({ "--answer": [colors.primary, "var(--primary)"].includes(color) ? "var(--text)" : color })}
+			style={cssVars({
+				"--answer": [colors.primary, "var(--primary)"].includes(color) ? "var(--text)" : color,
+			})}
 			onClick={onClick}
 			disabled={loading}
 		>
@@ -175,7 +176,7 @@ export default function ConfirmModal({
 		</button>
 	);
 	return (
-		<AnimatedModal visible={visible} onClose={() => !loading && onClose()}>
+		<AnimatedModal visible={visible} onClose={() => !loading && onClose()} trapFocus>
 			{atTop ? (
 				<div className={`${styles.modalImage} ${styles.modalImageTop}`}>
 					{photo && !hideTitle

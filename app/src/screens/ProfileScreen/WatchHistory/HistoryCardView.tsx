@@ -2,7 +2,7 @@ import React, { memo } from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import Icon from "../../../components/Icon";
-import { colors, themedStyles } from "../../../theme";
+import { colors, isLightTheme, mixHex, themedStyles } from "../../../theme";
 import { HistoryPill, IconName } from "../../../enums";
 import { tmdbBlurredBackdropUri, tmdbLogoUri } from "../../../hooks/useTmdbImage";
 import type { HistoryCard } from "../../../utils";
@@ -22,6 +22,19 @@ export const PILL_COLOR = themedStyles<Record<HistoryPill, string>>(() => ({
 	[HistoryPill.COMPLETED]: `${colors.watchedGreen}99`,
 	[HistoryPill.PAUSED]: `${colors.destructiveRed}99`,
 }));
+
+/** The card's own status pills: a light card puts them on cardPillBase, so white text stays readable */
+const CARD_PILL_COLOR = themedStyles<Record<HistoryPill, string>>(() => {
+	const base = colors.cardPillBase;
+	const on = (color: `#${string}`) =>
+		base === "transparent" ? `${color}99` : mixHex(base, color, 0.6);
+	return {
+		[HistoryPill.WATCHING]: on(colors.stopBlue),
+		[HistoryPill.REWATCHING]: on(colors.stopBlue),
+		[HistoryPill.COMPLETED]: on(colors.watchedGreen),
+		[HistoryPill.PAUSED]: on(colors.destructiveRed),
+	};
+});
 
 /** Watch History card (16:9): logo + title + status, time spent, progress, Ongoing/Ended */
 function HistoryCardView({
@@ -62,13 +75,17 @@ function HistoryCardView({
 					{/* Logo when TMDB has one (name only as the fallback): 56px tall, width
 					    from its shape, never wider than the space left of the corner pill */}
 					{card.logoPath ? (
-						<Image
-							source={{ uri: tmdbLogoUri(card.logoPath, LOGO_W) }}
-							style={styles.logo}
-							contentFit="contain"
-							contentPosition="left center"
-							accessibilityLabel={card.title}
-						/>
+						// A white title logo vanishes on a light card: darkened, its own shapes and colours
+						// still told apart
+						<View style={[styles.logo, isLightTheme() && styles.logoOnLight]}>
+							<Image
+								source={{ uri: tmdbLogoUri(card.logoPath, LOGO_W) }}
+								style={StyleSheet.absoluteFill}
+								contentFit="contain"
+								contentPosition="left center"
+								accessibilityLabel={card.title}
+							/>
+						</View>
 					) : (
 						<Text style={styles.cardTitle} numberOfLines={2}>
 							{card.title}
@@ -113,14 +130,14 @@ function HistoryCardView({
 					{card.pill && card.pillLabel && (
 						<StatusPill
 							label={card.pillLabel}
-							color={PILL_COLOR[card.pill]}
+							color={CARD_PILL_COLOR[card.pill]}
 							count={card.pillCount}
 						/>
 					)}
 					{card.progress ? (
 						<ProgressPill kind={card.progress.kind} percent={card.progress.percent} />
 					) : card.watchCount != null ? (
-						<WatchCountPill count={card.watchCount} />
+						<WatchCountPill count={card.watchCount} onCard />
 					) : null}
 				</View>
 				{/* The big numbers stay unscaled: enlarged beside "Currently Watching" they ran off the card */}

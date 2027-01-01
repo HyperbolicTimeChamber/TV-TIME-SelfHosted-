@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
 import { colors, spacing, tint, themedStyles } from "../../../theme";
 
-const timeText = () => tint(colors.onImage, 0.95);
+const timeText = () => tint(colors.onCard, 0.95);
 
 /** Shared with the web card (same numbers → identical at phone width) */
 export const CARD_RADIUS = 16;
@@ -120,12 +120,12 @@ export const styles = themedStyles(() => StyleSheet.create({
 		width: "100%",
 		gap: spacing.md,
 		borderRadius: CARD_RADIUS,
-		backgroundColor: colors.cardDark,
+		backgroundColor: colors.cardFace,
 		padding: spacing.lg,
 		overflow: "hidden",
 		justifyContent: "space-between",
 	},
-	cardOverlay: { backgroundColor: "rgba(0, 0, 0, 0.55)" },
+	cardOverlay: { backgroundColor: colors.cardWash },
 	// Logo + status pill on top, then full-width title, then the Ongoing / Ended / year pill
 	topBlock: { alignItems: "flex-start", gap: spacing.sm },
 	topRow: {
@@ -137,7 +137,8 @@ export const styles = themedStyles(() => StyleSheet.create({
 		gap: spacing.md,
 	},
 	logo: { flex: 1, height: LOGO_HEIGHT },
-	cardTitle: { flex: 1, color: colors.onImage, fontSize: 20, fontWeight: "600" },
+	logoOnLight: { filter: [{ brightness: 0.2 }] },
+	cardTitle: { flex: 1, color: colors.onCard, fontSize: 20, fontWeight: "600" },
 	bottomRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
 	leftBlock: { alignItems: "flex-start", gap: spacing.sm + 2 },
 	timeBlock: { alignItems: "flex-end" },
@@ -155,14 +156,14 @@ export const styles = themedStyles(() => StyleSheet.create({
 		letterSpacing: -0.5,
 		marginBottom: -6,
 	},
-	// Image glass (white at 22%) — translucent over the backdrop in every theme
+	// Translucent over the backdrop
 	tagPill: {
 		borderRadius: 999,
 		paddingHorizontal: 10,
 		paddingVertical: 3,
-		backgroundColor: tint(colors.onImage, 0.22),
+		backgroundColor: colors.cardChip,
 	},
-	tag: { color: colors.onImage, fontSize: 12, fontWeight: "600" },
+	tag: { color: colors.onCard, fontSize: 12, fontWeight: "600" },
 	// Add to List, top-right: a 36 circle, amber with a filled bookmark when the title is in a list
 	listButton: {
 		width: 36,

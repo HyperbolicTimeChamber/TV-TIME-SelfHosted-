@@ -49,7 +49,9 @@ export default function StatCard({
 			{loading ? (
 				<ActivityIndicator size="small" color={colors.onImage} style={styles.statLoader} />
 			) : (
-				<Text style={styles.statNumber}>{format(shown)}</Text>
+				<Text style={styles.statNumber} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+					{format(shown)}
+				</Text>
 			)}
 		</View>
 	);

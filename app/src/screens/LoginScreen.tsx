@@ -18,6 +18,7 @@ import { getAuth, sendPasswordResetEmail } from "@react-native-firebase/auth";
 import { useAuthStore } from "../stores";
 import GoogleLogo from "../../assets/GoogleLogo";
 import { getFirebaseAuthErrorMessage } from "../hooks";
+import { errorText } from "../utils/errorText";
 import { LoadingSpinner } from "../components";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { APP_VERSION_LABEL } from "../utils/appVersion";
@@ -63,9 +64,10 @@ export default function LoginScreen() {
 		setGoogleLoading(true);
 		setError(null);
 		try {
-			await signInWithGoogle();
+			// Success keeps the loader up, a closed account picker brings the form back
+			if (!(await signInWithGoogle())) setGoogleLoading(false);
 		} catch (e: unknown) {
-			setError(e instanceof Error ? e.message : "Google sign in failed");
+			setError(errorText(e, "Google sign-in failed. Please try again."));
 			setGoogleLoading(false);
 		}
 	};

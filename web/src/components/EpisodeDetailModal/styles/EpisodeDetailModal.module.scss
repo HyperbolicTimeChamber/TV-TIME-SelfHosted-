@@ -14,6 +14,8 @@
 
 .scroller {
 	display: flex;
+	/* The cards' stacking (z-index, far ones overlap) stays in here */
+	isolation: isolate;
 	overflow-x: auto;
 	/* Swipe UI: dragging must not highlight text across cards */
 	user-select: none;
@@ -32,9 +34,12 @@
 	scroll-snap-align: center;
 	display: flex;
 	justify-content: center;
+	/* A side card moves out of its slide: the empty part must not take the clicks of the card now there */
+	pointer-events: none;
 }
 
 .cardWrapper {
+	pointer-events: auto;
 	display: flex;
 	transition: transform 0.05s linear;
 	will-change: transform;
@@ -69,9 +74,15 @@
 	flex-direction: column;
 }
 
+/* Keeps EpisodeCard's layout (the card's wrapper for `inert`) */
+.cardInner {
+	display: flex;
+}
+
 .imageContainer {
 	position: relative;
-	height: 180px;
+	/* Gives way in a short window, so the buttons stay in the card */
+	height: min(180px, 28dvh);
 	flex-shrink: 0;
 }
 
@@ -106,6 +117,11 @@
 	bottom: 0;
 	height: 60%;
 	background: linear-gradient(transparent, var(--bg));
+}
+
+/* Only a box in a short window (below): otherwise its parts sit in the card's own column */
+.cardBody {
+	display: contents;
 }
 
 .metaSection {
@@ -188,6 +204,7 @@
 
 .buttonRow {
 	display: flex;
+	flex-shrink: 0;
 	gap: 8px;
 	margin: 0 16px 16px;
 }
@@ -333,4 +350,29 @@
 
 .cardSpacer {
 	flex: 1 0 0;
+}
+
+/* Phone landscape, 200% zoom: title, description and "Watch on" shrink and scroll together */
+@media (max-height: 560px) {
+	.cardBody {
+		display: flex;
+		flex-direction: column;
+		flex: 0 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		position: relative;
+		margin-top: -24px;
+	}
+
+	.cardBody > * {
+		flex-shrink: 0;
+	}
+
+	.cardBody .metaSection {
+		margin-top: 0;
+	}
+
+	.cardBody .overviewContainer {
+		overflow: visible;
+	}
 }

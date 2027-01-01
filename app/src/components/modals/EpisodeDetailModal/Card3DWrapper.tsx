@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from "react";
 import { Animated, Platform, StyleSheet, View } from "react-native";
-import { SIDE_BLUR, SIDE_ROTATE_DEG, SIDE_SCALE, sideShift } from "../../../utils/carouselDepth";
+import { SIDE_BLUR, SIDE_STEPS, sidePose, sideShift } from "../../../utils/carouselDepth";
 import { SIDE_DIM } from "./constants";
 import { styles } from "./styles";
 
@@ -20,9 +20,9 @@ export interface CardLayer {
 	pictureVeil?: Animated.AnimatedInterpolation<number>;
 }
 
-/** A carousel card's depth, following the scroll: sharp and full size in the centre, smaller, tilted and
- *  blurred to the sides. The blur is a second, ready-blurred copy of the card fading in over it: blurring the
- *  card itself by a changing amount made the phone blur it again on every frame */
+/** A carousel card's depth, following the scroll: sharp and full size in the centre, blurred to the sides and
+ *  smaller with every step. The blur is a second, ready-blurred copy of the card fading in over it: blurring
+ *  the card itself by a changing amount made the phone blur it again on every frame */
 export const Card3DWrapper = memo(function Card3DWrapper({
 	index,
 	scrollX,
@@ -45,22 +45,16 @@ export const Card3DWrapper = memo(function Card3DWrapper({
 			extrapolate: "clamp",
 		});
 	const inputRange = [(index - 1) * snap, index * snap, (index + 1) * snap];
-	const scale = scrollX.interpolate({
-		inputRange,
-		outputRange: [SIDE_SCALE, 1, SIDE_SCALE],
-		extrapolate: "clamp",
-	});
-	const shift = sideShift(cardW);
-	const translateX = scrollX.interpolate({
-		inputRange,
-		outputRange: [-shift, 0, shift],
-		extrapolate: "clamp",
-	});
-	const rotateY = scrollX.interpolate({
-		inputRange,
-		outputRange: [`${SIDE_ROTATE_DEG}deg`, "0deg", `-${SIDE_ROTATE_DEG}deg`],
-		extrapolate: "clamp",
-	});
+	const steps = Array.from({ length: 2 * SIDE_STEPS + 1 }, (_, i) => i - SIDE_STEPS);
+	const byStep = (valueAt: (step: number) => number) =>
+		scrollX.interpolate({
+			inputRange: steps.map((step) => (index + step) * snap),
+			outputRange: steps.map(valueAt),
+			extrapolate: "clamp",
+		});
+	const scale = byStep((step) => sidePose(step).scale);
+	// Scrolled past it (step > 0) the card is on the left: in is to the right
+	const translateX = byStep((step) => Math.sign(step) * sideShift(cardW, step));
 	const veil = byDepth(0, 1, 1);
 	const dim = scrollX.interpolate({
 		inputRange,
@@ -74,7 +68,7 @@ export const Card3DWrapper = memo(function Card3DWrapper({
 				styles.cardWrapper,
 				{
 					width: cardW,
-					transform: [{ perspective: 800 }, { translateX }, { scale }, { rotateY }],
+					transform: [{ translateX }, { scale }],
 				},
 			]}
 		>

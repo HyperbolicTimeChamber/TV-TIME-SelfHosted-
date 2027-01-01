@@ -10,6 +10,7 @@ import PosterImage from "./PosterImage";
 import CardInfo from "./CardInfo";
 import styles from "./styles/ShowCard.module.scss";
 import { requireOnline } from "@app/utils/requireOnline";
+import { pressOnKey } from "../utils/pressOnKey";
 
 const TODAY = todayStr();
 const TODAY_MS = new Date(TODAY).getTime();
@@ -173,14 +174,20 @@ export default memo(function ShowCard({
 				// A rewatch / a −1 that keeps the row: its banner flips over into the updated row
 				flipBack
 			>
-				<div className={styles.container} onClick={handlePress} role="button">
+				<div
+					className={styles.container}
+					onClick={handlePress}
+					onKeyDown={(e) => pressOnKey(e, handlePress)}
+					role="button"
+					tabIndex={0}
+				>
 					<PosterImage
 						posterPath={item.posterPath}
 						mediaType={item.mediaType}
 						className={`${styles.poster} ${styles.watchedPoster}`}
 					/>
 					<CardInfo
-						pill={<span className={styles.watchedFade}>{titlePill(true)}</span>}
+						pill={<span className={`${styles.watchedFade} ${styles.pillWrap}`}>{titlePill(true)}</span>}
 						subline={item.mediaType === MediaType.MOVIE ? item.director : null}
 						sublineClassName={`${styles.muted} ${styles.watchedFade}`}
 					>
@@ -245,7 +252,13 @@ export default memo(function ShowCard({
 				onSwipeRight={onSwipeRight ? () => onSwipeRight(item) : undefined}
 				persistAfterSwipe
 			>
-				<div className={styles.container} {...cardPress} role="button">
+				<div
+					className={styles.container}
+					{...cardPress}
+					onKeyDown={(e) => pressOnKey(e, handlePress)}
+					role="button"
+					tabIndex={0}
+				>
 					<PosterImage
 						posterPath={item.posterPath}
 						mediaType={item.mediaType}
@@ -277,13 +290,13 @@ export default memo(function ShowCard({
 											)}
 									</span>
 									{isFinale ? (
-										<span className={`${styles.tagBadge} ${styles.inlineTag} ${styles.finaleBadge}`}>
+										<span
+											className={`${styles.tagBadge} ${styles.inlineTag} ${styles.finaleBadge}`}
+										>
 											{FreshTag.FINALE}
 										</span>
 									) : rewatching ? null : isNewEpisode ? (
-										<span className={`${styles.tagBadge} ${styles.inlineTag}`}>
-											{FreshTag.NEW}
-										</span>
+										<span className={`${styles.tagBadge} ${styles.inlineTag}`}>{FreshTag.NEW}</span>
 									) : isLatest ? (
 										<span
 											className={`${styles.tagBadge} ${styles.inlineTag} ${styles.latestBadge}`}

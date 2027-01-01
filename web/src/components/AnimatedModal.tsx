@@ -1,8 +1,9 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import styles from "./styles/ui.module.scss";
 import { cssVars, px } from "../utils/cssVars";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 interface Props {
 	visible: boolean;
@@ -12,10 +13,21 @@ interface Props {
 	width?: number | string;
 	/** false: an outside click / Escape does nothing (a running export / import) */
 	dismissable?: boolean;
+	/** Takes the keyboard focus while open, and gives it back (useDialogFocus) */
+	trapFocus?: boolean;
 }
 
 /** Centered card modal — fade backdrop + spring scale, like the app's AnimatedModal */
-export default function AnimatedModal({ visible, onClose, children, width, dismissable = true }: Props) {
+export default function AnimatedModal({
+	visible,
+	onClose,
+	children,
+	width,
+	dismissable = true,
+	trapFocus = false,
+}: Props) {
+	const [card, setCard] = useState<HTMLDivElement | null>(null);
+	useDialogFocus(trapFocus ? card : null, visible);
 	useEffect(() => {
 		if (!visible || !dismissable) return;
 		const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -34,9 +46,11 @@ export default function AnimatedModal({ visible, onClose, children, width, dismi
 					onClick={dismissable ? onClose : undefined}
 				>
 					<motion.div
+						ref={setCard}
 						role="dialog"
 						aria-modal="true"
-						className={`${styles.modalCard} ${width ? "w-(--modal-w)!" : ""}`}
+						tabIndex={trapFocus ? -1 : undefined}
+						className={`${styles.modalCard} outline-none ${width ? "w-(--modal-w)!" : ""}`}
 						style={
 							width
 								? cssVars({ "--modal-w": typeof width === "number" ? px(width) : width })

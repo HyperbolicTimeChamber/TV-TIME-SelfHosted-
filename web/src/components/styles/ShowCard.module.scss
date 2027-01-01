@@ -12,6 +12,12 @@
 	user-select: none;
 	/* Holds the poster's corner tag */
 	position: relative;
+
+	/* Inside the edge: the swipe wrapper clips anything outside */
+	&:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: -2px;
+	}
 }
 
 /* A rewatch's REWATCH N in the poster's bottom-left corner (app parity) */
@@ -25,7 +31,8 @@
 	box-sizing: border-box;
 	white-space: nowrap;
 	overflow: hidden;
-	padding: 3px 10px;
+	/* Less on the left and right than the other tags: four digits fit the poster */
+	padding: 3px 8px 3px 6px;
 	border-top-right-radius: $card-radius;
 	font-size: 12px;
 	font-weight: 700;
@@ -47,6 +54,13 @@
    opacity also dims the movie year, which has to stay readable. The card keeps `.container`'s
    surface — SwipeableCard paints the same surface behind it, so the old container-wide 0.5
    never darkened the background, only the content. */
+/* Holds the pill to the card's width, so a long title ends in … */
+.pillWrap {
+	display: flex;
+	width: 100%;
+	min-width: 0;
+}
+
 .watchedFade {
 	opacity: 0.5;
 }
@@ -118,6 +132,17 @@
 	cursor: pointer;
 }
 
+/* A taller tap target than the pill looks */
+.titlePill:not(:disabled) {
+	position: relative;
+
+	&::after {
+		content: "";
+		position: absolute;
+		inset: -9px -4px -6px;
+	}
+}
+
 .titlePill:disabled {
 	cursor: inherit;
 }
@@ -146,6 +171,7 @@
 	font-size: 16px;
 	font-weight: 700;
 	letter-spacing: 1px;
+	white-space: nowrap;
 }
 
 /* Episode line: "S02 | E10" and its tag, centred on each other, 8 apart (app episodeRow) */
@@ -153,10 +179,16 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
+	min-width: 0;
 }
 
+/* The tag gives way, never the episode: one line on a narrow phone */
 .inlineTag {
 	margin-top: 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .remaining {
@@ -164,7 +196,6 @@
 	font-size: 12px;
 	font-weight: 400;
 }
-
 
 .muted {
 	color: var(--text-muted);
@@ -177,11 +208,9 @@
 	gap: 8px;
 }
 
-
-
-
 .movieTag {
 	display: flex;
+	min-width: 0;
 }
 
 .movieBadge {
@@ -189,6 +218,7 @@
 	display: flex;
 	align-items: center;
 	height: 18px;
+	flex-shrink: 0;
 	background: $movie-purple;
 	/* Top 2px: Nunito's small capitals sit 1px high when centred */
 	padding: 2px 8px 0;
@@ -201,6 +231,7 @@
 .slantArrow {
 	width: 0;
 	height: 0;
+	flex-shrink: 0;
 	border-top: 9px solid $warning-amber;
 	border-bottom: 9px solid $warning-amber;
 	border-left: 5px solid $movie-purple;
@@ -211,8 +242,13 @@
 	background: $warning-amber;
 	padding: 2px 8px 0;
 	border-radius: 0 4px 4px 0;
-	display: flex;
-	align-items: center;
+	/* A block, not flex: a long tag ends in an ellipsis */
+	display: block;
+	line-height: 16px;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	font-size: 10px;
 	font-weight: 700;
 	color: var(--on-amber);
@@ -275,4 +311,21 @@
 .watchedFreshTag {
 	background: rgba(245, 158, 11, 0.5);
 	color: var(--bg);
+}
+
+/* The narrowest phones: tighter, so the episode and its tag still fit (app tightEpisode) */
+@media (max-width: 359px) {
+	.episode {
+		font-size: 15px;
+		letter-spacing: 0.2px;
+	}
+
+	.episodeRow {
+		gap: 4px;
+	}
+
+	.inlineTag {
+		padding-inline: 4px;
+		letter-spacing: 0;
+	}
 }

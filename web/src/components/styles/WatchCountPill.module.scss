@@ -7,8 +7,9 @@
 	border-radius: 999px;
 	padding: 5px 5px 5px 10px;
 	/* Image glass: white at 22% — translucent over the photo in every theme */
-	background: rgba(255, 255, 255, 0.22);
-	color: var(--on-image);
+	/* A themed card sets its own (--chip-*) */
+	background: var(--chip-bg, rgba(255, 255, 255, 0.22));
+	color: var(--chip-fg, var(--on-image));
 	font-size: 14px;
 	font-weight: 700;
 	white-space: nowrap;
@@ -24,7 +25,7 @@
 	box-sizing: border-box;
 	border-radius: 10px;
 	/* Lighter than the pill (white 40% vs 22%) */
-	background: rgba(255, 255, 255, 0.4);
+	background: var(--chip-circle, rgba(255, 255, 255, 0.4));
 }
 
 /* Over a backdrop beside the back / share buttons: their overlay fill */

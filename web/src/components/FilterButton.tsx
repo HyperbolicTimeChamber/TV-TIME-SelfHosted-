@@ -109,23 +109,9 @@ export default function FilterButton() {
 
 	return (
 		<>
-			{open && <div className={styles.backdrop} onClick={() => setOpen(false)} />}
+			{/* Until the pills are gone: a click during their close doesn't open the card under it */}
+			{mounted && <div className={styles.backdrop} onClick={() => setOpen(false)} />}
 			<div className={`${styles.anchor} ${isLightTheme() ? styles.light : ""}`}>
-				{mounted && (
-					// Closing: nothing to click or tab to
-					<div className={styles.pills} inert={!open}>
-						{FILTER_CHOICES.map((choice, i) => (
-							<Pill
-								key={choice.key}
-								index={i}
-								choice={choice}
-								selected={choice.key === filter}
-								progress={progress}
-								onPick={pick}
-							/>
-						))}
-					</div>
-				)}
 				<button
 					ref={button}
 					type="button"
@@ -161,6 +147,22 @@ export default function FilterButton() {
 						</motion.span>
 					)}
 				</button>
+				{mounted && (
+					// After the button in the page (Tab goes on into them), drawn above it
+					// Closing: nothing to click or tab to
+					<div className={styles.pills} inert={!open}>
+						{FILTER_CHOICES.map((choice, i) => (
+							<Pill
+								key={choice.key}
+								index={i}
+								choice={choice}
+								selected={choice.key === filter}
+								progress={progress}
+								onPick={pick}
+							/>
+						))}
+					</div>
+				)}
 				<span className={styles.announce} aria-live="polite">
 					{announced}
 				</span>

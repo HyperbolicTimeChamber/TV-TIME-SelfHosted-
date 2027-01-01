@@ -95,7 +95,13 @@
 }
 
 .modalLogoName {
-	display: block;
+	/* A very long title: three lines and an ellipsis (the whole text stays for screen readers) */
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	overflow: hidden;
+	overflow-wrap: anywhere;
 	padding: 4px 0;
 	font-size: 26px;
 	line-height: 30px;

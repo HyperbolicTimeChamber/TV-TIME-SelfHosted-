@@ -90,9 +90,10 @@ import {
 } from "../../utils";
 import { useWide } from "../../hooks/useLayout";
 import { ListDetailView, type ListDetailControls } from "./ListDetail";
-import { colors, fonts, spacing, tint, typography, themedStyles } from "../../theme";
+import { colors, fonts, spacing, tint, typography, themedStyles, isLightTheme } from "../../theme";
 import { CARD_MAX_FONT_SCALE } from "../../components/CardInfo";
 import { requireOnline } from "../../utils/requireOnline";
+import { errorText } from "../../utils/errorText";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, Route.LISTS>;
 
@@ -107,6 +108,8 @@ const AUTOSAVE_MS = 800;
 const MENU_SIZE = 30;
 /** Lists the profile doesn't show fade to this, over DIM_MS (no duration with reduce-motion) */
 const DIM_OPACITY = 0.6;
+/** A light card isn't faded (it washed out to grey): its text is muted instead */
+const dimOpacity = (dimmed: boolean) => (dimmed && !isLightTheme() ? DIM_OPACITY : 1);
 const DIM_MS = 150;
 /** Space between two cards */
 const ROW_GAP = spacing.md;
@@ -257,9 +260,9 @@ function CutoffCell({ id, children }: Readonly<{ id: string; children: React.Rea
 	const { dimmedIds, lineTopId, lineBottomId, spacedId, shifts } = useContext(CutoffContext);
 	const dimmed = dimmedIds.has(id);
 	const reduceMotion = useReducedMotion();
-	const opacity = useSharedValue(dimmed ? DIM_OPACITY : 1);
+	const opacity = useSharedValue(dimOpacity(dimmed));
 	useEffect(() => {
-		opacity.value = withTiming(dimmed ? DIM_OPACITY : 1, { duration: reduceMotion ? 0 : DIM_MS });
+		opacity.value = withTiming(dimOpacity(dimmed), { duration: reduceMotion ? 0 : DIM_MS });
 	}, [dimmed, reduceMotion, opacity]);
 	const dimStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
 	const to = (shifts.get(id) ?? 0) * CUTOFF_SPACE;
@@ -297,6 +300,9 @@ function ListRow({ list, onOpen, onMenu, picked }: Readonly<RowProps>) {
 		!!cover,
 	);
 	const loading = !!cover && isPending;
+	// A light card the profile doesn't show: muted text instead of the fade (see dimOpacity)
+	const dimmed = useContext(CutoffContext).dimmedIds.has(list.id);
+	const muted = dimmed && isLightTheme() ? styles.muted : null;
 	return (
 		<LiftedCard motion={motion} inset={spacing.lg} radius={CARD_RADIUS} style={styles.cardGap}>
 			<Pressable
@@ -326,7 +332,7 @@ function ListRow({ list, onOpen, onMenu, picked }: Readonly<RowProps>) {
 				) : loading ? (
 					<SkeletonLine width="100%" height={CARD_FILL} style={styles.skeletonCard} />
 				) : null}
-				{cover && <View style={[StyleSheet.absoluteFill, card.cardOverlay]} />}
+				{cover && <View style={[StyleSheet.absoluteFill, styles.cardWash]} />}
 				{picked && (
 					<View style={[StyleSheet.absoluteFill, styles.pickedRim]} pointerEvents="none" />
 				)}
@@ -336,7 +342,7 @@ function ListRow({ list, onOpen, onMenu, picked }: Readonly<RowProps>) {
 				<View style={card.epInfo}>
 					{/* ⋮ rides the name line: it belongs to the list, and lines up card to card */}
 					<View style={styles.nameRow}>
-						<Text style={styles.cardName} numberOfLines={1}>
+						<Text style={[styles.cardName, muted]} numberOfLines={1}>
 							{list.name}
 						</Text>
 						<Pressable
@@ -346,7 +352,11 @@ function ListRow({ list, onOpen, onMenu, picked }: Readonly<RowProps>) {
 							accessibilityRole="button"
 							accessibilityLabel={`Options for ${list.name}`}
 						>
-							<Icon name={IconName.ELLIPSIS_VERTICAL} size={20} color={colors.onImage} />
+							<Icon
+								name={IconName.ELLIPSIS_VERTICAL}
+								size={20}
+								color={muted ? colors.onCardSecondary : colors.onCard}
+							/>
 						</Pressable>
 					</View>
 					{list.items.length > 0 ? (
@@ -355,11 +365,13 @@ function ListRow({ list, onOpen, onMenu, picked }: Readonly<RowProps>) {
 						<Text style={styles.emptyLine}>Nothing here yet</Text>
 					)}
 				</View>
-				<View style={card.epSquare}>
-					<Text style={card.epSquareTitle}>{list.items.length === 1 ? "TITLE" : "TITLES"}</Text>
-					<View style={card.epSquareRule} />
+				<View style={[card.epSquare, styles.square]}>
+					<Text style={[card.epSquareTitle, styles.squareText, muted]}>
+						{list.items.length === 1 ? "TITLE" : "TITLES"}
+					</Text>
+					<View style={[card.epSquareRule, styles.squareRule]} />
 					<Text
-						style={[card.epSquareValue, styles.squareValue]}
+						style={[card.epSquareValue, styles.squareValue, styles.squareText, muted]}
 						numberOfLines={1}
 						adjustsFontSizeToFit
 					>
@@ -583,7 +595,7 @@ export default function ListsScreen() {
 	};
 
 	const exportLists = (which: CustomList[]) => {
-		shareListsExport(which).catch((e: Error) => Alert.alert("Export failed", e.message));
+		shareListsExport(which).catch((e: Error) => Alert.alert("Export failed", errorText(e, "Couldn't export your lists. Try again later.")));
 	};
 
 	const startImport = async () => {
@@ -866,7 +878,12 @@ const styles = themedStyles(() => StyleSheet.create({
 		borderColor: "rgba(255, 255, 255, 0.35)",
 	},
 	// The calendar card sits in the list's own padding
-	card: { marginHorizontal: 0, marginBottom: 0 },
+	card: { marginHorizontal: 0, marginBottom: 0, backgroundColor: colors.cardFace },
+	cardWash: { backgroundColor: colors.cardWash },
+	square: { backgroundColor: colors.cardWell },
+	squareText: { color: colors.onCard },
+	squareRule: { backgroundColor: colors.onCard },
+	muted: { color: colors.onCardSecondary },
 	// The gap under a card sits outside it, so its shadow has the card's shape
 	cardGap: { marginBottom: ROW_GAP },
 	// Profile cutoff line: on a card's top edge or bottom edge, centred in the gap there: ROW_GAP (a
@@ -911,7 +928,7 @@ const styles = themedStyles(() => StyleSheet.create({
 		alignSelf: "stretch",
 		marginBottom: spacing.sm,
 	},
-	cardName: { ...typography.subtitle, fontSize: 18, flex: 1, color: colors.onImage },
+	cardName: { ...typography.subtitle, fontSize: 18, flex: 1, color: colors.onCard },
 	strip: { flexDirection: "row", gap: spacing.xs },
 	stripPoster: { width: 28, height: 42, borderRadius: 4, overflow: "hidden" },
 	// Dims the poster under "+N"; a hairline keeps the tile's edge against dark posters
@@ -931,7 +948,7 @@ const styles = themedStyles(() => StyleSheet.create({
 		letterSpacing: 0.5,
 		includeFontPadding: false,
 	},
-	emptyLine: { ...typography.caption, color: colors.onImageSecondary },
+	emptyLine: { ...typography.caption, color: colors.onCardSecondary },
 	squareValue: { fontSize: 44, lineHeight: 48 },
 	rowText: { flex: 1, minWidth: 0 },
 	rowName: { ...typography.subtitle, fontSize: 16 },

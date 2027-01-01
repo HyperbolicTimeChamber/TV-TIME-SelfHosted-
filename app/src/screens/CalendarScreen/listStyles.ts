@@ -19,7 +19,7 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 		padding: spacing.md,
 		borderRadius: 16,
 		overflow: "hidden",
-		backgroundColor: colors.cardDark,
+		backgroundColor: colors.cardFace,
 	},
 	// Episode under an opened show card: plain one-line strip (no backdrop)
 	childCard: {
@@ -33,14 +33,14 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 		paddingRight: spacing.md,
 		borderRadius: 12,
 		overflow: "hidden",
-		backgroundColor: colors.cardDark,
+		backgroundColor: colors.cardFace,
 	},
 	// Exx in a translucent square (pill background), inset 6px like top/bottom
 	childEpBox: {
 		width: 40,
 		height: 40,
 		borderRadius: 8,
-		backgroundColor: colors.badgeOverlay,
+		backgroundColor: colors.cardWell,
 		alignItems: "center",
 		justifyContent: "center",
 		// Smooch Sans leaves room under the digits — nudge down to look centred
@@ -49,17 +49,25 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 	childEp: {
 		fontFamily: fonts.smoochMedium,
 		fontSize: 22,
-		color: colors.onImage,
+		color: colors.onCard,
 		letterSpacing: 0.5,
 		includeFontPadding: false,
 	},
-	childTitle: { ...typography.body, flex: 1, fontSize: 15, fontWeight: "500", color: colors.onImage },
-	cardOverlay: { backgroundColor: "rgba(0, 0, 0, 0.55)" },
+	childTitle: {
+		...typography.body,
+		flex: 1,
+		fontSize: 15,
+		fontWeight: "500",
+		color: colors.onCard,
+	},
+	cardOverlay: { backgroundColor: colors.cardWash },
 	epInfo: { flex: 1 },
 	logo: { height: 36, width: "60%", marginBottom: spacing.sm },
+	// Light cards: a white logo turns dark, keeping its shapes
+	logoOnLight: { filter: [{ brightness: 0.2 }] },
 	showTitle: {
 		...typography.subtitle,
-		color: colors.onImage,
+		color: colors.onCard,
 		fontSize: 14,
 	},
 	// SEASON xx title, rule, big Exx (movies: release year); fills the card's inner height
@@ -67,7 +75,7 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 		width: EP_SQUARE,
 		height: EP_SQUARE,
 		marginLeft: spacing.md,
-		backgroundColor: colors.badgeOverlay,
+		backgroundColor: colors.cardWell,
 		borderRadius: 14,
 		alignItems: "center",
 		justifyContent: "center",
@@ -79,18 +87,18 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 		fontFamily: fonts.smoochMedium,
 		fontSize: 16,
 		letterSpacing: 1.5,
-		color: colors.onImage,
+		color: colors.onCard,
 	},
 	epSquareRule: {
 		alignSelf: "stretch",
 		height: 1,
-		backgroundColor: colors.onImage,
+		backgroundColor: colors.onCard,
 		marginVertical: 6,
 	},
 	epSquareValue: {
 		fontFamily: fonts.smoochRegular,
 		fontSize: 56,
-		color: colors.onImage,
+		color: colors.onCard,
 		lineHeight: 58,
 	},
 	// Arrow fills rule → bottom edge (cancelling the rule's bottom margin) and centres in it
@@ -111,7 +119,7 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 		fontSize: 14,
 		lineHeight: 14,
 		letterSpacing: 0.5,
-		color: colors.onImage,
+		color: colors.onCard,
 	},
 	epSquareYear: { fontSize: 40, lineHeight: 44 },
 	movieBadge: {
@@ -130,7 +138,7 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 	},
 	epTitle: {
 		...typography.body,
-		color: colors.onImage,
+		color: colors.onCard,
 		marginTop: spacing.xs,
 		fontSize: 15,
 		fontWeight: "500",

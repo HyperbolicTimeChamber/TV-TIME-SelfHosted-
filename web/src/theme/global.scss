@@ -22,11 +22,24 @@
 	--on-image: #ffffff;
 	--on-image-secondary: rgba(255, 255, 255, 0.75);
 	--card-dark: #1a1a1a;
+	--card-face: #1a1a1a;
+	--card-wash: rgba(0, 0, 0, 0.55);
+	--on-card: #ffffff;
+	--on-card-secondary: rgba(255, 255, 255, 0.75);
+	--card-well: rgba(0, 0, 0, 0.5);
+	--card-chip: rgba(255, 255, 255, 0.22);
+	--card-chip-strong: rgba(255, 255, 255, 0.4);
+	--card-pill-base: transparent;
 	--text: #ffffff;
 	--text-secondary: #a0a0a0;
 	--text-muted: #666666;
 	--border: #333333;
 	--tabbar-height: 64px;
+}
+
+/* A white title logo vanishes on a light card: darkened, its own shapes and colours still told apart */
+:root[data-theme="light"] {
+	--card-logo-filter: brightness(0.2);
 }
 
 * {

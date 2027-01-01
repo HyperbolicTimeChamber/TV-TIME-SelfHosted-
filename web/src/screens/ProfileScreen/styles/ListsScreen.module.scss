@@ -181,14 +181,20 @@
 	min-height: 120px;
 	padding: 12px;
 	border-radius: 16px;
-	background: var(--card-dark);
-	color: var(--on-image);
+	background: var(--card-face);
+	color: var(--on-card);
 	transition: opacity 150ms ease-out;
 }
 
 /* Lists the profile doesn't show */
 .cardDimmed {
 	opacity: 0.6;
+}
+
+/* Light card: muted text instead, a faded card washed out to grey */
+:global(:root[data-theme="light"]) .cardDimmed {
+	opacity: 1;
+	--on-card: var(--on-card-secondary);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -271,7 +277,7 @@
 .cardOverlay {
 	position: absolute;
 	inset: 0;
-	background: rgba(0, 0, 0, 0.55);
+	background: var(--card-wash);
 }
 
 /* Name + strip, with ⋮ pinned to the name line */
@@ -299,7 +305,7 @@
 	padding: 0;
 	background: none;
 	border: none;
-	color: var(--on-image);
+	color: var(--on-card);
 	text-align: left;
 	cursor: pointer;
 	transition: transform 160ms ease-out;
@@ -376,7 +382,7 @@
 
 .emptyLine {
 	font-size: 12px;
-	color: var(--on-image-secondary);
+	color: var(--on-card-secondary);
 }
 
 /* Calendar's epSquare: label, rule, big value */
@@ -388,7 +394,7 @@
 	margin-left: 4px;
 	padding: 6px 8px 0;
 	border-radius: 14px;
-	background: rgba(0, 0, 0, 0.5);
+	background: var(--card-well);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -406,7 +412,7 @@
 	align-self: stretch;
 	height: 1px;
 	margin: 6px 0;
-	background: var(--on-image);
+	background: var(--on-card);
 }
 
 .squareValue {
@@ -429,7 +435,7 @@
 	height: 30px;
 	border: none;
 	background: none;
-	color: var(--on-image);
+	color: var(--on-card);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;

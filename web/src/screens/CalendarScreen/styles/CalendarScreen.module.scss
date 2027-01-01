@@ -263,9 +263,9 @@
 	padding: 12px;
 	overflow: hidden;
 	border-radius: 16px;
-	background: var(--card-dark);
+	background: var(--card-face);
 	border: none;
-	color: var(--on-image);
+	color: var(--on-card);
 	text-align: left;
 	cursor: pointer;
 }
@@ -284,7 +284,7 @@
 .cardOverlay {
 	position: absolute;
 	inset: 0;
-	background: rgba(0, 0, 0, 0.55);
+	background: var(--card-wash);
 }
 
 .logo {
@@ -294,6 +294,7 @@
 	margin-bottom: 8px;
 	object-fit: contain;
 	object-position: left center;
+	filter: var(--card-logo-filter, none);
 }
 
 .epInfo {
@@ -325,7 +326,7 @@
 	/* Smooch Sans digits leave extra room under them — nudge the stack down */
 	padding: 6px 8px 0;
 	border-radius: 14px;
-	background: rgba(0, 0, 0, 0.5);
+	background: var(--card-well);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -344,7 +345,7 @@
 	align-self: stretch;
 	height: 1px;
 	margin: 6px 0;
-	background: var(--on-image);
+	background: var(--on-card);
 }
 
 .epSquareValue {
@@ -414,6 +415,7 @@
 	font-size: 10px;
 	font-weight: 700;
 	letter-spacing: 0.5px;
+	color: var(--on-image);
 }
 
 .modalTitle {
@@ -460,9 +462,9 @@
 	gap: 12px;
 	overflow: hidden;
 	border-radius: 12px;
-	background: var(--card-dark);
+	background: var(--card-face);
 	border: none;
-	color: var(--on-image);
+	color: var(--on-card);
 	text-align: left;
 	cursor: pointer;
 }
@@ -476,7 +478,7 @@
 	/* Smooch Sans leaves room under the digits — nudge down to look centred */
 	padding-top: 2px;
 	border-radius: 8px;
-	background: rgba(0, 0, 0, 0.5);
+	background: var(--card-well);
 	display: flex;
 	align-items: center;
 	justify-content: center;

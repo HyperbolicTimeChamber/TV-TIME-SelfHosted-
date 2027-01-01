@@ -49,7 +49,11 @@ export function usePillGlide(
 			column.set(at.column ? 1 : 0);
 			// First measure, or the tabs changed size: there at once
 			if (!before || before.key === activeKey || before.column !== at.column || still) {
+				// Off by one first, so the same place again still counts as a change: when the effects run
+				// twice (StrictMode, a Suspense hide) the first change is dropped undrawn, leaving width 0
+				start.jump(at.from - 1);
 				start.jump(at.from);
+				end.jump(at.from + at.length - 1);
 				end.jump(at.from + at.length);
 				return;
 			}

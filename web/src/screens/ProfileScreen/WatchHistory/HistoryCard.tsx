@@ -8,15 +8,19 @@ import StatusPill from "../../../components/StatusPill";
 import ProgressPill from "./ProgressPill";
 import styles from "./styles/WatchHistory.module.scss";
 
-/** Status colours at 60% — translucent over the backdrop */
+/** Status colours at 60% over the backdrop (a light card: over --pill-base, white text stays readable) */
 /** Widest a card gets (1-col phone ≈ 380, grid columns ≈ 350) — × devicePixelRatio picks the TMDB size */
 const CARD_MAX_WIDTH = 400;
 
 const PILL_BG: Record<HistoryPill, string> = {
-	[HistoryPill.WATCHING]: "bg-stop/60",
-	[HistoryPill.REWATCHING]: "bg-stop/60",
-	[HistoryPill.COMPLETED]: "bg-watched/60",
-	[HistoryPill.PAUSED]: "bg-danger/60",
+	[HistoryPill.WATCHING]:
+		"bg-[color-mix(in_srgb,var(--color-stop)_60%,var(--pill-base,transparent))]",
+	[HistoryPill.REWATCHING]:
+		"bg-[color-mix(in_srgb,var(--color-stop)_60%,var(--pill-base,transparent))]",
+	[HistoryPill.COMPLETED]:
+		"bg-[color-mix(in_srgb,var(--color-watched)_60%,var(--pill-base,transparent))]",
+	[HistoryPill.PAUSED]:
+		"bg-[color-mix(in_srgb,var(--color-danger)_60%,var(--pill-base,transparent))]",
 };
 /** Icons match the progress ring's 20px so all three pills line up */
 

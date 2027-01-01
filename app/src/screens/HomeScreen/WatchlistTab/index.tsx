@@ -334,6 +334,13 @@ function upNextAboveEnd(list: LegendListRef | null, listH: number): boolean {
 	return !!state && top !== undefined && top + LIST_PAD_TOP < state.scroll + listH;
 }
 
+/** The list rests at "What's Up Next": no history showing, its first card under the heading */
+function upNextOnTop(list: LegendListRef | null): boolean {
+	const state = list?.getState();
+	const top = state?.positionByKey(UP_NEXT_KEY);
+	return !!state && top !== undefined && Math.abs(state.scroll - top - LIST_PAD_TOP) <= SECTION_HEADER_H;
+}
+
 /** The top of "What's Up Next" (where a marked card goes) is on screen — scrolled no further
  *  than the pinned header's own spot. Scrolled past it, the card lands above the view: see
  *  listMotion's noAnchor */
@@ -588,6 +595,8 @@ export default function WatchlistTab() {
 		scrollRef,
 		rowPush,
 		arm: holdUpNext,
+		follow: followUpNext,
+		holding: holdingUpNext,
 		release: releaseUpNext,
 	} = useUpNextHold({
 		listRef,
@@ -794,6 +803,23 @@ export default function WatchlistTab() {
 			if (upNextAboveEnd(listRef.current, listH) && !listMoving.current) holdUpNext();
 			setLayoutMoving(true);
 			setOpening({ keys: new Set(opened.map(keyOf)), token: zoomToken.current });
+		}
+		// A mark that was refused takes its Previously Watched row back: out of view above, so nothing animates, but the
+		// list held on to a card that moves back down too, and came to rest with the first card under the heading
+		const tookBack =
+			!bulk &&
+			opened.length === 0 &&
+			prevRows.some((r) => {
+				const id = rowTmdbId(r);
+				return isWatchedRow(r) && !nextKeySet.has(keyOf(r)) && id !== null && wasJustMarked(id) && !isSwipedOff(keyOf(r));
+			});
+		// Refused while the row was still joining: the scroll isn't at the heading yet, and would end a row too far
+		if (tookBack && (holdingUpNext() || upNextOnTop(listRef.current)) && !listMoving.current) {
+			followUpNext();
+			setNoAnchor(true);
+			setLayoutMoving(true);
+			// The scroll goes back at once: rows gliding to their places would start a row too low
+			setBulkSwap(true);
 		}
 		// Rows the list dropped: a swipe banner one was held on clears (after this commit)
 		for (const r of prevRows) {

@@ -53,6 +53,7 @@ import { ModalBackdrop, ModalLogo } from "../../components/modals/ModalArt";
 import { getCachedCatalogShow } from "../../hooks/useWatchlist";
 import { pickTitleLogo } from "../../services/tmdb";
 import { requireOnline } from "../../utils/requireOnline";
+import { errorText } from "../../utils/errorText";
 
 type RouteParams = RouteProp<HomeStackParamList, "ShowDetail">;
 
@@ -431,7 +432,7 @@ export default function ShowDetailScreen() {
 							// Web URL: opens the app if installed (App/Universal Links), else the web show page
 							Share.share({
 								message: `Check out ${title}\n${showShareUrl(mediaType, tmdbId)}`,
-							}).catch((e: any) => Alert.alert("Share failed", e.message));
+							}).catch((e: any) => Alert.alert("Share failed", errorText(e, "Couldn't share it. Try again later.")));
 						}}
 					>
 						<Icon name={IconName.SHARE_SOCIAL} size={26} color={colors.onImage} />

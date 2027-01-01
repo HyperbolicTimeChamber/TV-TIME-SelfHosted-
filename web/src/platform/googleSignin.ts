@@ -9,3 +9,5 @@ export const GoogleSignin = {
 	revokeAccess: async () => {},
 	signOut: async () => {},
 };
+/** Nothing to cancel here: signIn never answers */
+export const isCancelledResponse = (_response: unknown): boolean => false;

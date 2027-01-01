@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+	<uses-sdk tools:overrideLibrary="androidx.test.uiautomator"/>
+	<queries><package android:name="com.tvtimerevived.app.fake"/></queries>
+	<application android:label="Fake data driver">
+		<uses-library android:name="android.test.runner" android:required="false"/>
+	</application>
+	<!-- Runs in its own process, not the app's: the app crashing doesn't end the run -->
+	<instrumentation android:name="androidx.test.runner.AndroidJUnitRunner" android:targetPackage="com.tvtimerevived.app.fake.driver"/>
+</manifest>

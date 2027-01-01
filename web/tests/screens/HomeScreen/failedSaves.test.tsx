@@ -128,11 +128,20 @@ describe("Watch List saves that fail", () => {
 		untouched();
 	});
 
-	it("mark through two seasons, the second failing: only the first's episodes are listed", async () => {
+	const seasonsWritten = () =>
+		(writes.markSeasonWatchedCF.mock.calls as unknown as [string, number, number][]).map(
+			([, , season]) => season,
+		);
+
+	it("mark through two seasons, the second failing: the first's are reported; a retry writes only the second", async () => {
 		const view = open();
 		writes.markSeasonWatchedCF.mockResolvedValueOnce(undefined);
 		failOnce(writes.markSeasonWatchedCF);
-		expect(await run(() => view.current.handleMarkWatchedThrough(SHOW, 2, 2))).toBe(false);
+		const saved = await run(() => view.current.handleMarkWatchedThrough(SHOW, 2, 2));
+		expect(saved).toEqual([
+			{ season: 1, episode: 1 },
+			{ season: 1, episode: 2 },
+		]);
 		expect(alert).toHaveBeenCalledTimes(1);
 		const rows = inserted.insertWatchedEpisodeCache.mock.calls as unknown as [
 			unknown,
@@ -140,6 +149,102 @@ describe("Watch List saves that fail", () => {
 			{ season: number },
 		][];
 		expect(rows.map(([, , row]) => row.season)).toEqual([1, 1]);
+
+		writes.markSeasonWatchedCF.mockClear();
+		const rest = await run(() =>
+			view.current.handleMarkWatchedThrough(SHOW, 2, 2, new Set(["S01E01", "S01E02"])),
+		);
+		expect(seasonsWritten()).toEqual([2]);
+		expect(rest).toEqual([
+			{ season: 2, episode: 1 },
+			{ season: 2, episode: 2 },
+		]);
+	});
+
+	/** A single mark that stays saving until the returned call */
+	const heldMark = () => {
+		let finish: (counted: boolean) => void = () => {};
+		writes.markEpisodeWatched.mockImplementationOnce(
+			() =>
+				new Promise<boolean>((resolve) => {
+					finish = resolve;
+				}),
+		);
+		return () => finish(true);
+	};
+
+	it("a repeat while a mark saves (card reopened, the list's own mark) writes once", async () => {
+		const view = open();
+		const finish = heldMark();
+		const results = await run(() => {
+			const all = Promise.all([
+				view.current.handleCarouselMarkWatched(SHOW, 1, 1),
+				view.current.handleCarouselMarkWatched(SHOW, 1, 1),
+				view.current.handleMarkWatched(items[0] as never),
+			]);
+			finish();
+			return all;
+		});
+		expect(writes.markEpisodeWatched).toHaveBeenCalledTimes(1);
+		expect(results).toEqual([true, true, true]);
+	});
+
+	it("the card opened again while a mark saves shows the watch once it's saved", async () => {
+		const view = open();
+		const finish = heldMark();
+		let marking: Promise<unknown> = Promise.resolve();
+		await run(async () => {
+			marking = view.current.handleCarouselMarkWatched(SHOW, 1, 1);
+			await view.current.handleCardPress(SHOW, MediaType.TV);
+		});
+		expect(view.current.epModalData?.watchedKeys.get("S01E01")).toBeUndefined();
+		await run(() => {
+			client.setQueryData(
+				[QueryKey.WATCHED_EPISODES, "u1", SHOW],
+				[{ id: "1_S01E01", tmdbShowId: SHOW, season: 1, episode: 1, watchCount: 1 }],
+			);
+			finish();
+			return marking;
+		});
+		expect(view.current.epModalData?.watchedKeys.get("S01E01")).toBe(1);
+	});
+
+	it("mark through waits for a mark still saving and doesn't write it again", async () => {
+		const view = open();
+		const finish = heldMark();
+		const saved = await run(() => {
+			void view.current.handleCarouselMarkWatched(SHOW, 1, 1);
+			const through = view.current.handleMarkWatchedThrough(SHOW, 1, 2);
+			expect(writes.markSeasonWatchedCF).not.toHaveBeenCalled();
+			finish();
+			return through;
+		});
+		const [call] = writes.markSeasonWatchedCF.mock.calls as unknown as [
+			string,
+			number,
+			number,
+			{ episodeNumber: number }[],
+		][];
+		expect(call[3].map((e) => e.episodeNumber)).toEqual([2]);
+		expect(saved).toEqual([
+			{ season: 1, episode: 1 },
+			{ season: 1, episode: 2 },
+		]);
+	});
+
+	it("mark through with two marks saving that settle together writes neither again", async () => {
+		const view = open();
+		const finishFirst = heldMark();
+		const finishSecond = heldMark();
+		await run(() => {
+			void view.current.handleCarouselMarkWatched(SHOW, 1, 1);
+			void view.current.handleCarouselMarkWatched(SHOW, 1, 2);
+			const through = view.current.handleMarkWatchedThrough(SHOW, 2, 1);
+			finishSecond();
+			finishFirst();
+			return through;
+		});
+		expect(seasonsWritten()).toEqual([2]);
 	});
 
 	it("movie rewatch swipe", async () => {
@@ -197,6 +302,30 @@ describe("Episode card", () => {
 		await waitFor(() => expect(screen.getByText("Mark as Watched")).toBeEnabled());
 		fireEvent.click(screen.getByText("Mark as Watched"));
 		await waitFor(() => expect(screen.queryByText("Mark as Watched")).toBeNull());
+		expect(onMarkWatched).toHaveBeenCalledTimes(2);
+	});
+
+	it("a card still saving can't be marked again while another card is acted on", async () => {
+		// jsdom has no element scrolling (the second card's click brings it to the centre)
+		Element.prototype.scrollTo = () => {};
+		const onMarkWatched = vi.fn(() => new Promise<boolean>(() => {}));
+		card({
+			onMarkWatched,
+			currentNextEpisode: null,
+			episodes: [1, 2].map((episode) => ({
+				season: 1,
+				episode,
+				title: `Ep ${episode}`,
+				airDate: "2020-01-01",
+				runtime: 40,
+				stillPath: null,
+				overview: null,
+			})),
+		});
+		fireEvent.click((await screen.findAllByText("Mark as Watched"))[0]);
+		fireEvent.click(screen.getByText("Mark as Watched"));
+		await act(async () => {});
+		expect(screen.queryByText("Mark as Watched")).toBeNull();
 		expect(onMarkWatched).toHaveBeenCalledTimes(2);
 	});
 

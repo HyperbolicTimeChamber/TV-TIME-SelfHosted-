@@ -14,7 +14,8 @@
 	bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 16px);
 	z-index: 41;
 	display: flex;
-	flex-direction: column;
+	/* The button comes first in the page (Tab order), at the bottom on screen */
+	flex-direction: column-reverse;
 	align-items: flex-start;
 	pointer-events: none;
 
@@ -49,6 +50,8 @@
 
 .button {
 	position: relative;
+	/* The pills grow out from under it */
+	z-index: 1;
 	display: grid;
 	place-items: center;
 	width: 56px;

@@ -56,6 +56,8 @@ import {
 } from "../types";
 import { endSeasonMarking, startSeasonMarking, useSeasonMarking } from "../hooks/seasonMarking";
 import { batchEndOffsets, staggerFinishTimes } from "../utils/stagger";
+import { holdKey, oncePerKey, savingMarks, savingUnmarks, writeKey } from "../utils/savingMarks";
+import { errorText } from "../utils/errorText";
 
 export interface SeasonDropdownProps {
 	tmdbId: number;
@@ -107,6 +109,9 @@ type PointerTarget = {
 	name: string | null;
 	airDate: string | null;
 };
+
+const alertStillSaving = () =>
+	Alert.alert("Still Saving", "An earlier mark is still being saved. Try again in a moment.");
 
 export function useSeasonActions({
 	tmdbId,
@@ -200,7 +205,7 @@ export function useSeasonActions({
 			pendingAction.current = null;
 			if (action) await action();
 		} catch (err: any) {
-			setAddModalError(err.message || "Failed to add to watchlist.");
+			setAddModalError(errorText(err, "Failed to add to watchlist."));
 		} finally {
 			setAddModalLoading(false);
 		}
@@ -487,7 +492,7 @@ export function useSeasonActions({
 				});
 			} catch (err: any) {
 				console.error("markSeasonWatched failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark season as watched.");
+				Alert.alert("Error", errorText(err, "Failed to mark season as watched."));
 			} finally {
 				setMarkingSeason(false);
 			}
@@ -612,7 +617,7 @@ export function useSeasonActions({
 				return refs;
 			} catch (err: any) {
 				console.error("markEpisodes failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark episodes.");
+				Alert.alert("Error", errorText(err, "Failed to mark episodes."));
 				return [];
 			} finally {
 				endSeasonMarking(tmdbId, seasons);
@@ -622,11 +627,9 @@ export function useSeasonActions({
 		[user?.uid, season.season_number, resolveTrackingWrite, episodesOf, tmdbId, queryClient],
 	);
 
-	const doMarkEpisodeWatched = useCallback(
-		/** Resolves whether the watch was saved */
-		async (ep: TMDBEpisode, jump = false): Promise<boolean> => {
-			if (!requireOnline()) return false;
-			if (!user?.uid || markingEps.size > 0) return false;
+	const writeEpisodeMark = useCallback(
+		async (ep: TMDBEpisode, jump: boolean): Promise<boolean> => {
+			if (!user?.uid) return false;
 			setMarkingEps(new Set([ep.episode_number]));
 
 			try {
@@ -666,20 +669,24 @@ export function useSeasonActions({
 				return true;
 			} catch (err: any) {
 				console.error("markEpisodeWatched failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark episode as watched.");
+				Alert.alert("Error", errorText(err, "Failed to mark episode as watched."));
 				return false;
 			} finally {
 				setMarkingEps(new Set());
 			}
 		},
-		[
-			user?.uid,
-			markingEps,
-			tmdbId,
-			season.season_number,
-			resolveTrackingWrite,
-			queryClient,
-		],
+		[user?.uid, tmdbId, season.season_number, resolveTrackingWrite, queryClient],
+	);
+
+	const doMarkEpisodeWatched = useCallback(
+		/** Resolves whether the watch was saved */
+		async (ep: TMDBEpisode, jump = false): Promise<boolean> => {
+			if (!requireOnline()) return false;
+			if (!user?.uid || markingEps.size > 0) return false;
+			const key = writeKey(tmdbId, season.season_number, ep.episode_number);
+			return (await oncePerKey(savingMarks, key, () => writeEpisodeMark(ep, jump))) === true;
+		},
+		[user?.uid, markingEps, tmdbId, season.season_number, writeEpisodeMark],
 	);
 
 	const handleMarkWatched = useCallback(
@@ -1027,7 +1034,7 @@ export function useSeasonActions({
 				}
 			} catch (err: any) {
 				console.error("Watch action failed:", err);
-				Alert.alert("Error", err.message || "Action failed.");
+				Alert.alert("Error", errorText(err, "Action failed."));
 			} finally {
 				if (busy) {
 					setMarkingSeason(false);
@@ -1075,6 +1082,17 @@ export function useSeasonActions({
 					(watchedMap.get(e.episode_number)?.watchCount || 0) < level,
 			);
 			if (epsToMark.length === 0) return [];
+			const keys = epsToMark.map((e: TMDBEpisode) =>
+				writeKey(tmdbId, season.season_number, e.episode_number),
+			);
+			// A mark still saving (here or on the watch list) isn't in the counts yet: the range would
+			// write it again
+			if (keys.some((key: string) => savingMarks.has(key))) {
+				alertStillSaving();
+				return false;
+			}
+			const holds = keys.map((key: string) => holdKey(savingMarks, key));
+			let saved = false;
 
 			setMarkingEps(new Set(epsToMark.map((e: TMDBEpisode) => e.episode_number)));
 			try {
@@ -1128,15 +1146,17 @@ export function useSeasonActions({
 						watchCount: 1,
 					});
 				});
+				saved = true;
 				return epsToMark.map((ep: TMDBEpisode) => ({
 					season: season.season_number,
 					episode: ep.episode_number,
 				}));
 			} catch (err: any) {
 				console.error("markEpisodeRange failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark episodes.");
+				Alert.alert("Error", errorText(err, "Failed to mark episodes."));
 				return false;
 			} finally {
+				for (const release of holds) release(saved);
 				setMarkingEps(new Set());
 			}
 		},
@@ -1158,24 +1178,30 @@ export function useSeasonActions({
 	 *  level — packed, so the catch-up reads as just watched */
 	const handleCarouselMarkThrough = useCallback(
 		async (_tmdbId: number, _season: number, episode: number): Promise<EpisodeRef[] | false> => {
+			// Any mark under way here moves the pointer the range starts from
+			if (markingEps.size > 0) {
+				alertStillSaving();
+				return false;
+			}
 			const ne = trackingItem?.nextEpisode;
 			const from = ne && ne.season === season.season_number ? ne.episode : 1;
 			return doMarkEpisodeRange(from, episode, currentRewatchLevel ?? 1, true);
 		},
-		[trackingItem, season.season_number, currentRewatchLevel, doMarkEpisodeRange],
+		[markingEps, trackingItem, season.season_number, currentRewatchLevel, doMarkEpisodeRange],
 	);
 
 	const handleCarouselUnmark = useCallback(
 		async (_tmdbId: number, _season: number, episode: number) => {
 			try {
-				return await unwatchEpisode(episode, true);
+				const key = writeKey(tmdbId, season.season_number, episode);
+				return await oncePerKey(savingUnmarks, key, () => unwatchEpisode(episode, true));
 			} catch (err: any) {
 				console.error("unmarkEpisode failed:", err);
-				Alert.alert("Error", err.message || "Failed to unwatch episode.");
+				Alert.alert("Error", errorText(err, "Failed to unwatch episode."));
 				return false;
 			}
 		},
-		[unwatchEpisode],
+		[unwatchEpisode, tmdbId, season.season_number],
 	);
 
 	/**
@@ -1238,7 +1264,7 @@ export function useSeasonActions({
 			} catch (err: any) {
 				showCount(from, to, before);
 				console.error("Watch count change failed:", err);
-				Alert.alert("Error", err.message || "Couldn't update the watch count.");
+				Alert.alert("Error", errorText(err, "Couldn't update the watch count."));
 				return from;
 			}
 			// Put back to an earlier watch (the one before the undone play): the row takes its place
@@ -1416,7 +1442,7 @@ export function useSeasonActions({
 			await healRewatch(user.uid, tmdbId, order, trackingItem, localEpisodeInfo, todayStr());
 		} catch (err: any) {
 			console.error("Rewatch reduce failed:", err);
-			Alert.alert("Error", err.message || "Couldn't update the rewatch count.");
+			Alert.alert("Error", errorText(err, "Couldn't update the rewatch count."));
 		}
 	}, [
 		reduceRewatch,
