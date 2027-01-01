@@ -460,9 +460,9 @@
 	gap: 12px;
 	overflow: hidden;
 	border-radius: 12px;
-	background: var(--card-dark);
+	background: var(--card-face);
 	border: none;
-	color: var(--on-image);
+	color: var(--on-card);
 	text-align: left;
 	cursor: pointer;
 }
@@ -476,7 +476,7 @@
 	/* Smooch Sans leaves room under the digits — nudge down to look centred */
 	padding-top: 2px;
 	border-radius: 8px;
-	background: rgba(0, 0, 0, 0.5);
+	background: var(--card-well);
 	display: flex;
 	align-items: center;
 	justify-content: center;

@@ -33,14 +33,14 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 		paddingRight: spacing.md,
 		borderRadius: 12,
 		overflow: "hidden",
-		backgroundColor: colors.cardDark,
+		backgroundColor: colors.cardFace,
 	},
 	// Exx in a translucent square (pill background), inset 6px like top/bottom
 	childEpBox: {
 		width: 40,
 		height: 40,
 		borderRadius: 8,
-		backgroundColor: colors.badgeOverlay,
+		backgroundColor: colors.cardWell,
 		alignItems: "center",
 		justifyContent: "center",
 		// Smooch Sans leaves room under the digits — nudge down to look centred
@@ -49,11 +49,17 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 	childEp: {
 		fontFamily: fonts.smoochMedium,
 		fontSize: 22,
-		color: colors.onImage,
+		color: colors.onCard,
 		letterSpacing: 0.5,
 		includeFontPadding: false,
 	},
-	childTitle: { ...typography.body, flex: 1, fontSize: 15, fontWeight: "500", color: colors.onImage },
+	childTitle: {
+		...typography.body,
+		flex: 1,
+		fontSize: 15,
+		fontWeight: "500",
+		color: colors.onCard,
+	},
 	cardOverlay: { backgroundColor: "rgba(0, 0, 0, 0.55)" },
 	epInfo: { flex: 1 },
 	logo: { height: 36, width: "60%", marginBottom: spacing.sm },
