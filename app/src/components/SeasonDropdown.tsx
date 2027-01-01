@@ -221,6 +221,7 @@ export default memo(function SeasonDropdown({
 							onPress={handleSeasonPress}
 							onLongPress={allWatched ? handleSeasonLongPress : undefined}
 							disabled={markingEps.size > 0 || watchedLoading}
+							accessibilityLabel={allWatched ? "Season watched" : "Mark season watched"}
 						/>
 					</View>
 					<AccordionArrow open={expanded} size={24} />

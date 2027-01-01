@@ -16,6 +16,8 @@ interface Props {
 	onPress?: () => void;
 	onLongPress?: () => void;
 	disabled?: boolean;
+	/** What screen readers say (default: whether it's watched) */
+	accessibilityLabel?: string;
 }
 
 /** Watchlist cards' checkmark: circle + tick (3px under the default tick) */
@@ -33,6 +35,7 @@ export default function CheckmarkButton({
 	onPress,
 	onLongPress,
 	disabled,
+	accessibilityLabel,
 }: Props) {
 	const iconSize = size * 0.55;
 	// The tick fills ~2/3 of its box: drawn larger to read as big
@@ -57,6 +60,10 @@ export default function CheckmarkButton({
 			onPress={onPress}
 			onLongPress={withHaptic(onLongPress)}
 			disabled={disabled || loading}
+			accessibilityRole="button"
+			accessibilityLabel={accessibilityLabel ?? (watched ? "Watched" : "Mark watched")}
+			accessibilityValue={label ? { text: label } : undefined}
+			accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
 			hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
 		>
 			{loading ? (
