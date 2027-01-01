@@ -18,7 +18,7 @@ import java.io.File
  *  - offer: "Version x.y.z is ready" + notes, a red Upgrade button (starts UpdateDownloadService)
  *  - progress (the service's foreground card): dark, white text, red bar, red Cancel; expanded,
  *    the drawer's dial spins beside the numbers
- *  - downloaded: "Tap to install" + a red Install button, straight to Android's installer
+ *  - downloaded: "Tap to install" + a red Install button, straight to Android's installer (InstallActivity)
  *  - failed: Try Again, or Open when that build was replaced by a newer one
  */
 object UpdateNotifications {
@@ -31,6 +31,8 @@ object UpdateNotifications {
   const val APK_FILE = "watchloom-update.apk"
   /** Marks the "downloaded" card, so a stale one can be told from an offer / progress card */
   private const val EXTRA_DOWNLOADED_BUILD = "downloadedBuild"
+  private const val EXTRA_DOWNLOADED_VERSION = "downloadedVersion"
+  private const val EXTRA_DOWNLOADED_NOTES = "downloadedNotes"
 
   fun apkFile(context: Context) = File(context.cacheDir, APK_FILE)
 
@@ -147,11 +149,12 @@ object UpdateNotifications {
       .build()
   }
 
+  /** Not in a task of its own: InstallActivity waits for it to close */
   fun installIntent(context: Context, apk: File): Intent {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.updatefileprovider", apk)
     return Intent(Intent.ACTION_VIEW)
       .setDataAndType(uri, "application/vnd.android.package-archive")
-      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
   }
 
   /** Download finished: tapping the card or Install opens Android's installer directly */
@@ -159,7 +162,7 @@ object UpdateNotifications {
     ensureChannel(context)
     val downloadedBuild = archiveCode(context, apkFile(context))
     val install = PendingIntent.getActivity(
-      context, 11, installIntent(context, apkFile(context)),
+      context, 11, InstallActivity.intent(context),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val title = "Version $version downloaded"
@@ -174,7 +177,11 @@ object UpdateNotifications {
       .setCustomContentView(card(context, R.layout.update_card_small, title, firstLine, "Install", install))
       .setCustomBigContentView(card(context, R.layout.update_card_big, title, notes.trim(), "Install", install))
       .setContentIntent(install)
-      .addExtras(android.os.Bundle().apply { putLong(EXTRA_DOWNLOADED_BUILD, downloadedBuild) })
+      .addExtras(android.os.Bundle().apply {
+        putLong(EXTRA_DOWNLOADED_BUILD, downloadedBuild)
+        putString(EXTRA_DOWNLOADED_VERSION, version)
+        putString(EXTRA_DOWNLOADED_NOTES, notes)
+      })
       .setAutoCancel(true)
     notify(context, builder)
   }
@@ -220,11 +227,34 @@ object UpdateNotifications {
     val apk = apkFile(context)
     // An unreadable file (-1) counts as stale too
     if (apk.exists() && archiveCode(context, apk) < offeredBuild) apk.delete()
-    val manager = context.getSystemService(NotificationManager::class.java)
-    val card = manager.activeNotifications.firstOrNull {
+    val card = downloadedCard(context) ?: return
+    if (card.getLong(EXTRA_DOWNLOADED_BUILD) < offeredBuild) cancel(context)
+  }
+
+  /** The "downloaded" card's extras, while it's up */
+  private fun downloadedCard(context: Context): android.os.Bundle? =
+    context.getSystemService(NotificationManager::class.java).activeNotifications.firstOrNull {
       it.id == NOTIFICATION_ID && it.notification.extras.containsKey(EXTRA_DOWNLOADED_BUILD)
-    } ?: return
-    if (card.notification.extras.getLong(EXTRA_DOWNLOADED_BUILD) < offeredBuild) cancel(context)
+    }?.notification?.extras
+
+  /** Takes the "downloaded" card down; what it said, for restoreDownloadedCard (null: it wasn't up) */
+  fun takeDownloadedCard(context: Context): android.os.Bundle? {
+    val extras = downloadedCard(context) ?: return null
+    cancel(context)
+    return android.os.Bundle().apply {
+      putString(EXTRA_DOWNLOADED_VERSION, extras.getString(EXTRA_DOWNLOADED_VERSION))
+      putString(EXTRA_DOWNLOADED_NOTES, extras.getString(EXTRA_DOWNLOADED_NOTES))
+    }
+  }
+
+  /** The installer closed: the card comes back, unless that build runs now, its file went or a new download started */
+  fun restoreDownloadedCard(context: Context, card: android.os.Bundle) {
+    if (UpdateDownloadService.downloading) return
+    @Suppress("DEPRECATION")
+    val installed = context.packageManager.getPackageInfo(context.packageName, 0)
+    val installedCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(installed)
+    if (archiveCode(context, apkFile(context)) <= installedCode) return
+    showDownloaded(context, card.getString(EXTRA_DOWNLOADED_VERSION) ?: "", card.getString(EXTRA_DOWNLOADED_NOTES) ?: "")
   }
 
   /** Starts the background download (the drawer's Update and the notification's Install alike) */

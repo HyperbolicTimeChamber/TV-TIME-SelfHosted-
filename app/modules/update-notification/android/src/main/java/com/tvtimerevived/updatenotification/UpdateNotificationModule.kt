@@ -33,6 +33,11 @@ class UpdateNotificationModule : Module() {
       UpdateNotifications.cancelDownload(context)
     }
 
+    // The drawer's Install: the same way as the card's, so the card goes with it
+    Function("openInstaller") {
+      appContext.throwingActivity.startActivity(InstallActivity.intent(context))
+    }
+
     Function("cleanupInstalledApk") {
       UpdateNotifications.cleanupInstalledApk(context)
     }
