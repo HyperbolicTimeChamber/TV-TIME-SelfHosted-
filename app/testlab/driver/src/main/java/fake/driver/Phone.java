@@ -178,7 +178,7 @@ final class Phone {
 		return TEST.getTargetContext().getResources().getDisplayMetrics().density;
 	}
 
-	/** The cards' round mark buttons on screen, top first (they have no label) */
+	/** The cards' round mark buttons on screen, top first, found by size */
 	static List<Rect> markButtons() {
 		List<Rect> found = new ArrayList<>();
 		float size = 38 * dp();

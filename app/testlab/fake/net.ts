@@ -1,6 +1,6 @@
 /**
  * How the made-up server answers: quick, slow, not at all, or refusing some writes. Picked by the link the app is
- * opened with (fakedata://set?net=slow), and changed the same way while it runs.
+ * opened with (fakedata://set?net=slow), and changed the same way while it runs. `busy=1` keeps the JS thread busy.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Linking } from "react-native";
@@ -32,6 +32,31 @@ export const refuses = () => net === Net.FLAKY && ++writes % 3 === 0;
 
 const note = (text: string) => console.warn(`[fake] ${text}`);
 
+/** Notes when a request went out and came back, while the server is slow: shows what waits for what */
+export async function traced<T>(what: string, run: () => Promise<T>): Promise<T> {
+	if (net !== Net.SLOW) return run();
+	const from = Date.now();
+	try {
+		return await run();
+	} finally {
+		note(`${what} ${from % 1e6}-${Date.now() % 1e6}`);
+	}
+}
+
+/** A phone with its hands full: the JS thread is taken for BUSY_MS, over and over */
+const BUSY_MS = 650;
+const BUSY_GAP_MS = 150;
+let busy: ReturnType<typeof setInterval> | null = null;
+function setBusy(on: boolean) {
+	if (busy) clearInterval(busy);
+	busy = null;
+	if (on)
+		busy = setInterval(() => {
+			const until = Date.now() + BUSY_MS;
+			while (Date.now() < until);
+		}, BUSY_MS + BUSY_GAP_MS);
+}
+
 function obey(url: string | null) {
 	if (!url?.startsWith(SCHEME)) return;
 	const params = new Map(
@@ -39,6 +64,7 @@ function obey(url: string | null) {
 	);
 	const wanted = params.get("net") as Net | undefined;
 	if (wanted && Object.values(Net).includes(wanted)) net = wanted;
+	setBusy(params.get("busy") === "1");
 	note(`net=${net}`);
 	const theme = params.get("theme");
 	if (theme) {

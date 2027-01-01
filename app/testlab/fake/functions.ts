@@ -2,7 +2,7 @@
 import { CloudFunction, MediaType, WatchStatus } from "../../src/enums";
 import { catalogIds, catalogShow, USER_ID } from "./data";
 import { increment, serverDoc, serverTimestamp, serverWrites, Timestamp } from "./firestore";
-import { isHanging, latency, refuses, sleep } from "./net";
+import { isHanging, latency, refuses, sleep, traced } from "./net";
 import { type Data, FakeError, WriteKind } from "./store";
 import { listRow } from "./tmdb";
 
@@ -110,7 +110,7 @@ export const connectFunctionsEmulator = () => undefined;
 export const httpsCallable = (_functions: unknown, name: string) => async (data: unknown) => {
 	const hanging = isHanging();
 	const refused = name === CloudFunction.MARK_SEASON_WATCHED && refuses();
-	await sleep(latency());
+	await traced(`call ${name}`, () => sleep(latency()));
 	const run = handlers[name as CloudFunction];
 	if (hanging || refused || !run) throw unavailable();
 	return { data: await run(data) };

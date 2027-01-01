@@ -1,6 +1,6 @@
 /** @react-native-firebase/firestore, answered from memory */
 import { seed } from "./data";
-import { isHanging, latency, prepared, refuses, saveLog, sleep } from "./net";
+import { isHanging, latency, prepared, refuses, saveLog, sleep, traced } from "./net";
 import {
 	type Change,
 	type Data,
@@ -128,10 +128,10 @@ export class QueryDocumentSnapshot {}
 const unavailable = () =>
 	new FakeError("firestore/unavailable", "The service is currently unavailable. This is most likely a transient condition.");
 /** A round trip to the server */
-async function trip() {
+async function trip(what = "") {
 	await ready;
 	const hanging = isHanging();
-	await sleep(latency());
+	await traced(`read ${what}`, () => sleep(latency()));
 	if (hanging) throw unavailable();
 }
 
@@ -139,7 +139,7 @@ async function trip() {
 const seen = new Set<string>();
 
 export async function getDocFromServer(ref: DocRef) {
-	await trip();
+	await trip(ref.path);
 	seen.add(ref.path);
 	return snapshot(ref.path, store.get(ref.path), false);
 }
@@ -157,7 +157,7 @@ function runQuery(from: ColRef | Query, fromCache: boolean) {
 	return querySnapshot(spec, rows, rows.map(([id, data]) => ({ type: "added", id, data })), fromCache);
 }
 export async function getDocsFromServer(from: ColRef | Query) {
-	await trip();
+	await trip(specOf(from).collection);
 	return runQuery(from, false);
 }
 export const getDocs = getDocsFromServer;
@@ -166,7 +166,7 @@ export async function getDocsFromCache(from: ColRef | Query) {
 	return openedBefore ? runQuery(from, true) : querySnapshot(specOf(from), [], [], true);
 }
 export async function getCountFromServer(from: ColRef | Query) {
-	await trip();
+	await trip(`count ${specOf(from).collection}`);
 	const count = store.run(specOf(from)).length;
 	return { data: () => ({ count }) };
 }
@@ -194,7 +194,7 @@ export function onSnapshot(target: DocRef | ColRef | Query, ...rest: any[]): () 
 		}
 	};
 	// No answer: a listener keeps waiting, it doesn't fail
-	const attempt = () => void trip().then(start, () => !stopped && attempt());
+	const attempt = () => void trip(`listen ${target.kind === "doc" ? target.path : specOf(target).collection}`).then(start, () => !stopped && attempt());
 	attempt();
 	return () => {
 		stopped = true;

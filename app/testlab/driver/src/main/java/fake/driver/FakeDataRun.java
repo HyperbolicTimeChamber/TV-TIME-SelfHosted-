@@ -164,12 +164,12 @@ public class FakeDataRun {
 			}
 			Rect card = marks.get(1);
 			long from = SystemClock.elapsedRealtime();
-			tap(width() / 2, card.bottom + (int) (8 * dp()));
+			tap(card.left - (int) (24 * dp()), card.centerY());
 			boolean opened = waitFor(textLike("Mark (as|\\d).*"), 6000);
 			p.check(opened, "episode card opens");
 			if (!opened) {
 				// Once more, so a lost tap doesn't cost the whole carousel check
-				tap(width() / 2, card.bottom + (int) (8 * dp()));
+				tap(card.left - (int) (24 * dp()), card.centerY());
 				if (!p.check(waitFor(textLike("Mark (as|\\d).*"), 6000), "episode card opens on the second tap")) return;
 			}
 			p.write("card open after " + (SystemClock.elapsedRealtime() - from) + " ms");
@@ -207,7 +207,8 @@ public class FakeDataRun {
 		return null;
 	}
 
-	@Test public void s05_slowServer() {
+	/** Last: each request takes seconds, so this one alone can eat a minute */
+	@Test public void s13_slowServer() {
 		step(p -> {
 			p.open("net=slow", true);
 			p.shot("first_card");
@@ -233,10 +234,33 @@ public class FakeDataRun {
 		});
 	}
 
+	/** Marks while the phone is busy with something else */
+	@Test public void s05_busyPhone() {
+		step(p -> {
+			p.open("net=fast&busy=1", false);
+			sleep(2500);
+			for (int i = 0; i < 2; i++) {
+				int y = headingY();
+				List<Rect> marks = markButtons();
+				if (!p.check(y >= 0 && marks.size() >= 2, "heading and mark buttons found")) return;
+				p.write("two marks on a busy phone now");
+				tap(marks.get(0).centerX(), marks.get(0).centerY());
+				sleep(250);
+				tap(marks.get(1).centerX(), marks.get(1).centerY());
+				sleep(2500);
+				checkRest(p, y, "busy phone");
+				p.shot("busy" + i);
+			}
+			link("fakedata://set?net=fast");
+			sleep(300);
+		});
+	}
+
 	@Test public void s06_refusedWrites() {
 		step(p -> {
 			p.open("net=flaky", false);
 			sleep(1000);
+			int y = headingY();
 			for (int i = 0; i < 3; i++) {
 				List<Rect> marks = markButtons();
 				if (marks.isEmpty()) break;
@@ -249,6 +273,7 @@ public class FakeDataRun {
 			if (ok != null) tap(ok.centerX(), ok.centerY());
 			sleep(600);
 			p.shot("after_ok");
+			checkRest(p, y, "refused mark");
 			link("fakedata://set?net=hang");
 			sleep(300);
 			link("watchloom://show/tv/37854");

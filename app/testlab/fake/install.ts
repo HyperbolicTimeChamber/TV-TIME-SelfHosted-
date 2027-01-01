@@ -1,6 +1,6 @@
 /** Runs before the app's own code: every web request is answered here or refused */
 import axios, { AxiosError, type AxiosResponse } from "axios";
-import { isHanging, latency, sleep } from "./net";
+import { isHanging, latency, sleep, traced } from "./net";
 import { tmdbAnswer } from "./tmdb";
 
 const TMDB = "https://api.themoviedb.org/3";
@@ -8,7 +8,7 @@ const TMDB = "https://api.themoviedb.org/3";
 axios.defaults.adapter = async (config) => {
 	const url = `${config.baseURL ?? ""}${config.url ?? ""}`;
 	const hanging = isHanging();
-	await sleep(latency());
+	await traced(`web ${url.split("?")[0]}`, () => sleep(latency()));
 	if (hanging || !url.startsWith(TMDB)) {
 		console.warn(`[fake] refused ${url.split("?")[0]}`);
 		throw new AxiosError("Network Error", AxiosError.ERR_NETWORK, config);
@@ -21,7 +21,7 @@ axios.defaults.adapter = async (config) => {
 
 globalThis.fetch = (async (input: unknown) => {
 	const url = String((input as { url?: string })?.url ?? input);
-	await sleep(latency());
+	await traced(`web ${url.split("?")[0]}`, () => sleep(latency()));
 	// The viewer's country, by their address
 	if (url.startsWith("https://api.country.is")) return { ok: true, status: 200, json: async () => ({ country: "DE" }) };
 	console.warn(`[fake] refused ${url.split("?")[0]}`);
