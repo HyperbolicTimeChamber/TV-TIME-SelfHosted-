@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { runOnJS, useAnimatedReaction, type SharedValue } from "react-native-reanimated";
 import { historyStep, nearOldest } from "../../../utils/historyScroll";
 
@@ -18,7 +18,8 @@ export function useEndlessHistory({
 	loading,
 	load,
 	reveal,
-	cancelGlide,
+	moving,
+	onUserScroll,
 	resetKey,
 }: {
 	/** The list's scroll offset and where "What's Up Next" sits in it, on the UI thread */
@@ -32,7 +33,10 @@ export function useEndlessHistory({
 	loading: boolean;
 	load: () => void;
 	reveal: () => void;
-	cancelGlide: () => void;
+	/** Set while the list is dragged or flung */
+	moving: RefObject<boolean>;
+	/** The user takes the list over: scrolls from code end */
+	onUserScroll: () => void;
 	/** Another set of history (the filter): what was asked for before doesn't count */
 	resetKey?: string;
 }) {
@@ -48,7 +52,6 @@ export function useEndlessHistory({
 		[listH],
 	);
 
-	const moving = useRef(false);
 	const busyUntil = useRef(0);
 	/** How much was loaded when the last load began; null = none since the user last scrolled */
 	const askedAt = useRef<number | null>(null);
@@ -89,7 +92,7 @@ export function useEndlessHistory({
 			}
 		};
 		step.current();
-	}, [touched, near, hidden, loaded, hasMore, loading, load, reveal, settle]);
+	}, [moving, touched, near, hidden, loaded, hasMore, loading, load, reveal, settle]);
 	useEffect(
 		() => () => {
 			if (timer.current) clearTimeout(timer.current);
@@ -103,13 +106,13 @@ export function useEndlessHistory({
 		moving.current = true;
 		askedAt.current = null;
 		setTouched(true);
-		cancelGlide();
+		onUserScroll();
 		step.current();
-	}, [cancelGlide]);
+	}, [moving, onUserScroll]);
 	const rest = useCallback(() => {
 		moving.current = false;
 		stepIn(Math.max(0, busyUntil.current - Date.now()));
-	}, [stepIn]);
+	}, [moving, stepIn]);
 	const onScrollEndDrag = useCallback(() => {
 		if (restTimer.current) clearTimeout(restTimer.current);
 		restTimer.current = setTimeout(rest, MOMENTUM_WAIT_MS);
@@ -117,7 +120,7 @@ export function useEndlessHistory({
 	const onMomentumScrollBegin = useCallback(() => {
 		if (restTimer.current) clearTimeout(restTimer.current);
 		moving.current = true;
-	}, []);
+	}, [moving]);
 	const onMomentumScrollEnd = rest;
 
 	return {
