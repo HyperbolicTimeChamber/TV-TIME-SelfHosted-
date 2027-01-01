@@ -1320,6 +1320,13 @@ export function useWatchlistData(userId: string | undefined) {
 	// the list card's own mark, must not write a second time
 	const savingMarks = useRef<PendingWrites>(new Map());
 	const savingUnmarks = useRef<PendingWrites>(new Map());
+	/** Resolves once the show's marks / unwatches under way are done; null = none */
+	const savesUnderWay = useCallback((tmdbId: number) => {
+		const saves = [...savingMarks.current, ...savingUnmarks.current]
+			.filter(([key]) => key.startsWith(`${tmdbId}_`))
+			.map(([, saving]) => saving);
+		return saves.length > 0 ? Promise.allSettled(saves) : null;
+	}, []);
 
 	const markCard = useCallback(
 		async (item: EnrichedTrackingItem) => {
@@ -2067,6 +2074,7 @@ export function useWatchlistData(userId: string | undefined) {
 		handleMarkWatchedThrough,
 		handleUnmarkEpisode,
 		handleCarouselMarkWatched,
+		savesUnderWay,
 		handleSkipEpisode,
 		rewatchFloor,
 		pointerFor,

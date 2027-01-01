@@ -189,6 +189,26 @@ describe("Watch List saves that fail", () => {
 		expect(results).toEqual([true, true, true]);
 	});
 
+	it("the card opened again while a mark saves shows the watch once it's saved", async () => {
+		const view = open();
+		const finish = heldMark();
+		let marking: Promise<unknown> = Promise.resolve();
+		await run(async () => {
+			marking = view.current.handleCarouselMarkWatched(SHOW, 1, 1);
+			await view.current.handleCardPress(SHOW, MediaType.TV);
+		});
+		expect(view.current.epModalData?.watchedKeys.get("S01E01")).toBeUndefined();
+		await run(() => {
+			client.setQueryData(
+				[QueryKey.WATCHED_EPISODES, "u1", SHOW],
+				[{ id: "1_S01E01", tmdbShowId: SHOW, season: 1, episode: 1, watchCount: 1 }],
+			);
+			finish();
+			return marking;
+		});
+		expect(view.current.epModalData?.watchedKeys.get("S01E01")).toBe(1);
+	});
+
 	it("mark through waits for a mark still saving and doesn't write it again", async () => {
 		const view = open();
 		const finish = heldMark();

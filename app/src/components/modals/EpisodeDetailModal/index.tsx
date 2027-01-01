@@ -213,12 +213,13 @@ export default function EpisodeDetailModal({
 	const applyCount = useCallback(
 		async (key: string, delta: 1 | -1, action: () => Promise<boolean | void>) => {
 			if (pendingRef.current.has(key)) return;
+			// From the tap: the counts may be read again (with this very watch) before it's done
+			const count = (localWatched.get(key) ?? 0) + delta;
 			setPending(key, true);
 			try {
 				if ((await action()) === false) return;
 				setLocalWatched((prev) => {
 					const next = new Map(prev);
-					const count = (next.get(key) ?? 0) + delta;
 					if (count <= 0) next.delete(key);
 					else next.set(key, count);
 					return next;
@@ -227,7 +228,7 @@ export default function EpisodeDetailModal({
 				setPending(key, false);
 			}
 		},
-		[setPending],
+		[setPending, localWatched],
 	);
 
 	const handleMark = useCallback(

@@ -136,6 +136,7 @@ export function useWatchlistScreen(
 		handleMarkWatchedThrough,
 		handleUnmarkEpisode,
 		handleCarouselMarkWatched,
+		savesUnderWay,
 		handleSkipEpisode,
 		showMap,
 		rewatchFloor,
@@ -271,6 +272,16 @@ export function useWatchlistScreen(
 			});
 			setEpModalVisible(true);
 
+			// Opened again while a mark saves: the counts above are from before it, and a tap once it's
+			// saved would count it twice
+			void savesUnderWay(tmdbId)?.then(() => {
+				const rows = queryClient.getQueryData<WatchedEpisode[]>(watchedKey);
+				if (!rows) return;
+				setEpModalData((prev) =>
+					prev?.tmdbId === tmdbId ? { ...prev, watchedKeys: watchedKeysOf(rows) } : prev,
+				);
+			});
+
 			// …and the real counts in the background, oldest source first
 			if (cachedWatched) return;
 			const uid = user?.uid;
@@ -293,7 +304,7 @@ export function useWatchlistScreen(
 				.then((snap) => patch(rowsOf(snap)))
 				.catch(() => {});
 		},
-		[user?.uid, queryClient],
+		[user?.uid, queryClient, savesUnderWay],
 	);
 
 	// Reads the list through a ref: depending on listData made it a new function on every list
