@@ -12,12 +12,15 @@ export enum Net {
 	HANG = "hang",
 	/** Every third write is refused */
 	FLAKY = "flaky",
+	/** Every write is refused, after `wait` ms */
+	REFUSE = "refuse",
 }
 const HANG_MS = 20_000;
 const SCHEME = "fakedata://";
 
 let net = Net.FAST;
 let writes = 0;
+let refusedAfter = 0;
 /** Repeatable "random": a run on two phones gets the same waits */
 let randomState = 7;
 const random = () => (randomState = (randomState * 16807) % 2147483647) / 2147483647;
@@ -25,10 +28,10 @@ const random = () => (randomState = (randomState * 16807) % 2147483647) / 214748
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /** How long this request takes */
 export const latency = () =>
-	net === Net.SLOW ? 1500 + random() * 2500 : net === Net.HANG ? HANG_MS : 30 + random() * 40;
+	net === Net.REFUSE ? refusedAfter : net === Net.SLOW ? 1500 + random() * 2500 : net === Net.HANG ? HANG_MS : 30 + random() * 40;
 export const isHanging = () => net === Net.HANG;
 /** Whether this write is refused (call once per write) */
-export const refuses = () => net === Net.FLAKY && ++writes % 3 === 0;
+export const refuses = () => net === Net.REFUSE || (net === Net.FLAKY && ++writes % 3 === 0);
 
 const note = (text: string) => console.warn(`[fake] ${text}`);
 
@@ -64,6 +67,7 @@ function obey(url: string | null) {
 	);
 	const wanted = params.get("net") as Net | undefined;
 	if (wanted && Object.values(Net).includes(wanted)) net = wanted;
+	refusedAfter = Number(params.get("wait") ?? 0);
 	setBusy(params.get("busy") === "1");
 	note(`net=${net}`);
 	const theme = params.get("theme");

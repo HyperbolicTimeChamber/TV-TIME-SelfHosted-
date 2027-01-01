@@ -258,22 +258,23 @@ public class FakeDataRun {
 
 	@Test public void s06_refusedWrites() {
 		step(p -> {
-			p.open("net=flaky", false);
+			p.open("net=fast", false);
 			sleep(1000);
-			int y = headingY();
-			for (int i = 0; i < 3; i++) {
+			// The refusal lands before, while and after the marked card's row joins the history
+			for (int wait : new int[] { 0, 150, 350, 900 }) {
+				link("fakedata://set?net=refuse&wait=" + wait);
+				sleep(300);
+				int y = headingY();
 				List<Rect> marks = markButtons();
-				if (marks.isEmpty()) break;
+				if (!p.check(y >= 0 && !marks.isEmpty(), "heading and mark buttons found")) break;
 				tap(marks.get(0).centerX(), marks.get(0).centerY());
-				sleep(1800);
+				waitFor(By.text("OK"), 5000);
+				Rect ok = bounds(By.text("OK"));
+				p.check(ok != null, "message after a mark refused after " + wait + " ms");
+				p.shot("refused" + wait);
+				if (ok != null) tap(ok.centerX(), ok.centerY());
+				checkRest(p, y, "mark refused after " + wait + " ms");
 			}
-			p.shot("refused");
-			Rect ok = bounds(By.text("OK"));
-			p.write("message after refused writes: " + (ok != null));
-			if (ok != null) tap(ok.centerX(), ok.centerY());
-			sleep(600);
-			p.shot("after_ok");
-			checkRest(p, y, "refused mark");
 			link("fakedata://set?net=hang");
 			sleep(300);
 			link("watchloom://show/tv/37854");
@@ -435,8 +436,18 @@ public class FakeDataRun {
 				p.problem("no trailer on the page");
 				return;
 			}
-			tap(play.centerX(), play.centerY());
-			sleep(4500);
+			// A tap on a page that still coasts only stops it
+			for (int i = 0; i < 2; i++) {
+				sleep(900);
+				play = bounds(label("Play .*trailer"));
+				if (play == null) break;
+				p.write("trailer tap " + (i + 1));
+				tap(play.centerX(), play.centerY());
+				sleep(1200);
+				if (bounds(label("Play .*trailer")) == null) break;
+			}
+			p.check(bounds(label("Play .*trailer")) == null, "trailer opens");
+			sleep(3300);
 			p.shot("trailer");
 			ui.setOrientationLeft();
 			sleep(2000);
