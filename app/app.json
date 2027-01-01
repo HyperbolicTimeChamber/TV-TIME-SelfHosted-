@@ -67,6 +67,7 @@
 			],
 			"./plugins/withNotificationColorFix",
 			"./plugins/withFoldableRotation",
+			"./plugins/withDarkNavigationBar",
 			"expo-background-task",
 			[
 				"expo-font",
