@@ -818,6 +818,8 @@ export default function WatchlistTab() {
 			followUpNext();
 			setNoAnchor(true);
 			setLayoutMoving(true);
+			// The scroll goes back at once: rows gliding to their places would start a row too low
+			setBulkSwap(true);
 		}
 		// Rows the list dropped: a swipe banner one was held on clears (after this commit)
 		for (const r of prevRows) {
