@@ -223,7 +223,13 @@ export function WhereToWatchCompact({
 					</button>
 				)}
 			</div>
-			<BottomSheet visible={sheetOpen} label="Where to Watch" onClose={() => setSheetOpen(false)}>
+			{/* trapFocus: it also opens over the episode card, whose own trap would pull Tab back */}
+			<BottomSheet
+				visible={sheetOpen}
+				label="Where to Watch"
+				onClose={() => setSheetOpen(false)}
+				trapFocus
+			>
 				<div className={styles.sheetBody}>
 					<div className={styles.creditRow}>
 						<h3 className={styles.sheetTitle}>Where to Watch{country ? ` in ${country}` : ""}</h3>
