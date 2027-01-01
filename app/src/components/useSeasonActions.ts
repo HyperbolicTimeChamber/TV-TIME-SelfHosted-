@@ -1158,11 +1158,13 @@ export function useSeasonActions({
 	 *  level — packed, so the catch-up reads as just watched */
 	const handleCarouselMarkThrough = useCallback(
 		async (_tmdbId: number, _season: number, episode: number): Promise<EpisodeRef[] | false> => {
+			// A mark still saving isn't in the counts yet: the range would write it again
+			if (markingEps.size > 0) return false;
 			const ne = trackingItem?.nextEpisode;
 			const from = ne && ne.season === season.season_number ? ne.episode : 1;
 			return doMarkEpisodeRange(from, episode, currentRewatchLevel ?? 1, true);
 		},
-		[trackingItem, season.season_number, currentRewatchLevel, doMarkEpisodeRange],
+		[markingEps, trackingItem, season.season_number, currentRewatchLevel, doMarkEpisodeRange],
 	);
 
 	const handleCarouselUnmark = useCallback(
