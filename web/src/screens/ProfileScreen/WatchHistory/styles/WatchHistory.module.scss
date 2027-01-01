@@ -107,9 +107,14 @@
 	min-width: 0;
 	border-radius: 16px;
 	padding: 16px;
-	background: var(--card-dark);
+	background: var(--card-face);
 	border: none;
-	color: var(--on-image);
+	color: var(--on-card);
+	/* The pills on the card (StatusPill, WatchCountPill) */
+	--pill-base: var(--card-pill-base);
+	--chip-bg: var(--card-chip);
+	--chip-fg: var(--on-card);
+	--chip-circle: var(--card-chip-strong);
 	text-align: left;
 	cursor: pointer;
 
@@ -134,7 +139,7 @@
 	position: absolute;
 	inset: 0;
 	border-radius: inherit;
-	background: rgba(0, 0, 0, 0.55);
+	background: var(--card-wash);
 }
 
 /* Logo + status pill on top, then full-width title, then the Ongoing / Ended / year pill */
@@ -181,6 +186,7 @@
 	max-width: 100%;
 	object-fit: contain;
 	object-position: left center;
+	filter: var(--card-logo-filter, none);
 }
 
 .cardTitle {
@@ -217,7 +223,7 @@
 
 /* Last Watched / Total Time Spent: white softened a touch, full white read too strong */
 .timeLabel {
-	color: color-mix(in srgb, var(--on-image) 95%, transparent);
+	color: color-mix(in srgb, var(--on-card) 95%, transparent);
 	font-size: 13px;
 	font-weight: 500;
 	margin-bottom: 4px;
@@ -225,7 +231,7 @@
 
 .timeSpent {
 	display: block;
-	color: color-mix(in srgb, var(--on-image) 95%, transparent);
+	color: color-mix(in srgb, var(--on-card) 95%, transparent);
 	font-size: 30px;
 	font-weight: 600;
 	letter-spacing: -0.5px;
@@ -269,8 +275,8 @@
 .tagPill {
 	border-radius: 999px;
 	padding: 3px 10px;
-	background: rgba(255, 255, 255, 0.22);
-	color: var(--on-image);
+	background: var(--card-chip);
+	color: var(--on-card);
 	font-size: 12px;
 	font-weight: 600;
 }

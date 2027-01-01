@@ -10,6 +10,8 @@ interface Props {
 	compact?: boolean;
 	/** Over a backdrop beside the back / share buttons: their dark overlay fill */
 	overlay?: boolean;
+	/** On a themed card (Watch History's), not on a photo */
+	onCard?: boolean;
 }
 
 /**
@@ -22,16 +24,23 @@ export default function WatchCountPill({
 	label = "Watch Count",
 	compact = false,
 	overlay = false,
+	onCard = false,
 }: Readonly<Props>) {
 	const size = compact ? compactStyles : fullStyles;
 	const maxScale = compact ? COMPACT_PILL_MAX_SCALE : undefined;
 	return (
-		<View style={[styles.pill, size.pill, overlay && styles.overlay]}>
-			<Text maxFontSizeMultiplier={maxScale} style={[styles.text, size.text]}>
+		<View style={[styles.pill, size.pill, overlay && styles.overlay, onCard && styles.cardPill]}>
+			<Text
+				maxFontSizeMultiplier={maxScale}
+				style={[styles.text, size.text, onCard && styles.cardText]}
+			>
 				{label}
 			</Text>
-			<View style={[styles.circle, size.circle]}>
-				<Text maxFontSizeMultiplier={maxScale} style={[styles.text, size.text]}>
+			<View style={[styles.circle, size.circle, onCard && styles.cardCircle]}>
+				<Text
+					maxFontSizeMultiplier={maxScale}
+					style={[styles.text, size.text, onCard && styles.cardText]}
+				>
 					{count}
 				</Text>
 			</View>
@@ -48,6 +57,9 @@ const styles = themedStyles(() => StyleSheet.create({
 		backgroundColor: tint(colors.onImage, 0.22),
 	},
 	overlay: { backgroundColor: colors.badgeOverlay },
+	cardPill: { backgroundColor: colors.cardChip },
+	cardCircle: { backgroundColor: colors.cardChipStrong },
+	cardText: { color: colors.onCard },
 	// No extra font padding: Android adds it above the digits, which pushed the count off-centre
 	text: { color: colors.onImage, fontWeight: "700", includeFontPadding: false },
 	circle: {
