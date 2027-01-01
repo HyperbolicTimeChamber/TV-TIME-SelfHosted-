@@ -12,6 +12,8 @@ export default function StatLabel({ label }: Readonly<{ label: string }>) {
 	const [wrappedWidth, setWrappedWidth] = useState<number | null>(null);
 	return (
 		<Text
+			// The avatar stands between the two lower labels
+			maxFontSizeMultiplier={1.1}
 			style={[
 				styles.statLabel,
 				// +1: rounding down a line's width could wrap it again
