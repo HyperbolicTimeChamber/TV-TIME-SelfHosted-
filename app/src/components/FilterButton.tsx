@@ -148,8 +148,9 @@ export default function FilterButton() {
 
 	return (
 		<View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-			{open && (
+			{mounted && (
 				// Takes the whole touch: a tap outside closes the pills and doesn't open the card under it
+				// (also while they close)
 				<View
 					style={StyleSheet.absoluteFill}
 					onStartShouldSetResponder={() => true}

@@ -79,6 +79,20 @@ describe("Home filter button (web)", () => {
 		expect(screen.getByText("You're all caught up.")).toBeInTheDocument();
 	});
 
+	it("the choices come after the button in Tab order; the click catcher stays while they close", () => {
+		const { container } = open("/home");
+		const catcher = () => container.querySelector('[class*="backdrop"]');
+		fireEvent.click(button());
+		for (const name of ["All", "Movies"]) {
+			const choice = screen.getByRole("button", { name });
+			expect(button().compareDocumentPosition(choice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		}
+		fireEvent.keyDown(window, { key: "Escape" });
+		// Still closing
+		expect(screen.getByRole("button", { name: "All", hidden: true })).toBeInTheDocument();
+		expect(catcher()).not.toBeNull();
+	});
+
 	it("Escape closes the choices", () => {
 		open("/home");
 		fireEvent.click(button());
