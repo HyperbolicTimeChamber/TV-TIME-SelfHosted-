@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+	ActivityIndicator,
 	Linking,
 	Modal,
 	Pressable as RNPressable,
@@ -17,7 +18,7 @@ import { Image } from "expo-image";
 import Icon from "./Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useZoomFromThumb, type ScreenRect } from "../hooks/useZoomFromThumb";
-import { useSubjectLink } from "../hooks/useSubjectLink";
+import { useResolveSubjectLink, useSubjectLink } from "../hooks/useSubjectLink";
 import { tmdbLogoUri, tmdbPosterUri } from "../hooks/useTmdbImage";
 import { PhotoSubjectKind, IconName } from "../enums";
 import type { PhotoSubject } from "../types";
@@ -31,6 +32,7 @@ const STUDIO_RADIUS = 20;
 const PILL_H = 48;
 const PILL_GAP = spacing.lg;
 const PHOTO_FADE_MS = 150;
+const PILL_ICON = 14;
 
 const photoUri = (subject: PhotoSubject, width: number) =>
 	subject.kind === PhotoSubjectKind.STUDIO
@@ -55,6 +57,27 @@ function PhotoViewer({
 	const insets = useSafeAreaInsets();
 	const { url, label, resolving } = useSubjectLink(subject);
 	const studio = subject.kind === PhotoSubjectKind.STUDIO;
+	const resolveLink = useResolveSubjectLink();
+	/** Tapped while the link was still being looked up: it opens once it's there */
+	const [opening, setOpening] = useState(false);
+	const closed = useRef(false);
+	useEffect(() => {
+		closed.current = false;
+		return () => {
+			closed.current = true;
+		};
+	}, []);
+	const openLink = async () => {
+		if (opening) return;
+		let target = url;
+		if (resolving) {
+			setOpening(true);
+			target = await resolveLink(subject);
+			if (closed.current) return;
+			setOpening(false);
+		}
+		Linking.openURL(target).catch(() => {});
+	};
 
 	const frame = useMemo(() => {
 		const aspect = studio ? STUDIO_ASPECT : PERSON_ASPECT;
@@ -64,7 +87,11 @@ function PhotoViewer({
 		return { width: w, height: h, left: (width - w) / 2, top: (height - h - PILL_GAP - PILL_H) / 2 };
 	}, [width, height, insets.top, insets.bottom, studio, subject.kind]);
 	const frameRadius = studio ? STUDIO_RADIUS : frame.width / 2;
-	const { progress, startScale, fade, zoom, close } = useZoomFromThumb(origin, frame, onClose);
+	const { progress, startScale, fade, zoom, close: zoomOut } = useZoomFromThumb(origin, frame, onClose);
+	const close = () => {
+		closed.current = true;
+		zoomOut();
+	};
 
 	const photo = useAnimatedStyle(() => ({
 		// Fades in over the first stretch: a portrait cast card isn't the circle it grows into
@@ -112,20 +139,22 @@ function PhotoViewer({
 				pointerEvents="box-none"
 			>
 				<RNPressable
-					style={({ pressed }) => [styles.pill, (pressed || resolving) && styles.pillDim]}
-					disabled={resolving}
-					onPress={() => {
-						Linking.openURL(url).catch(() => {});
-					}}
+					style={({ pressed }) => [styles.pill, pressed && styles.pillDim]}
+					onPress={openLink}
 					accessibilityRole="link"
 					accessibilityLabel={`${subject.name}, ${label}`}
+					accessibilityState={{ busy: opening }}
 				>
 					<Text style={styles.pillName} numberOfLines={1}>
 						{subject.name}
 					</Text>
 					<View style={styles.pillDivider} />
 					<Text style={styles.pillLink}>{label}</Text>
-					<Icon name={IconName.OPEN} size={14} color={colors.primary} />
+					{opening ? (
+						<ActivityIndicator size={PILL_ICON} color={colors.primary} />
+					) : (
+						<Icon name={IconName.OPEN} size={PILL_ICON} color={colors.primary} />
+					)}
 				</RNPressable>
 			</Reanimated.View>
 		</Modal>

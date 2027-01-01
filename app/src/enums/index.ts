@@ -408,6 +408,8 @@ export const SEARCH_MAX_QUERY_LENGTH = 100;
 export const CAST_SEARCH_MAX_LENGTH = 50;
 /** Cast cards on the info page before View All (functions FEATURED_CAST_MAX) */
 export const FEATURED_CAST_MAX = 10;
+/** A tapped person / studio link still being looked up opens the fallback after this long */
+export const SUBJECT_LINK_WAIT_MS = 4000;
 /** The cast sheet's search waits this long after the last keystroke */
 export const CAST_SEARCH_DEBOUNCE_MS = 250;
 

@@ -1,8 +1,9 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
+import { Spin } from "antd";
 import Icon from "./Icon";
-import { useSubjectLink } from "@app/hooks/useSubjectLink";
+import { useResolveSubjectLink, useSubjectLink } from "@app/hooks/useSubjectLink";
 import { tmdbLogoUri, tmdbPosterUri } from "@app/hooks/useTmdbImage";
 import { PhotoSubjectKind, IconName } from "@app/enums";
 import type { PhotoSubject } from "@app/types";
@@ -57,6 +58,28 @@ function PhotoViewerContent({
 	const { url, label, resolving } = useSubjectLink(subject);
 	const [frame] = useState(() => frameFor(subject.kind));
 	const studio = subject.kind === PhotoSubjectKind.STUDIO;
+	const resolveLink = useResolveSubjectLink();
+	/** Clicked while the link was still being looked up: its tab goes there once it's known */
+	const [opening, setOpening] = useState(false);
+	const waiting = useRef<Window | null>(null);
+	// Closed meanwhile: the empty tab goes too
+	useEffect(() => () => waiting.current?.close(), []);
+	const openLink = async (e: MouseEvent) => {
+		if (!resolving) return;
+		e.preventDefault();
+		if (opening) return;
+		// Opened in the click itself: a later one is blocked as a popup
+		const tab = window.open("", "_blank");
+		if (!tab) return;
+		tab.opener = null;
+		waiting.current = tab;
+		setOpening(true);
+		const target = await resolveLink(subject);
+		if (waiting.current !== tab) return;
+		waiting.current = null;
+		setOpening(false);
+		if (!tab.closed) tab.location.href = target;
+	};
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
 		window.addEventListener("keydown", onKey);
@@ -106,7 +129,9 @@ function PhotoViewerContent({
 				exit={{ opacity: 0, transition: { duration: CLOSE_S / 2 } }}
 			>
 				<a
-					className={`${styles.pill} ${resolving ? styles.pillResolving : ""}`}
+					className={styles.pill}
+					onClick={openLink}
+					aria-busy={opening}
 					href={url}
 					target="_blank"
 					rel="noopener noreferrer"
@@ -115,7 +140,11 @@ function PhotoViewerContent({
 					<span className={styles.pillName}>{subject.name}</span>
 					<span className={styles.pillDivider} />
 					<span className={styles.pillLink}>{label}</span>
-					<Icon name={IconName.OPEN} size={14} className={styles.pillLink} />
+					{opening ? (
+						<Spin size="small" />
+					) : (
+						<Icon name={IconName.OPEN} size={14} className={styles.pillLink} />
+					)}
 				</a>
 			</motion.div>
 		</>

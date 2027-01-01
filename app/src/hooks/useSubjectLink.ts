@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchSubjectLink } from "../services/titleExtras";
 import { linkFrom, personLink, studioLink, type SubjectLink } from "../utils/subjectLink";
-import { PhotoSubjectKind, QueryKey } from "../enums";
+import { PhotoSubjectKind, QueryKey, SUBJECT_LINK_WAIT_MS } from "../enums";
 import type { PhotoSubject } from "../types";
 
 /** Before the CF has answered, or when it couldn't */
@@ -16,8 +16,9 @@ const linkQuery = (subject: PhotoSubject) => ({
 });
 
 /**
- * For lists, where asking up front would mean a call per row: a subject's link when it's tapped
- * (same cache as the viewer's), the fallback if the CF can't answer
+ * A subject's link when it's tapped, from the same cache (and the same call, if one is under way) as useSubjectLink: in
+ * lists, where asking up front would mean a call per row, and in the viewer while it's still looking. The fallback if the
+ * CF can't answer, or takes longer than SUBJECT_LINK_WAIT_MS
  */
 export function useResolveSubjectLink() {
 	const queryClient = useQueryClient();
@@ -25,9 +26,13 @@ export function useResolveSubjectLink() {
 		async (subject: PhotoSubject): Promise<string> => {
 			const stored = linkFrom(subject, subject);
 			if (stored) return stored.url;
-			const link = await queryClient
-				.fetchQuery(linkQuery(subject))
-				.catch(() => fallbackLink(subject));
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const tooLong = new Promise<SubjectLink>((resolve) => {
+				timer = setTimeout(() => resolve(fallbackLink(subject)), SUBJECT_LINK_WAIT_MS);
+			});
+			const asked = queryClient.fetchQuery(linkQuery(subject)).catch(() => fallbackLink(subject));
+			const link = await Promise.race([asked, tooLong]);
+			clearTimeout(timer);
 			return link.url;
 		},
 		[queryClient],
@@ -37,7 +42,8 @@ export function useResolveSubjectLink() {
 /**
  * Where the photo viewer's pill goes: a person's IMDb page, a studio's website. Stored with them
  * on the title once anyone has opened them; until then one subjectLink CF call. `resolving` until
- * it answers, so a tap can't land on the fallback while the real link is on its way
+ * it answers: `url` is the fallback so far, and a tap goes through useResolveSubjectLink. Never switch the
+ * pill off meanwhile, its taps looked lost
  */
 export function useSubjectLink(subject: PhotoSubject) {
 	const stored = linkFrom(subject, subject);
