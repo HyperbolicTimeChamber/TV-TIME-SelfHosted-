@@ -67,12 +67,6 @@
 	pointer-events: auto;
 }
 
-/* Their own page is still on its way: the fallback search shouldn't take the click */
-.pillResolving {
-	opacity: 0.7;
-	pointer-events: none;
-}
-
 .pillName {
 	font-size: 14px;
 	font-weight: 600;
