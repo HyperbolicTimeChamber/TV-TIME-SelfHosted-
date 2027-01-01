@@ -103,6 +103,7 @@ import { skipAheadRange } from "../../../utils/skipAhead";
 import { watchlistHold } from "../../../utils/listHold";
 import { steadyList } from "../../../utils/steadyList";
 import { errorText } from "../../../utils/errorText";
+import { withoutSavingRows, type MarkedRow } from "../../../utils/markedRow";
 
 /** Only schedule the air-time re-check for episodes airing within a day */
 const AIR_RECHECK_MAX_MS = 86_400_000;
@@ -368,6 +369,12 @@ export function useWatchlistData(userId: string | undefined) {
 	const queryClient = useQueryClient();
 	const { removeShowFromUpcoming } = useUpcomingMutations();
 	const [updatingShows, setUpdatingShows] = useState<Map<number, string>>(new Map());
+	// Marked episodes' Previously Watched rows, kept off the list while their cards are still green
+	const [markedRows, setMarkedRows] = useState<ReadonlyMap<number, MarkedRow<WatchedEpisode>>>(
+		new Map(),
+	);
+	const watchedEpsRef = useRef(watchedEps);
+	watchedEpsRef.current = watchedEps;
 	// Optimistic card patches applied after Firestore write, before listener re-enriches
 	const [optimisticCards, setOptimisticCards] = useState<Map<number, Partial<CardItem>>>(new Map());
 	// Shows just marked → top of the list at once (tmdbId → when), before Firestore confirms the
@@ -572,15 +579,28 @@ export function useWatchlistData(userId: string | undefined) {
 			const order = seasons.flatMap((s) =>
 				s.episodes.map((e) => ({ season: s.seasonNumber, episode: e.episodeNumber })),
 			);
-			const target = adjacentPointer(order, item.nextEpisode, { season, episode }, from, to, run);
+			// Right after a mark the card is ahead of the listener: unwatching then left the pointer where the mark put it
+			const at = optimisticCards.get(tmdbId)?.nextEpisode ?? item.nextEpisode;
+			const target = adjacentPointer(order, at, { season, episode }, from, to, run);
 			if (!target) return null;
 			const info = seasons
 				.find((s) => s.seasonNumber === target.season)
 				?.episodes.find((e) => e.episodeNumber === target.episode);
 			return { ...target, name: info?.title ?? null, airDate: info?.airDate ?? null };
 		},
-		[showMap],
+		[showMap, optimisticCards],
 	);
+
+	/** An unwatch moved the pointer back: a mark's patch must not keep showing what came after it */
+	const dropCardPatch = useCallback((tmdbId: number) => {
+		optimisticFrom.current.delete(tmdbId);
+		setOptimisticCards((prev) => {
+			if (!prev.has(tmdbId)) return prev;
+			const next = new Map(prev);
+			next.delete(tmdbId);
+			return next;
+		});
+	}, []);
 
 	/** Count a mark brings an episode to when the exact one isn't cached (see
 	 *  insertWatchedEpisodeCache): the run under way (rewatch n → n + 1), else a first watch */
@@ -662,12 +682,12 @@ export function useWatchlistData(userId: string | undefined) {
 
 	const epHistory = useMemo<PrevItem[]>(
 		() =>
-			watchedEps.map((ep) => ({
+			withoutSavingRows(watchedEps, markedRows, updatingShows).map((ep) => ({
 				kind: MediaType.TV,
 				ep,
 				time: ep.lastWatchedAt?.toMillis?.() || 0,
 			})),
-		[watchedEps],
+		[watchedEps, markedRows, updatingShows],
 	);
 	const movieHistory = useMemo<PrevItem[]>(
 		() =>
@@ -1405,8 +1425,17 @@ export function useWatchlistData(userId: string | undefined) {
 			// A failed write takes the row out again.
 			await stopHistoryLoad(queryClient, [QueryKey.WATCHED_EPISODES, userId, undefined]);
 			const epNow = Timestamp.now();
+			const rowId = `${item.tmdbId}_S${String(currentEp.season).padStart(2, "0")}E${String(currentEp.episode).padStart(2, "0")}`;
+			// A card that stays flips once it's saved: the list shows the row then. One that leaves goes at once, its row
+			// with it
+			if (!leaves) {
+				const before = watchedEpsRef.current.find((e) => e.id === rowId) ?? null;
+				setMarkedRows((prev) =>
+					new Map(prev).set(item.tmdbId, { episode: epKey, id: rowId, before }),
+				);
+			}
 			const undoRow = insertWatchedEpisodeCache(queryClient, userId, {
-				id: `${item.tmdbId}_S${String(currentEp.season).padStart(2, "0")}E${String(currentEp.episode).padStart(2, "0")}`,
+				id: rowId,
 				tmdbShowId: item.tmdbId,
 				season: currentEp.season,
 				episode: currentEp.episode,
@@ -2048,6 +2077,7 @@ export function useWatchlistData(userId: string | undefined) {
 		handleSkipEpisode,
 		rewatchFloor,
 		pointerFor,
+		dropCardPatch,
 		/** Loaded tracking items by tmdbId (status for the watch count sheet) */
 		showMap,
 	};

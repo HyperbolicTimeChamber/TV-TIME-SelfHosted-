@@ -142,6 +142,7 @@ export function useWatchlistScreen(
 		showMap,
 		rewatchFloor,
 		pointerFor,
+		dropCardPatch,
 		healShown,
 	} = useWatchlistData(user?.uid);
 	// Only cards the user keeps on screen get healed
@@ -541,6 +542,7 @@ export function useWatchlistScreen(
 			// Noted again as the row changes: a slow write outlasted the "just changed" window, and
 			// the row then left without its banner shrinking away
 			noteListChange(episode.tmdbShowId);
+			dropCardPatch(episode.tmdbShowId);
 			// Put back to an earlier watch above the floor (the play before it): it leaves its slot too
 			if (firstWatch) swipedOff.current.add(`watched_${episode.id}`);
 			showCount(final, count, firstWatch);
@@ -549,7 +551,7 @@ export function useWatchlistScreen(
 			setTimeout(() => swipedOff.current.delete(off), SWIPED_OFF_MS);
 			decrementDailyWatch("episode");
 		},
-		[noteListChange, user?.uid, queryClient, rewatchFloor, watchlistPointer],
+		[noteListChange, dropCardPatch, user?.uid, queryClient, rewatchFloor, watchlistPointer],
 	);
 
 	/**
@@ -613,6 +615,7 @@ export function useWatchlistScreen(
 				Alert.alert("Error", errorText(err, "Couldn't update the watch count."));
 				return;
 			}
+			if (final < from) dropCardPatch(ep.tmdbShowId);
 			// Put back to an earlier watch (the one before the undone play): the row takes its place
 			if (restoredTo && final > 0) showCount(final, to, restoredTo);
 			// Firestore's real count differed (a stale cached count) → the row follows it
@@ -623,7 +626,7 @@ export function useWatchlistScreen(
 			}
 			return final;
 		},
-		[noteListChange, user?.uid, sheetEpisode, queryClient, watchlistPointer, rewatchFloor],
+		[noteListChange, dropCardPatch, user?.uid, sheetEpisode, queryClient, watchlistPointer, rewatchFloor],
 	);
 
 	// --- Watched movie handlers ---

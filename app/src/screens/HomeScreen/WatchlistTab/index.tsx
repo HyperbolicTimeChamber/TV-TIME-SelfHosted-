@@ -24,6 +24,7 @@ import Reanimated, {
 	useAnimatedReaction,
 	useAnimatedStyle,
 	useSharedValue,
+	withDelay,
 	withTiming,
 } from "react-native-reanimated";
 import { useNavigation, CompositeNavigationProp } from "@react-navigation/native";
@@ -128,12 +129,24 @@ type ListRow = WatchlistListItem & {
 	/** A Previously Watched row a mark just added: it zooms in (RowZoom) while the history above it
 	 *  slides up (useUpNextHold) */
 	zoomIn?: { token: number };
-	/** An unwatch just moved this card's episode back: it flips over (CardMotion); the run's token */
-	flipping?: number;
+	/** An unwatch just moved this card's episode back: it flips over (CardMotion) */
+	flipping?: CardFlip;
 };
-/** Unwatch flip: from edge-on (rotateX 90°) to flat, strong ease-out */
-const FLIP_FROM_DEG = 90;
-const FLIP_EASING = Easing.bezier(0.23, 1, 0.32, 1);
+type ShowRow = Extract<WatchlistListItem, { type: "show" }>;
+type CardFlip = {
+	/** The run's token */
+	token: number;
+	/** The card as it was: it turns away first */
+	from: ShowRow;
+	/** Something lies over the list (the episode card, the watch count sheet): it turns once that's gone */
+	held: boolean;
+};
+/** Unwatch flip: both halves, as a mark's (ShowCard). From edge-on alone it was over before it was seen, unless the
+ *  card moved as well */
+const CARD_FLIP_MS = 520;
+const CARD_FLIP_EASING = Easing.inOut(Easing.cubic);
+/** What lay over the list fades out */
+const FLIP_UNCOVER_MS = 200;
 /** The "What's Up Next" header's move (list coordinates) while a row grows in above it */
 type HeaderMove = { from: number; to: number; token: number };
 /**
@@ -436,17 +449,30 @@ function CardMotion({ item, children }: Readonly<{ item: ListRow; children: Reac
 				: null,
 	);
 	const v = useSharedValue(mode ? 0 : 1);
+	const held = item.flipping?.held ?? false;
+	const wasHeld = useRef(held);
 	// The card's height: the cards under it glide down by it, opening the gap it grows into
 	const height = useSharedValue(0);
 	useLayoutEffect(() => {
 		if (!mode) return;
-		const easing = mode === CardMotionMode.FLIP ? FLIP_EASING : CARD_MOVE_EASING;
-		v.value = withTiming(1, { duration: CARD_MOVE_MS, easing });
-	}, [mode, v]);
+		if (mode === CardMotionMode.GROW) {
+			v.value = withTiming(1, { duration: CARD_MOVE_MS, easing: CARD_MOVE_EASING });
+			return;
+		}
+		if (held) return;
+		v.value = withDelay(
+			wasHeld.current ? FLIP_UNCOVER_MS : 0,
+			withTiming(1, { duration: CARD_FLIP_MS, easing: CARD_FLIP_EASING }),
+		);
+	}, [mode, v, held]);
 	const style = useAnimatedStyle(() =>
 		mode === CardMotionMode.FLIP
 			? {
-					transform: [{ perspective: 800 }, { rotateX: `${FLIP_FROM_DEG * (1 - v.value)}deg` }],
+					// The other way round than a mark's
+					transform: [
+						{ perspective: 800 },
+						{ rotateX: `${v.value < 0.5 ? -180 * v.value : 180 - 180 * v.value}deg` },
+					],
 				}
 			: // Scaled to the gap opened so far, centred in it (as RowZoom): never over the cards
 				// gliding down under it
@@ -455,6 +481,8 @@ function CardMotion({ item, children }: Readonly<{ item: ListRow; children: Reac
 					transform: [{ translateY: (-height.value * (1 - v.value)) / 2 }, { scale: v.value }],
 				},
 	);
+	const before = useAnimatedStyle(() => ({ opacity: v.value < 0.5 ? 1 : 0 }));
+	const after = useAnimatedStyle(() => ({ opacity: v.value < 0.5 ? 0 : 1 }));
 	return (
 		<Reanimated.View
 			style={[styles.zoomCentre, style]}
@@ -462,7 +490,27 @@ function CardMotion({ item, children }: Readonly<{ item: ListRow; children: Reac
 				height.value = e.nativeEvent.layout.height;
 			}}
 		>
-			{children}
+			{mode === CardMotionMode.FLIP && item.flipping ? (
+				<>
+					<Reanimated.View style={after}>{children}</Reanimated.View>
+					<Reanimated.View
+						style={[styles.flipBefore, before]}
+						pointerEvents="none"
+						importantForAccessibility="no-hide-descendants"
+						accessibilityElementsHidden
+					>
+						<ShowCard
+							item={item.flipping.from.item}
+							remainingEpisodes={(item.flipping.from.item as any).remaining ?? null}
+							onSwipeLeft={noopAsync}
+							onPress={noop}
+							onCheckmark={noopAsync}
+						/>
+					</Reanimated.View>
+				</>
+			) : (
+				children
+			)}
 		</Reanimated.View>
 	);
 }
@@ -472,7 +520,7 @@ enum CardMotionMode {
 }
 const cardMotionKey = (item: ListRow) =>
 	item.flipping !== undefined
-		? `flip${item.flipping}`
+		? `flip${item.flipping.token}`
 		: item.grow !== undefined
 			? `grow${item.grow}`
 			: "card";
@@ -668,9 +716,12 @@ export default function WatchlistTab() {
 		[listData],
 	);
 	const [seenEpisodes, setSeenEpisodes] = useState(cardEpisodes);
-	const [flipping, setFlipping] = useState<{ keys: ReadonlySet<string>; token: number } | null>(
-		null,
-	);
+	const [flipping, setFlipping] = useState<{
+		/** Each card as it was before */
+		cards: ReadonlyMap<string, ShowRow>;
+		token: number;
+	} | null>(null);
+	const flipHeld = epModalVisible || sheetVisible;
 	const flipToken = useRef(0);
 	if (seenEpisodes !== cardEpisodes) {
 		const before = new Map(
@@ -683,7 +734,8 @@ export default function WatchlistTab() {
 				}),
 		);
 		setSeenEpisodes(cardEpisodes);
-		const back = new Set<string>();
+		const back = new Map<string, ShowRow>();
+		let forward = false;
 		for (const p of cardEpisodes.split("|").filter(Boolean)) {
 			const at = p.lastIndexOf(":");
 			const key = p.slice(0, at);
@@ -696,12 +748,17 @@ export default function WatchlistTab() {
 				.map(Number);
 			const item = listData.find((i) => keyOf(i) === key);
 			if (item?.type !== "show" || !wasJustMarked(item.item.tmdbId)) continue;
-			if (cs < ps || (cs === ps && ce < pe)) back.add(key);
+			if (cs < ps || (cs === ps && ce < pe)) {
+				// Still waiting to turn (held): from the card the user last saw
+				const from =
+					flipping?.cards.get(key) ?? drawnRows.current.find((r) => keyOf(r) === key);
+				if (from?.type === "show") back.set(key, from);
+			} else if (was !== p.slice(at + 1) && flipping?.cards.has(key)) forward = true;
 		}
 		if (back.size > 0) {
 			flipToken.current += 1;
-			setFlipping({ keys: back, token: flipToken.current });
-		}
+			setFlipping({ cards: back, token: flipToken.current });
+		} else if (forward) setFlipping(null);
 	}
 	const [leaving, setLeaving] = useState<LeavingRow[]>([]);
 	const [layoutMoving, setLayoutMoving] = useState(false);
@@ -851,7 +908,7 @@ export default function WatchlistTab() {
 			opening !== null ||
 			leaving.length > 0 ||
 			growing !== null ||
-			flipping !== null);
+			(flipping !== null && !flipHeld));
 	// A reorder's no-anchor holds until its glide is over
 	useEffect(() => {
 		if (!layoutMoving) return;
@@ -890,15 +947,16 @@ export default function WatchlistTab() {
 		return () => clearTimeout(t);
 	}, [growing]);
 	useEffect(() => {
-		if (!flipping) return;
-		const t = setTimeout(() => setFlipping(null), CARD_MOVE_MS + 200);
+		if (!flipping || flipHeld) return;
+		const t = setTimeout(() => setFlipping(null), FLIP_UNCOVER_MS + CARD_FLIP_MS + 200);
 		return () => clearTimeout(t);
-	}, [flipping]);
+	}, [flipping, flipHeld]);
 	const rows = useMemo<ListRow[]>(() => {
 		if (!growing && !headerGlide && !flipping && !opening) return listData;
 		return listData.map((i) => {
 			const key = keyOf(i);
-			if (flipping?.keys.has(key)) return { ...i, flipping: flipping.token };
+			const from = flipping?.cards.get(key);
+			if (flipping && from) return { ...i, flipping: { token: flipping.token, from, held: flipHeld } };
 			if (opening?.keys.has(key)) {
 				return { ...i, zoomIn: { token: opening.token } };
 			}
@@ -909,7 +967,7 @@ export default function WatchlistTab() {
 			if (headerGlide && key === UP_NEXT_KEY) return { ...i, hideHeader: true };
 			return i;
 		});
-	}, [listData, growing, headerGlide, flipping, opening]);
+	}, [listData, growing, headerGlide, flipping, flipHeld, opening]);
 	// Failsafe: the header copy / leaving rows never outlast their animation (a finish callback
 	// that never comes — the view torn down mid-way — must not leave the real header hidden)
 	useEffect(() => {
