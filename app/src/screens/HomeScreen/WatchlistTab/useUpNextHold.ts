@@ -48,10 +48,12 @@ export function useUpNextHold({
 	const progress = useSharedValue(0);
 	// Derived, not set from a reaction: that would reach the rows a frame after the scroll
 	const pushed = useDerivedValue(() => settled.value + pushedBy(run.value, scroll.value));
+	// Where the scroll should be, not the progress alone: with the phone's animations off that jumps to its end at once,
+	// where the last run left it, and a second row as tall as the first made no room
 	useAnimatedReaction(
-		() => progress.value,
-		(by, was) => {
-			if (by !== was && run.value.by > 0) scrollTo(scrollRef, 0, run.value.from + by, false);
+		() => (run.value.by > 0 ? run.value.from + progress.value : null),
+		(to, was) => {
+			if (to !== null && to !== was) scrollTo(scrollRef, 0, to, false);
 		},
 	);
 
