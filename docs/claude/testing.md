@@ -24,5 +24,7 @@ The real app as a release build on made-up data: no sign-in, no server, nothing 
 - **How:** `FAKE_DATA=1` makes `metro.config.js` swap the Firebase packages and the TMDB client for the files in `testlab/fake`. It refuses to run with `EXPO_PUBLIC_RELEASE_CHANNEL` set.
 - **Server behaviour, by link:** `fakedata://set?net=fast|slow|hang|flaky` and `fakedata://set?theme=light|dark`. `net=refuse&wait=300` refuses every write after 300 ms. `busy=1` keeps the JS thread busy in short bursts, like a slow phone (a link without it ends it).
 - **Driver:** `FakeDataRun.java`, one test per step, most important first. A failed step is noted and the next still runs; after 265 s the rest are skipped (Test Lab stops at 5 minutes). Results, frame stats and screenshots: `/sdcard/Android/data/com.tvtimerevived.app.fake.driver/files/out`.
+- **Animations:** Test Lab turns them off on most physical phones. The driver turns them on for every step except `s05_noAnimations`, which tests the "Remove animations" setting.
+- **Slow start:** `[fake] own work so far` in the log is the made-up server's share of the JS time.
 - **One expected request to Google:** native Crashlytics asks for its settings at the first start. The network security config trusts only picture and video hosts, so the connection is refused. `i.ytimg.com` (trailer pictures) and YouTube are allowed.
 - **Timings count only with free memory:** on a Mac with under ~1 GB free, the emulator alone stalls the JS thread for seconds.

@@ -1,4 +1,5 @@
 /** The made-up account and catalog (fixture.js, from make-fixture.mjs), read piece by piece as the app asks */
+import { ownWork } from "./ownWork";
 import { type Data, type Seed, Timestamp, revive } from "./store";
 
 interface Fixture {
@@ -12,7 +13,7 @@ const fixture: Fixture = require("./fixture.js");
 
 export const USER_ID = fixture.userId;
 const USER = `users/${USER_ID}`;
-const parse = <T>(text: string): T => JSON.parse(text, revive);
+const parse = <T>(text: string): T => ownWork(() => JSON.parse(text, revive));
 
 let accountCache: Record<string, Record<string, Data>> | null = null;
 const account = () => (accountCache ??= parse<Record<string, Record<string, Data>>>(fixture.account.collections));

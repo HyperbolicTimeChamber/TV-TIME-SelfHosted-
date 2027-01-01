@@ -100,6 +100,11 @@ final class Phone {
 		shell("am start -n " + ACTIVITY + " -a android.intent.action.VIEW -d " + url);
 	}
 
+	static void animations(boolean on) {
+		for (String scale : new String[] { "window_animation_scale", "transition_animation_scale", "animator_duration_scale" })
+			shell("settings put global " + scale + (on ? " 1" : " 0"));
+	}
+
 	static void stop() {
 		shell("am force-stop " + APP);
 	}
@@ -195,6 +200,16 @@ final class Phone {
 		return found;
 	}
 
+	/** The mark buttons, once there are this many: a slow phone still shows the last marks' green cards */
+	static List<Rect> waitForMarks(int count) {
+		List<Rect> found = markButtons();
+		for (int i = 0; i < 20 && found.size() < count; i++) {
+			sleep(400);
+			found = markButtons();
+		}
+		return found;
+	}
+
 	// --- Touching ---
 
 	static void tap(int x, int y) {
@@ -202,6 +217,8 @@ final class Phone {
 	}
 
 	boolean tap(BySelector what, String name) {
+		// A slow phone is still drawing the page
+		waitFor(what, 10_000);
 		Rect r = bounds(what);
 		if (r == null || r.isEmpty()) {
 			problem("nothing to tap: " + name);

@@ -37,6 +37,8 @@ public class FakeDataRun {
 			Assume.assumeTrue("no time left", false);
 		}
 		Phone p = new Phone(id);
+		// Test Lab turns animations off on most phones: nothing would be seen of them
+		Phone.animations(!id.contains("noAnimations"));
 		try {
 			body.run(p);
 		} catch (Exception e) {
@@ -234,14 +236,34 @@ public class FakeDataRun {
 		});
 	}
 
+	/** The phone's "Remove animations" setting: one mark after the other, each row as tall as the last */
+	@Test public void s05_noAnimations() {
+		step(p -> {
+			p.open("net=fast", false);
+			sleep(1500);
+			for (int i = 1; i <= 2; i++) {
+				List<Rect> marks = waitForMarks(2);
+				int y = headingY();
+				if (!p.check(y >= 0 && marks.size() >= 2, "heading and mark buttons found")) return;
+				tap(marks.get(0).centerX(), marks.get(0).centerY());
+				if (i == 2) {
+					sleep(250);
+					tap(marks.get(1).centerX(), marks.get(1).centerY());
+				}
+				checkRest(p, y, i == 1 ? "no animations" : "no animations, two quick marks");
+				p.shot("marks" + i);
+			}
+		});
+	}
+
 	/** Marks while the phone is busy with something else */
 	@Test public void s05_busyPhone() {
 		step(p -> {
 			p.open("net=fast&busy=1", false);
 			sleep(2500);
 			for (int i = 0; i < 2; i++) {
+				List<Rect> marks = waitForMarks(2);
 				int y = headingY();
-				List<Rect> marks = markButtons();
 				if (!p.check(y >= 0 && marks.size() >= 2, "heading and mark buttons found")) return;
 				p.write("two marks on a busy phone now");
 				tap(marks.get(0).centerX(), marks.get(0).centerY());
@@ -264,8 +286,8 @@ public class FakeDataRun {
 			for (int wait : new int[] { 0, 150, 350, 900 }) {
 				link("fakedata://set?net=refuse&wait=" + wait);
 				sleep(300);
+				List<Rect> marks = waitForMarks(2);
 				int y = headingY();
-				List<Rect> marks = markButtons();
 				if (!p.check(y >= 0 && !marks.isEmpty(), "heading and mark buttons found")) break;
 				tap(marks.get(0).centerX(), marks.get(0).centerY());
 				waitFor(By.text("OK"), 5000);

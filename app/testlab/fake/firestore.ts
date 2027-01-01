@@ -1,6 +1,7 @@
 /** @react-native-firebase/firestore, answered from memory */
 import { seed } from "./data";
 import { isHanging, latency, prepared, refuses, saveLog, sleep, traced } from "./net";
+import { ownWork } from "./ownWork";
 import {
 	type Change,
 	type Data,
@@ -152,7 +153,7 @@ export async function getDocFromCache(ref: DocRef) {
 }
 function runQuery(from: ColRef | Query, fromCache: boolean) {
 	const spec = specOf(from);
-	const rows = store.run(spec);
+	const rows = ownWork(() => store.run(spec));
 	for (const [id] of rows) seen.add(`${spec.collection}/${id}`);
 	return querySnapshot(spec, rows, rows.map(([id, data]) => ({ type: "added", id, data })), fromCache);
 }
@@ -167,7 +168,7 @@ export async function getDocsFromCache(from: ColRef | Query) {
 }
 export async function getCountFromServer(from: ColRef | Query) {
 	await trip(`count ${specOf(from).collection}`);
-	const count = store.run(specOf(from)).length;
+	const count = ownWork(() => store.run(specOf(from)).length);
 	return { data: () => ({ count }) };
 }
 
