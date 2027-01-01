@@ -571,12 +571,7 @@
 	flex-direction: column;
 	gap: 8px;
 	padding: 32px 8px 10px;
-	background: linear-gradient(
-		to bottom,
-		rgba(0, 0, 0, 0) 0%,
-		rgba(0, 0, 0, 0.78) 38%,
-		#000 100%
-	);
+	background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.78) 38%, #000 100%);
 	pointer-events: none;
 }
 
@@ -587,6 +582,8 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
+	/* One long word breaks (and ends in the ellipsis) instead of being cut */
+	overflow-wrap: anywhere;
 	color: var(--on-image);
 	font-size: 14px;
 	font-weight: 700;
@@ -594,6 +591,8 @@
 
 .gridStats {
 	display: flex;
+	/* Big numbers: the second drops under the first instead of running into it */
+	flex-wrap: wrap;
 	justify-content: space-between;
 	gap: 4px;
 }
@@ -604,6 +603,7 @@
 	min-width: 0;
 
 	& + & {
+		margin-left: auto;
 		align-items: flex-end;
 	}
 }

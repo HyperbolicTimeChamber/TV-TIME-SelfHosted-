@@ -584,10 +584,10 @@ const styles = themedStyles(() => StyleSheet.create({
 		position: "absolute",
 		left: 0,
 		bottom: 0,
-		// Never past the poster ("REWATCH 10" is about 98 wide)
+		// Never past the poster: slim sides, so "REWATCH 100" (about 85 wide) fits
 		maxWidth: CARD_POSTER_WIDTH,
 		backgroundColor: colors.accent,
-		paddingHorizontal: 10,
+		paddingHorizontal: 6,
 		paddingVertical: 3,
 		borderTopRightRadius: CARD_RADIUS,
 	},

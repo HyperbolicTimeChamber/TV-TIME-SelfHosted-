@@ -23,6 +23,8 @@
 	/* Tab bar spans the full width too */
 	box-shadow: 0 0 0 100vmax var(--bg);
 	clip-path: inset(0 -100vmax);
+	/* The underline rounds past the edge: no 1px sideways scroll */
+	overflow-x: clip;
 	padding-top: env(safe-area-inset-top);
 }
 
