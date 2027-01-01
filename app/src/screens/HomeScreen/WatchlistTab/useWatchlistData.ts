@@ -103,6 +103,7 @@ import { skipAheadRange } from "../../../utils/skipAhead";
 import { watchlistHold } from "../../../utils/listHold";
 import { steadyList } from "../../../utils/steadyList";
 import { errorText } from "../../../utils/errorText";
+import { withoutSavingRows, type MarkedRow } from "../../../utils/markedRow";
 
 /** Only schedule the air-time re-check for episodes airing within a day */
 const AIR_RECHECK_MAX_MS = 86_400_000;
@@ -368,6 +369,12 @@ export function useWatchlistData(userId: string | undefined) {
 	const queryClient = useQueryClient();
 	const { removeShowFromUpcoming } = useUpcomingMutations();
 	const [updatingShows, setUpdatingShows] = useState<Map<number, string>>(new Map());
+	// Marked episodes' Previously Watched rows, kept off the list while their cards are still green
+	const [markedRows, setMarkedRows] = useState<ReadonlyMap<number, MarkedRow<WatchedEpisode>>>(
+		new Map(),
+	);
+	const watchedEpsRef = useRef(watchedEps);
+	watchedEpsRef.current = watchedEps;
 	// Optimistic card patches applied after Firestore write, before listener re-enriches
 	const [optimisticCards, setOptimisticCards] = useState<Map<number, Partial<CardItem>>>(new Map());
 	// Shows just marked → top of the list at once (tmdbId → when), before Firestore confirms the
@@ -675,12 +682,12 @@ export function useWatchlistData(userId: string | undefined) {
 
 	const epHistory = useMemo<PrevItem[]>(
 		() =>
-			watchedEps.map((ep) => ({
+			withoutSavingRows(watchedEps, markedRows, updatingShows).map((ep) => ({
 				kind: MediaType.TV,
 				ep,
 				time: ep.lastWatchedAt?.toMillis?.() || 0,
 			})),
-		[watchedEps],
+		[watchedEps, markedRows, updatingShows],
 	);
 	const movieHistory = useMemo<PrevItem[]>(
 		() =>
@@ -1418,8 +1425,17 @@ export function useWatchlistData(userId: string | undefined) {
 			// A failed write takes the row out again.
 			await stopHistoryLoad(queryClient, [QueryKey.WATCHED_EPISODES, userId, undefined]);
 			const epNow = Timestamp.now();
+			const rowId = `${item.tmdbId}_S${String(currentEp.season).padStart(2, "0")}E${String(currentEp.episode).padStart(2, "0")}`;
+			// A card that stays flips once it's saved: the list shows the row then. One that leaves goes at once, its row
+			// with it
+			if (!leaves) {
+				const before = watchedEpsRef.current.find((e) => e.id === rowId) ?? null;
+				setMarkedRows((prev) =>
+					new Map(prev).set(item.tmdbId, { episode: epKey, id: rowId, before }),
+				);
+			}
 			const undoRow = insertWatchedEpisodeCache(queryClient, userId, {
-				id: `${item.tmdbId}_S${String(currentEp.season).padStart(2, "0")}E${String(currentEp.episode).padStart(2, "0")}`,
+				id: rowId,
 				tmdbShowId: item.tmdbId,
 				season: currentEp.season,
 				episode: currentEp.episode,
