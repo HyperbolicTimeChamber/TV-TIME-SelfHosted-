@@ -130,22 +130,36 @@ button.card {
 
 /* Black rising from the card's foot behind the name, clear by its middle */
 /* Over the photo's foot: a click there still opens the photo */
-.name {
+.nameBar {
 	pointer-events: none;
 	position: absolute;
 	left: 0;
 	right: 0;
 	bottom: 0;
-	/* A border, not bottom padding: the line clamp's overflow would show a third line through padding */
-	padding: 24px 8px 0;
-	border-bottom: 8px solid transparent;
-	background: linear-gradient(to top, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.55) 55%, transparent) border-box;
-	font-size: 12px;
-	line-height: 15px;
-	font-weight: 600;
-	color: var(--on-image);
+	padding: 24px 8px 8px;
+	background: linear-gradient(to top, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.55) 55%, transparent);
+}
+
+.name,
+.character {
 	display: -webkit-box;
 	-webkit-line-clamp: 2;
 	-webkit-box-orient: vertical;
 	overflow: hidden;
+	overflow-wrap: break-word;
+}
+
+.name {
+	font-size: 12px;
+	line-height: 15px;
+	font-weight: 600;
+	color: var(--on-image);
+}
+
+/* Who they play */
+.character {
+	margin-top: 1px;
+	font-size: 11px;
+	line-height: 14px;
+	color: var(--on-image-secondary);
 }

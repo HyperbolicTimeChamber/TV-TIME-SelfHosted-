@@ -66,7 +66,10 @@ export default function CastRow({
 										<Icon name={IconName.PERSON} filled size={40} />
 									</span>
 								)}
-								<figcaption className={styles.name}>{m.name}</figcaption>
+								<figcaption className={styles.nameBar}>
+									<span className={styles.name}>{m.name}</span>
+									{m.character && <span className={styles.character}>{m.character}</span>}
+								</figcaption>
 							</figure>
 						))}
 				{data && (extras?.castTotal ?? 0) > 0 && (

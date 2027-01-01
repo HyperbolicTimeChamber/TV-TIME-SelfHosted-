@@ -79,9 +79,9 @@ function Frame({
 }
 
 /**
- * Info page Cast: a movie's leads / a show's regulars as photo cards with the name over a black
- * fade at the foot, in a row that scrolls off the screen edge, ending in View All (the whole
- * cast, paged, in a sheet). Stored with the title's extras (titleExtras CF). No cast → no section
+ * Info page Cast: a movie's leads / a show's regulars as photo cards with the name and who they
+ * play over a black fade at the foot, in a row that scrolls off the screen edge, ending in View
+ * All (the whole cast, paged, in a sheet). Stored with the title's extras (titleExtras CF). No cast → no section
  */
 export default function CastRow({
 	tmdbId,
@@ -151,6 +151,11 @@ export default function CastRow({
 										<Text style={styles.name} numberOfLines={2}>
 											{m.name}
 										</Text>
+										{!!m.character && (
+											<Text style={styles.character} numberOfLines={2}>
+												{m.character}
+											</Text>
+										)}
 									</LinearGradient>
 								</PhotoTrigger>
 							</Reanimated.View>
@@ -227,6 +232,8 @@ const styles = themedStyles(() => StyleSheet.create({
 		paddingBottom: spacing.sm,
 	},
 	name: { ...typography.caption, fontSize: 12, lineHeight: 15, fontWeight: "600", color: colors.onImage },
+	// Who they play
+	character: { ...typography.caption, fontSize: 11, lineHeight: 14, marginTop: 1, color: colors.onImageSecondary },
 	// The last card: the whole cast in a sheet
 	viewAll: {
 		alignItems: "center",
