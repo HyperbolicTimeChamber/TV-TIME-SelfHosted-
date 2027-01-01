@@ -46,6 +46,7 @@ import {
 	upcomingFromEpInfo,
 	type EpInfo,
 } from "./helpers";
+import { errorText } from "../../utils/errorText";
 
 /**
  * Search add/remove/resume logic, shared by the mobile SearchScreen and the web
@@ -117,7 +118,7 @@ export function useSearchActions() {
 				await fn();
 				return true;
 			} catch (err: any) {
-				const message = err.message || "Failed to complete action.";
+				const message = errorText(err, "Failed to complete action.");
 				if (failure) setAddFailure({ ...failure, message });
 				else Alert.alert("Error", message);
 				return false;
@@ -314,7 +315,7 @@ export function useSearchActions() {
 			emitShowRemoved(removeModal.id);
 			setRemoveModal(null);
 		} catch (err: any) {
-			setRemoveError(err.message || "Failed to remove. Please try again.");
+			setRemoveError(errorText(err, "Failed to remove. Please try again."));
 		} finally {
 			setRemoving(false);
 		}

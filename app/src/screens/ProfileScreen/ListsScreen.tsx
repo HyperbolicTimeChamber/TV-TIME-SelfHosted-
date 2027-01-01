@@ -93,6 +93,7 @@ import { ListDetailView, type ListDetailControls } from "./ListDetail";
 import { colors, fonts, spacing, tint, typography, themedStyles, isLightTheme } from "../../theme";
 import { CARD_MAX_FONT_SCALE } from "../../components/CardInfo";
 import { requireOnline } from "../../utils/requireOnline";
+import { errorText } from "../../utils/errorText";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, Route.LISTS>;
 
@@ -594,7 +595,7 @@ export default function ListsScreen() {
 	};
 
 	const exportLists = (which: CustomList[]) => {
-		shareListsExport(which).catch((e: Error) => Alert.alert("Export failed", e.message));
+		shareListsExport(which).catch((e: Error) => Alert.alert("Export failed", errorText(e, "Couldn't export your lists. Try again later.")));
 	};
 
 	const startImport = async () => {

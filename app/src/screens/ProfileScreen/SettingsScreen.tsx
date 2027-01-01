@@ -84,6 +84,7 @@ import ProfilePrefsScreen from "./ProfilePrefsScreen";
 import HomePrefsScreen from "./HomePrefsScreen";
 import CalendarPrefsScreen from "./CalendarPrefsScreen";
 import NotificationsScreen from "./NotificationsScreen";
+import { errorText } from "../../utils/errorText";
 
 /** Why a picked import file can't be read */
 const IMPORT_FILE_ERRORS = {
@@ -178,7 +179,7 @@ export default function SettingsScreen() {
 			await httpsCallable(functions, "testFCM")({});
 			Alert.alert("Success", "Test notification sent!");
 		} catch (err: any) {
-			Alert.alert("Error", err.message || "Failed to send test notification.");
+			Alert.alert("Error", errorText(err, "Failed to send test notification."));
 		} finally {
 			setTestingFCM(false);
 		}
@@ -196,7 +197,7 @@ export default function SettingsScreen() {
 			if (exportJob.current !== jobId) return;
 			exportJob.current = null;
 			setExporting(null);
-			Alert.alert("Export failed", err.message || "Couldn't export your data. Try again later.");
+			Alert.alert("Export failed", errorText(err, "Couldn't export your data. Try again later."));
 			return;
 		}
 		// Cancelled meanwhile: the result is dropped
@@ -209,7 +210,7 @@ export default function SettingsScreen() {
 		try {
 			await shareAccountExport(data, options);
 		} catch (err: any) {
-			Alert.alert("Export failed", err.message || "Couldn't share your data. Try again later.");
+			Alert.alert("Export failed", errorText(err, "Couldn't share your data. Try again later."));
 		}
 	}, []);
 
@@ -292,7 +293,7 @@ export default function SettingsScreen() {
 				err instanceof Error ? err : new Error(String(err?.message ?? err)),
 				"AccountImportError",
 			);
-			Alert.alert("Import failed", err.message || "Couldn't import that file. Try again later.");
+			Alert.alert("Import failed", errorText(err, "Couldn't import that file. Try again later."));
 		} finally {
 			if (importJob.current === jobId) importJob.current = null;
 			// Cancel already closed the import screen
@@ -336,7 +337,7 @@ export default function SettingsScreen() {
 				err instanceof Error ? err : new Error(String(err?.message ?? err)),
 				"DeleteAccountError",
 			);
-			setDeleteError(err.message || "Failed to delete account.");
+			setDeleteError(errorText(err, "Failed to delete account."));
 			setDeletingAccount(false);
 		}
 	}, [signOut, user]);

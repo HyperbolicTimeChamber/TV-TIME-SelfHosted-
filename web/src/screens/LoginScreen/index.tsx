@@ -67,7 +67,7 @@ export default function LoginScreen() {
 			navigate(next, { replace: true });
 		} catch (e) {
 			if (codeOf(e) !== "auth/popup-closed-by-user") {
-				setError(e instanceof Error ? e.message : "Google sign in failed");
+				setError(getFirebaseAuthErrorMessage(codeOf(e)));
 			}
 			setGoogleLoading(false);
 		}

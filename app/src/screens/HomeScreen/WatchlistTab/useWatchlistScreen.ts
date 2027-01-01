@@ -48,6 +48,7 @@ import {
 import { useWatchlistData } from "./useWatchlistData";
 import { useHealOnView } from "../../../hooks/useHealOnView";
 import { todayStr } from "../../../utils";
+import { errorText } from "../../../utils/errorText";
 
 /** How long an unwatch swipe's row stays flagged as swiped off (isSwipedOff) after its write */
 const SWIPED_OFF_MS = 2000;
@@ -446,7 +447,7 @@ export function useWatchlistScreen(
 					new Map([[key, count]]),
 					episode.lastWatchedAt,
 				);
-				Alert.alert("Error", err.message || "Couldn't mark it watched again.");
+				Alert.alert("Error", errorText(err, "Couldn't mark it watched again."));
 				return;
 			}
 			incrementDailyWatch("episode");
@@ -528,7 +529,7 @@ export function useWatchlistScreen(
 			} catch (err: any) {
 				swipedOff.current.delete(`watched_${episode.id}`);
 				console.error("Unwatch failed:", err);
-				Alert.alert("Error", err.message || "Couldn't unwatch it.");
+				Alert.alert("Error", errorText(err, "Couldn't unwatch it."));
 				return false;
 			}
 			// Off Firestore's real count (a stale cached count can differ). Unchanged: the swipe
@@ -609,7 +610,7 @@ export function useWatchlistScreen(
 			} catch (err: any) {
 				showCount(from, to, ep.lastWatchedAt);
 				console.error("Watch count change failed:", err);
-				Alert.alert("Error", err.message || "Couldn't update the watch count.");
+				Alert.alert("Error", errorText(err, "Couldn't update the watch count."));
 				return;
 			}
 			// Put back to an earlier watch (the one before the undone play): the row takes its place
@@ -641,7 +642,7 @@ export function useWatchlistScreen(
 			} catch (err: any) {
 				// The row changes only after the write: nothing to put back, the swipe snaps back
 				console.error("Movie rewatch failed:", err);
-				Alert.alert("Error", err.message || "Couldn't mark it watched again.");
+				Alert.alert("Error", errorText(err, "Couldn't mark it watched again."));
 				return false;
 			}
 			insertWatchedMovieCache(queryClient, user.uid, {
@@ -676,7 +677,7 @@ export function useWatchlistScreen(
 			} catch (err: any) {
 				swipedOff.current.delete(rowKey);
 				console.error("Movie unwatch failed:", err);
-				Alert.alert("Error", err.message || "Couldn't unwatch it.");
+				Alert.alert("Error", errorText(err, "Couldn't unwatch it."));
 				return false;
 			}
 			// Unchanged: the swipe snaps back
@@ -717,7 +718,7 @@ export function useWatchlistScreen(
 			} catch (err: any) {
 				showCount(from, to, movie.lastWatchedAt);
 				console.error("Watch count change failed:", err);
-				Alert.alert("Error", err.message || "Couldn't update the watch count.");
+				Alert.alert("Error", errorText(err, "Couldn't update the watch count."));
 				return;
 			}
 			// Firestore's real count differed (a stale cached count) → the row follows it

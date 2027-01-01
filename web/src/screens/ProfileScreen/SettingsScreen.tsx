@@ -54,6 +54,7 @@ import { useThemePrefs } from "../../theme/applyTheme";
 import { SettingsLink, SettingsSection } from "./SettingsParts";
 import SettingsPage from "./SettingsPage";
 import styles from "./styles/SettingsScreen.module.scss";
+import { errorText } from "@app/utils/errorText";
 
 /** Why a picked import file can't be read */
 const IMPORT_FILE_ERRORS = {
@@ -143,7 +144,7 @@ export default function SettingsScreen() {
 			if (exportJob.current !== jobId) return;
 			exportJob.current = null;
 			setExporting(null);
-			message.error((err as Error).message || "Couldn't export your data. Try again later.");
+			message.error(errorText(err, "Couldn't export your data. Try again later."));
 			return;
 		}
 		// Cancelled meanwhile: the result is dropped
@@ -153,7 +154,7 @@ export default function SettingsScreen() {
 		try {
 			downloadAccountExport(data, options);
 		} catch (err) {
-			message.error((err as Error).message || "Couldn't save your data. Try again later.");
+			message.error(errorText(err, "Couldn't save your data. Try again later."));
 		}
 	};
 
@@ -225,7 +226,7 @@ export default function SettingsScreen() {
 		} catch (err) {
 			// Cancelled: the server stopped it and took it back — not a failure
 			if (cancelledJob.current === jobId) return;
-			message.error((err as Error).message || "Couldn't import that file. Try again later.");
+			message.error(errorText(err, "Couldn't import that file. Try again later."));
 		} finally {
 			if (importJob.current === jobId) importJob.current = null;
 			// Cancel already closed the import screen
@@ -263,7 +264,7 @@ export default function SettingsScreen() {
 			await signOut();
 			navigate(Paths.SEARCH, { replace: true });
 		} catch (err) {
-			setDeleteError((err as Error).message || "Failed to delete account.");
+			setDeleteError(errorText(err, "Failed to delete account."));
 			setDeleting(false);
 		}
 	};

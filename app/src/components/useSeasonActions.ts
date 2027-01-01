@@ -57,6 +57,7 @@ import {
 import { endSeasonMarking, startSeasonMarking, useSeasonMarking } from "../hooks/seasonMarking";
 import { batchEndOffsets, staggerFinishTimes } from "../utils/stagger";
 import { holdKey, oncePerKey, savingMarks, savingUnmarks, writeKey } from "../utils/savingMarks";
+import { errorText } from "../utils/errorText";
 
 export interface SeasonDropdownProps {
 	tmdbId: number;
@@ -204,7 +205,7 @@ export function useSeasonActions({
 			pendingAction.current = null;
 			if (action) await action();
 		} catch (err: any) {
-			setAddModalError(err.message || "Failed to add to watchlist.");
+			setAddModalError(errorText(err, "Failed to add to watchlist."));
 		} finally {
 			setAddModalLoading(false);
 		}
@@ -491,7 +492,7 @@ export function useSeasonActions({
 				});
 			} catch (err: any) {
 				console.error("markSeasonWatched failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark season as watched.");
+				Alert.alert("Error", errorText(err, "Failed to mark season as watched."));
 			} finally {
 				setMarkingSeason(false);
 			}
@@ -616,7 +617,7 @@ export function useSeasonActions({
 				return refs;
 			} catch (err: any) {
 				console.error("markEpisodes failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark episodes.");
+				Alert.alert("Error", errorText(err, "Failed to mark episodes."));
 				return [];
 			} finally {
 				endSeasonMarking(tmdbId, seasons);
@@ -668,7 +669,7 @@ export function useSeasonActions({
 				return true;
 			} catch (err: any) {
 				console.error("markEpisodeWatched failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark episode as watched.");
+				Alert.alert("Error", errorText(err, "Failed to mark episode as watched."));
 				return false;
 			} finally {
 				setMarkingEps(new Set());
@@ -1033,7 +1034,7 @@ export function useSeasonActions({
 				}
 			} catch (err: any) {
 				console.error("Watch action failed:", err);
-				Alert.alert("Error", err.message || "Action failed.");
+				Alert.alert("Error", errorText(err, "Action failed."));
 			} finally {
 				if (busy) {
 					setMarkingSeason(false);
@@ -1152,7 +1153,7 @@ export function useSeasonActions({
 				}));
 			} catch (err: any) {
 				console.error("markEpisodeRange failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark episodes.");
+				Alert.alert("Error", errorText(err, "Failed to mark episodes."));
 				return false;
 			} finally {
 				for (const release of holds) release(saved);
@@ -1196,7 +1197,7 @@ export function useSeasonActions({
 				return await oncePerKey(savingUnmarks, key, () => unwatchEpisode(episode, true));
 			} catch (err: any) {
 				console.error("unmarkEpisode failed:", err);
-				Alert.alert("Error", err.message || "Failed to unwatch episode.");
+				Alert.alert("Error", errorText(err, "Failed to unwatch episode."));
 				return false;
 			}
 		},
@@ -1263,7 +1264,7 @@ export function useSeasonActions({
 			} catch (err: any) {
 				showCount(from, to, before);
 				console.error("Watch count change failed:", err);
-				Alert.alert("Error", err.message || "Couldn't update the watch count.");
+				Alert.alert("Error", errorText(err, "Couldn't update the watch count."));
 				return from;
 			}
 			// Put back to an earlier watch (the one before the undone play): the row takes its place
@@ -1441,7 +1442,7 @@ export function useSeasonActions({
 			await healRewatch(user.uid, tmdbId, order, trackingItem, localEpisodeInfo, todayStr());
 		} catch (err: any) {
 			console.error("Rewatch reduce failed:", err);
-			Alert.alert("Error", err.message || "Couldn't update the rewatch count.");
+			Alert.alert("Error", errorText(err, "Couldn't update the rewatch count."));
 		}
 	}, [
 		reduceRewatch,

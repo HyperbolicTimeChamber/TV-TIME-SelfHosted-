@@ -54,6 +54,7 @@ import {
 	type AddFailure,
 } from "../../types";
 import { Alert } from "react-native";
+import { errorText } from "../../utils/errorText";
 
 /**
  * Last tracking doc each show page's listener saw (uid/docId → doc, null = not tracked). A
@@ -345,7 +346,7 @@ export function useShowDetailActions(tmdbId: number, mediaType: MediaType) {
 				mediaType,
 				backdropPath: show.backdrop_path ?? null,
 				logoPath: null,
-				message: err.message || "Failed to add to watchlist.",
+				message: errorText(err, "Failed to add to watchlist."),
 			});
 		} finally {
 			setAdding(false);
@@ -382,7 +383,7 @@ export function useShowDetailActions(tmdbId: number, mediaType: MediaType) {
 			setRemoveModalVisible(false);
 		} catch (err: any) {
 			console.error("removeFromTracking failed:", err);
-			setRemoveError(err.message || "Failed to remove. Please try again.");
+			setRemoveError(errorText(err, "Failed to remove. Please try again."));
 		} finally {
 			setRemoving(false);
 		}
@@ -408,7 +409,7 @@ export function useShowDetailActions(tmdbId: number, mediaType: MediaType) {
 			emitShowPaused(tmdbId);
 			setPauseModalVisible(false);
 		} catch (err: any) {
-			Alert.alert("Error", err.message || "Failed to pause.");
+			Alert.alert("Error", errorText(err, "Failed to pause."));
 		} finally {
 			setPausing(false);
 		}
@@ -476,7 +477,7 @@ export function useShowDetailActions(tmdbId: number, mediaType: MediaType) {
 			setAddFailure(null);
 		} catch (err: any) {
 			if (watchlistItem) {
-				Alert.alert("Error", err.message || "Failed to mark movie as watched.");
+				Alert.alert("Error", errorText(err, "Failed to mark movie as watched."));
 			} else {
 				// Not on the list yet, so this was an add: same in-app popup as a failed add
 				failedWithWatch.current = true;
@@ -486,7 +487,7 @@ export function useShowDetailActions(tmdbId: number, mediaType: MediaType) {
 					mediaType: MediaType.MOVIE,
 					backdropPath: show.backdrop_path ?? null,
 					logoPath: null,
-					message: err.message || "Failed to mark movie as watched.",
+					message: errorText(err, "Failed to mark movie as watched."),
 				});
 			}
 		} finally {
@@ -632,7 +633,7 @@ export function useShowDetailActions(tmdbId: number, mediaType: MediaType) {
 				await writeMovieWatchCount(uid, tmdbId, show.runtime ?? 0, from, to);
 			} catch (err: any) {
 				setMovieWatchCount(from);
-				Alert.alert("Error", err.message || "Failed to update watch count.");
+				Alert.alert("Error", errorText(err, "Failed to update watch count."));
 				return;
 			}
 			// Rows already listed take the new count (dropped at 0)

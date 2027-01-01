@@ -28,6 +28,7 @@ import {
 	IMPORT_MAX_WAIT_MS,
 	IMPORT_MAYBE_RUNNING_ERRORS,
 } from "../../enums";
+import { errorText } from "../../utils/errorText";
 
 const RESTORE_ERRORS = {
 	invalid: "That file isn't a Watchloom account export.",
@@ -179,7 +180,7 @@ export function useImportData(onComplete: () => void) {
 					setPhase("review");
 				}
 			} catch (err: any) {
-				Alert.alert("Import Error", err.message || "Failed to parse zip file.");
+				Alert.alert("Import Error", errorText(err, "Failed to parse zip file."));
 				setPhase("pick");
 			}
 		},
@@ -308,7 +309,7 @@ export function useImportData(onComplete: () => void) {
 				const code = String(err?.code ?? "").replace(/^functions\//, "");
 				// Server may still finish → stay on "importing"; the lastImportAt listener ends it
 				if (IMPORT_MAYBE_RUNNING_ERRORS.includes(code)) return;
-				await failImport(err?.message || "Import failed.");
+				await failImport(errorText(err, "Import failed."));
 				return;
 			}
 			await finishImport();

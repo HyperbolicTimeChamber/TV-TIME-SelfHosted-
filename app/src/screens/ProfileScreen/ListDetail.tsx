@@ -31,6 +31,7 @@ import { searchModalProps } from "../SearchScreen/searchModalProps";
 import SearchModals from "../SearchScreen/SearchModals";
 import { styles as searchStyles } from "../SearchScreen/styles";
 import { requireOnline } from "../../utils/requireOnline";
+import { errorText } from "../../utils/errorText";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, Route.LIST_DETAIL>;
 
@@ -386,7 +387,7 @@ export function ListDetailView({
 					})
 				}
 				onShare={(target) =>
-					shareListsExport([target]).catch((e: Error) => Alert.alert("Export failed", e.message))
+					shareListsExport([target]).catch((e: Error) => Alert.alert("Export failed", errorText(e, "Couldn't export your lists. Try again later.")))
 				}
 				onDelete={() => afterModalClose(() => setConfirmDelete(true))}
 				onClose={() => setMenuOpen(false)}
