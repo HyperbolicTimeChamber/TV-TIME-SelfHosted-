@@ -191,6 +191,7 @@
 
 .cardTitle {
 	max-width: 100%;
+	overflow-wrap: anywhere;
 	font-size: 20px;
 	font-weight: 600;
 	/* Up to 2 lines, then … */

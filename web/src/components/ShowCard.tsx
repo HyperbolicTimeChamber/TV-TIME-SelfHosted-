@@ -187,7 +187,7 @@ export default memo(function ShowCard({
 						className={`${styles.poster} ${styles.watchedPoster}`}
 					/>
 					<CardInfo
-						pill={<span className={styles.watchedFade}>{titlePill(true)}</span>}
+						pill={<span className={`${styles.watchedFade} ${styles.pillWrap}`}>{titlePill(true)}</span>}
 						subline={item.mediaType === MediaType.MOVIE ? item.director : null}
 						sublineClassName={`${styles.muted} ${styles.watchedFade}`}
 					>

@@ -54,6 +54,13 @@
    opacity also dims the movie year, which has to stay readable. The card keeps `.container`'s
    surface — SwipeableCard paints the same surface behind it, so the old container-wide 0.5
    never darkened the background, only the content. */
+/* Holds the pill to the card's width, so a long title ends in … */
+.pillWrap {
+	display: flex;
+	width: 100%;
+	min-width: 0;
+}
+
 .watchedFade {
 	opacity: 0.5;
 }
