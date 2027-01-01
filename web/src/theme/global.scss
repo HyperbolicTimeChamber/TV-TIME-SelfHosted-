@@ -39,7 +39,7 @@
 
 /* A white title logo vanishes on a light card: darkened, its own shapes and colours still told apart */
 :root[data-theme="light"] {
-	--card-logo-filter: brightness(0.3);
+	--card-logo-filter: brightness(0.2);
 }
 
 * {

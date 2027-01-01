@@ -137,10 +137,10 @@ const LIGHT = {
 	onAmber: "#111114",
 	cardDark: "#26262B",
 	cardFace: "#FFFFFF",
-	// Strong enough for the card's text over any artwork, black included
-	cardWash: "rgba(255, 255, 255, 0.8)",
+	// As strong as the dark one: the artwork shows, and onCard keeps 5.6:1 even over black
+	cardWash: "rgba(255, 255, 255, 0.55)",
 	onCard: "#111114",
-	onCardSecondary: "#4A4A53",
+	onCardSecondary: "#36363E",
 	cardWell: "rgba(0, 0, 0, 0.06)",
 	cardChip: "rgba(0, 0, 0, 0.08)",
 	cardChipStrong: "rgba(0, 0, 0, 0.12)",

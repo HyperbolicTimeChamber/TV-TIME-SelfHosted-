@@ -64,7 +64,7 @@ export const listStyles = themedStyles(() => StyleSheet.create({
 	epInfo: { flex: 1 },
 	logo: { height: 36, width: "60%", marginBottom: spacing.sm },
 	// Light cards: a white logo turns dark, keeping its shapes
-	logoOnLight: { filter: [{ brightness: 0.3 }] },
+	logoOnLight: { filter: [{ brightness: 0.2 }] },
 	showTitle: {
 		...typography.subtitle,
 		color: colors.onCard,
