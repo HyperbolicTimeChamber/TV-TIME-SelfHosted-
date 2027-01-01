@@ -39,6 +39,7 @@ Get two staging builds: install the older one (or keep the current), push anothe
 | 6 | Update again → finish | Android installer (first time: allow installs from this source) |
 | 7 | Install → Open | New version runs; Settings / Login show the new `vx.y.z` |
 | 8 | Notification → Install (app in background) | Progress on the notification, then Tap to install → installer |
+| 8a | Install, then look at the shade | No card while the installer is open or installing. Closed without updating: the card is back |
 | 8b | Notification → Upgrade with no connection, or on a build that has since been replaced | A card stays: Try Again, or "A newer update is out" with Open |
 | 9 | `node scripts/release-test.cjs force` | Older build: Update Required over the cached app, no Not Now; back / Close App exit; still signed in |
 | 10 | `node scripts/release-test.cjs unforce` | Older build usable again |

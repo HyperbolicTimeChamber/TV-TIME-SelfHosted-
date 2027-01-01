@@ -129,6 +129,10 @@ const GRANT_READ_URI = 1;
  * app (its own screen, with a Settings shortcut); after the install the installer offers "Open"
  */
 export async function installApk(fileUri: string): Promise<void> {
+	if (UpdateNotification) {
+		UpdateNotification.openInstaller();
+		return;
+	}
 	const contentUri = await FileSystem.getContentUriAsync(fileUri);
 	await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
 		data: contentUri,

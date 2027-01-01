@@ -12,6 +12,14 @@
       android:exported="false"
       android:foregroundServiceType="dataSync" />
 
+    <!-- Opens Android's installer and waits behind it (invisible) -->
+    <activity
+      android:name=".InstallActivity"
+      android:exported="false"
+      android:taskAffinity=""
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
     <!-- The new version is installed: its card and APK go, without waiting for the app to open -->
     <receiver
       android:name=".UpdateInstalledReceiver"
