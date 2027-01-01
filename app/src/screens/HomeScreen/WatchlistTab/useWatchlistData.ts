@@ -98,7 +98,7 @@ import { requireOnline } from "../../../utils/requireOnline";
 import { batchEndOffsets, staggerFinishTimes } from "../../../utils/stagger";
 import { rowKey } from "../../../utils/watchlistList";
 import { uniqueRows } from "../../../utils/uniqueRows";
-import { cardEpisodeKey } from "../../../utils/backfillCheck";
+import { holdKey, oncePerKey, savingMarks, savingUnmarks, writeKey } from "../../../utils/savingMarks";
 import { skipAheadRange } from "../../../utils/skipAhead";
 import { watchlistHold } from "../../../utils/listHold";
 import { steadyList } from "../../../utils/steadyList";
@@ -122,35 +122,6 @@ const CARD_RELEASE_MAX_WAIT_MS = 2000;
 const ACTIVE_CACHE_LIMIT = 100;
 /** Fewer cards than this on "What's Up Next" → load the next tracking page */
 const AUTO_LOAD_MIN_CARDS = 10;
-
-/** Episode writes being saved, by `writeKey` — each resolves true once saved */
-type PendingWrites = Map<string, Promise<boolean | void>>;
-const writeKey = (tmdbId: number, season: number, episode: number) =>
-	`${tmdbId}_${cardEpisodeKey(season, episode)}`;
-
-/** One write per episode at a time: a repeat while it saves gets the same answer, no second write */
-function oncePerKey(writes: PendingWrites, key: string, write: () => Promise<boolean | void>) {
-	const pending = writes.get(key);
-	if (pending) return pending;
-	const saving: Promise<boolean | void> = write().finally(() => {
-		if (writes.get(key) === saving) writes.delete(key);
-	});
-	writes.set(key, saving);
-	return saving;
-}
-
-/** Holds an episode a batch is about to write; the returned call says whether it was saved */
-function holdKey(writes: PendingWrites, key: string): (saved: boolean) => void {
-	let done: (saved: boolean) => void = () => {};
-	const saving = new Promise<boolean>((resolve) => {
-		done = resolve;
-	});
-	writes.set(key, saving);
-	return (saved) => {
-		if (writes.get(key) === saving) writes.delete(key);
-		done(saved);
-	};
-}
 
 /** Compute remaining aired episodes after nextEp */
 function computeRemaining(item: EnrichedTrackingItem, today: string): number | null {
@@ -1316,13 +1287,9 @@ export function useWatchlistData(userId: string | undefined) {
 		return 40 + watchedCount * 99;
 	}, [displayList]);
 
-	// Marks / unwatches still saving, by episode: closing the episode card and opening it again, or
-	// the list card's own mark, must not write a second time
-	const savingMarks = useRef<PendingWrites>(new Map());
-	const savingUnmarks = useRef<PendingWrites>(new Map());
 	/** Resolves once the show's marks / unwatches under way are done; null = none */
 	const savesUnderWay = useCallback((tmdbId: number) => {
-		const saves = [...savingMarks.current, ...savingUnmarks.current]
+		const saves = [...savingMarks, ...savingUnmarks]
 			.filter(([key]) => key.startsWith(`${tmdbId}_`))
 			.map(([, saving]) => saving);
 		return saves.length > 0 ? Promise.allSettled(saves) : null;
@@ -1534,7 +1501,7 @@ export function useWatchlistData(userId: string | undefined) {
 			if (goneCards.current.has(item.tmdbId)) return false;
 			if (item.mediaType === MediaType.MOVIE) return markCard(item);
 			const ep = item.nextEpisode ?? { season: 1, episode: 1 };
-			return oncePerKey(savingMarks.current, writeKey(item.tmdbId, ep.season, ep.episode), () =>
+			return oncePerKey(savingMarks, writeKey(item.tmdbId, ep.season, ep.episode), () =>
 				markCard(item),
 			);
 		},
@@ -1577,7 +1544,7 @@ export function useWatchlistData(userId: string | undefined) {
 			const holds = new Map<string, (saved: boolean) => void>();
 			const refs: Array<{ season: number; episode: number }> = [];
 			try {
-				const hold = (key: string) => holds.set(key, holdKey(savingMarks.current, key));
+				const hold = (key: string) => holds.set(key, holdKey(savingMarks, key));
 				// Picked up now: a write leaves the map as it settles, and looking it up after
 				// waiting for another one would write it a second time
 				const busy: Array<{
@@ -1587,7 +1554,7 @@ export function useWatchlistData(userId: string | undefined) {
 				}> = [];
 				for (const e of range) {
 					const key = writeKey(tmdbId, e.season, e.episode);
-					const saving = savingMarks.current.get(key);
+					const saving = savingMarks.get(key);
 					if (saving) busy.push({ e, key, saving });
 					else hold(key);
 				}
@@ -1597,7 +1564,7 @@ export function useWatchlistData(userId: string | undefined) {
 					let done = false;
 					while (pending && !done) {
 						done = (await pending.catch(() => false)) === true;
-						pending = savingMarks.current.get(key);
+						pending = savingMarks.get(key);
 					}
 					if (done) savedElsewhere.add(e);
 					// Its write failed: this one does it
@@ -1798,7 +1765,7 @@ export function useWatchlistData(userId: string | undefined) {
 	const handleUnmarkEpisode = useCallback(
 		async (tmdbId: number, season: number, episode: number): Promise<boolean | void> => {
 			if (!requireOnline()) return false;
-			return oncePerKey(savingUnmarks.current, writeKey(tmdbId, season, episode), () =>
+			return oncePerKey(savingUnmarks, writeKey(tmdbId, season, episode), () =>
 				unmarkEpisode(tmdbId, season, episode),
 			);
 		},
@@ -1887,7 +1854,7 @@ export function useWatchlistData(userId: string | undefined) {
 			cardRuntime?: number | null,
 		): Promise<boolean | void> => {
 			if (!requireOnline()) return false;
-			return oncePerKey(savingMarks.current, writeKey(tmdbId, season, episode), () =>
+			return oncePerKey(savingMarks, writeKey(tmdbId, season, episode), () =>
 				markFromCarousel(tmdbId, season, episode, cardRuntime),
 			);
 		},
