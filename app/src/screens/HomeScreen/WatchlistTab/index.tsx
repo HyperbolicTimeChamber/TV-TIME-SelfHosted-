@@ -26,6 +26,7 @@ import Reanimated, {
 	useSharedValue,
 	withDelay,
 	withTiming,
+	type SharedValue,
 } from "react-native-reanimated";
 import { useNavigation, CompositeNavigationProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -435,6 +436,39 @@ function RowZoom({
 const rowZoomKey = (item: ListRow) => `${keyOf(item)}|${item.zoomIn?.token ?? ""}`;
 
 /**
+ * The card as it was, over the one it turns into, until the turn is edge-on. Only this copy is ever hidden, never the
+ * card itself: a re-render puts an animated style back to its first values, and a card that started hidden was gone for
+ * the rest of the flip when the list moved it meanwhile. Taken out after (here, so the turning view isn't re-rendered)
+ */
+function CardBefore({ from, turn }: Readonly<{ from: ShowRow; turn: SharedValue<number> }>) {
+	const [gone, setGone] = useState(false);
+	useAnimatedReaction(
+		() => turn.value >= 0.5,
+		(past, was) => {
+			if (past && !was) runOnJS(setGone)(true);
+		},
+	);
+	const style = useAnimatedStyle(() => ({ opacity: turn.value < 0.5 ? 1 : 0 }));
+	if (gone) return null;
+	return (
+		<Reanimated.View
+			style={[styles.flipBefore, style]}
+			pointerEvents="none"
+			importantForAccessibility="no-hide-descendants"
+			accessibilityElementsHidden
+		>
+			<ShowCard
+				item={from.item}
+				remainingEpisodes={(from.item as any).remaining ?? null}
+				onSwipeLeft={noopAsync}
+				onPress={noop}
+				onCheckmark={noopAsync}
+			/>
+		</Reanimated.View>
+	);
+}
+
+/**
  * Card wrapper for a card coming back (grows in) or flipping over (an unwatch moved its episode
  * back, so nothing else showed it changed). Keyed by the run (cardMotionKey), with an animated
  * style attached for the view's whole life from a value set at mount — a style dropped mid-run
@@ -460,10 +494,8 @@ function CardMotion({ item, children }: Readonly<{ item: ListRow; children: Reac
 			return;
 		}
 		if (held) return;
-		v.value = withDelay(
-			wasHeld.current ? FLIP_UNCOVER_MS : 0,
-			withTiming(1, { duration: CARD_FLIP_MS, easing: CARD_FLIP_EASING }),
-		);
+		const delay = wasHeld.current ? FLIP_UNCOVER_MS : 0;
+		v.value = withDelay(delay, withTiming(1, { duration: CARD_FLIP_MS, easing: CARD_FLIP_EASING }));
 	}, [mode, v, held]);
 	const style = useAnimatedStyle(() =>
 		mode === CardMotionMode.FLIP
@@ -481,8 +513,6 @@ function CardMotion({ item, children }: Readonly<{ item: ListRow; children: Reac
 					transform: [{ translateY: (-height.value * (1 - v.value)) / 2 }, { scale: v.value }],
 				},
 	);
-	const before = useAnimatedStyle(() => ({ opacity: v.value < 0.5 ? 1 : 0 }));
-	const after = useAnimatedStyle(() => ({ opacity: v.value < 0.5 ? 0 : 1 }));
 	return (
 		<Reanimated.View
 			style={[styles.zoomCentre, style]}
@@ -490,26 +520,9 @@ function CardMotion({ item, children }: Readonly<{ item: ListRow; children: Reac
 				height.value = e.nativeEvent.layout.height;
 			}}
 		>
-			{mode === CardMotionMode.FLIP && item.flipping ? (
-				<>
-					<Reanimated.View style={after}>{children}</Reanimated.View>
-					<Reanimated.View
-						style={[styles.flipBefore, before]}
-						pointerEvents="none"
-						importantForAccessibility="no-hide-descendants"
-						accessibilityElementsHidden
-					>
-						<ShowCard
-							item={item.flipping.from.item}
-							remainingEpisodes={(item.flipping.from.item as any).remaining ?? null}
-							onSwipeLeft={noopAsync}
-							onPress={noop}
-							onCheckmark={noopAsync}
-						/>
-					</Reanimated.View>
-				</>
-			) : (
-				children
+			{children}
+			{mode === CardMotionMode.FLIP && item.flipping && (
+				<CardBefore from={item.flipping.from} turn={v} />
 			)}
 		</Reanimated.View>
 	);
