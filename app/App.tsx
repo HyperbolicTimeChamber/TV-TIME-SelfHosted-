@@ -9,6 +9,7 @@ import {
 	Linking,
 } from "react-native";
 import { Image } from "expo-image";
+import { NavigationBar } from "expo-navigation-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts, Handjet_800ExtraBold } from "@expo-google-fonts/handjet";
 import { VT323_400Regular } from "@expo-google-fonts/vt323";
@@ -74,7 +75,7 @@ import { NoInternetModal } from "./src/components/modals";
 import CrashScreen from "./src/components/CrashScreen";
 import ErrorBoundary, { type CrashInfo } from "./src/components/ErrorBoundary";
 import { CRASH_COPY } from "./src/utils/crashCopy";
-import { colors, fonts, themedStyles, useThemeVersion } from "./src/theme";
+import { colors, fonts, isLightTheme, themedStyles, useThemeVersion } from "./src/theme";
 import { AppOpenSource, FATAL_AUTH_ERRORS, OFFLINE_DELAY_MS, QueryKey, UPCOMING_CACHE_MS } from "./src/enums";
 import { trimUpcoming } from "./src/utils/upcomingReleases";
 import { createConnectivityGate } from "./src/utils/connectivityGate";
@@ -348,6 +349,11 @@ export default function App() {
 	// Remounts the app content on a theme change (styles and inline colors are read again); auth, queries
 	// and the navigation state live outside it
 	const themeVersion = useThemeVersion();
+	// Android's navigation bar goes by the phone's light / dark mode, not by the app's: a light bar under the dark app,
+	// white buttons on the light one
+	useEffect(() => {
+		if (Platform.OS === "android") NavigationBar.setStyle(isLightTheme() ? "dark" : "light");
+	}, [themeVersion]);
 	// Non-blocking: text falls back to the system font until these load
 	useFonts({
 		[fonts.smoochRegular]: require("./assets/fonts/SmoochSansRound_400Regular.ttf"),

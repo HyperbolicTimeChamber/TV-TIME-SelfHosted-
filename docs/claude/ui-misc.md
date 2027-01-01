@@ -37,3 +37,7 @@ Run on the Android emulator with the **full on-screen keyboard** (AVD `hw.keyboa
 - **Nunito Narrow** is the default for every text (app: docs/claude/patches.md; web: `theme/nunitoNarrow.css`): Nunito Sans at 92% width with its ends rounded by `scripts/round-font.py`, as Nunito itself ran 4-6% wider than Android's font. To change the width, re-run the script for each file (command in it) and redo the web subsets. Weights are mapped one step bolder in both.
 - **Smooch Sans Round** (`fonts.smooch*`, web `theme/smoochRound.css`): calendar squares, air times, stats. Smooch Sans with its outer corners rounded by `scripts/round-font.py`, same widths and weight; re-run it to change the rounding or add a weight. SIL OFL, licence beside the files.
 - Handjet and VT323 are the pixel fonts (welcome title, update drawer).
+
+## Android navigation bar
+
+The system colours it after the phone's light / dark mode. `App.tsx` sets it after the app's theme (`expo-navigation-bar`, `setStyle`, also applied to modals); `plugins/withDarkNavigationBar.js` covers the time before the app's code runs on Android 8 and 9.
