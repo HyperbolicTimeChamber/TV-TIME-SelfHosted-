@@ -75,15 +75,17 @@ function HistoryCardView({
 					{/* Logo when TMDB has one (name only as the fallback): 56px tall, width
 					    from its shape, never wider than the space left of the corner pill */}
 					{card.logoPath ? (
-						<Image
-							source={{ uri: tmdbLogoUri(card.logoPath, LOGO_W) }}
-							style={styles.logo}
-							// A white title logo vanishes on a light card
-							tintColor={isLightTheme() ? colors.onCard : undefined}
-							contentFit="contain"
-							contentPosition="left center"
-							accessibilityLabel={card.title}
-						/>
+						// A white title logo vanishes on a light card: darkened, its own shapes and colours
+						// still told apart
+						<View style={[styles.logo, isLightTheme() && styles.logoOnLight]}>
+							<Image
+								source={{ uri: tmdbLogoUri(card.logoPath, LOGO_W) }}
+								style={StyleSheet.absoluteFill}
+								contentFit="contain"
+								contentPosition="left center"
+								accessibilityLabel={card.title}
+							/>
+						</View>
 					) : (
 						<Text style={styles.cardTitle} numberOfLines={2}>
 							{card.title}

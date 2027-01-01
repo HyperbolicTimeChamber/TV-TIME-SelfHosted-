@@ -137,6 +137,7 @@ export const styles = themedStyles(() => StyleSheet.create({
 		gap: spacing.md,
 	},
 	logo: { flex: 1, height: LOGO_HEIGHT },
+	logoOnLight: { filter: [{ brightness: 0.3 }] },
 	cardTitle: { flex: 1, color: colors.onCard, fontSize: 20, fontWeight: "600" },
 	bottomRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
 	leftBlock: { alignItems: "flex-start", gap: spacing.sm + 2 },

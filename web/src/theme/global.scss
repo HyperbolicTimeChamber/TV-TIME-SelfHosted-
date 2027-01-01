@@ -37,9 +37,9 @@
 	--tabbar-height: 64px;
 }
 
-/* A white title logo vanishes on a light card */
+/* A white title logo vanishes on a light card: darkened, its own shapes and colours still told apart */
 :root[data-theme="light"] {
-	--card-logo-filter: brightness(0);
+	--card-logo-filter: brightness(0.3);
 }
 
 * {
