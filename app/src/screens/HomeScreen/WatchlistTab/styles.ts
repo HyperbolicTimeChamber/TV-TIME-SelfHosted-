@@ -51,6 +51,8 @@ export const styles = themedStyles(() => StyleSheet.create({
 	// RowHeight content while its height animates: laid out at its own height
 	// Zoom about the centre (a row zooming in / out of its slot)
 	zoomCentre: { transformOrigin: "center" },
+	// An unwatched card as it was, over the one it turns into
+	flipBefore: { position: "absolute", left: 0, right: 0, top: 0 },
 	// The "What's Up Next" copy riding under a row zooming in: at the row's slot end
 	headerRide: { position: "absolute", left: 0, right: 0 },
 	headerGlide: { position: "absolute", left: 0, right: 0 },
