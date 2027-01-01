@@ -124,17 +124,45 @@ index 40e87cd..f690148 100644
        onLayout,
        onScroll: onScroll2,
        ref: refScrollView,
+diff --git a/node_modules/@legendapp/list/reanimated.d.ts b/node_modules/@legendapp/list/reanimated.d.ts
+index e504332..5d4f1c4 100644
+--- a/node_modules/@legendapp/list/reanimated.d.ts
++++ b/node_modules/@legendapp/list/reanimated.d.ts
+@@ -752,6 +752,13 @@ interface AnimatedLegendListSharedValues {
+     isNearStart?: SharedValue<boolean>;
+     isWithinMaintainScrollAtEndThreshold?: SharedValue<boolean>;
+     scrollOffset?: SharedValue<number>;
++    /** PATCH(watchloom): rows that stand still while the list scrolls to make room above them */
++    rowPush?: {
++        subscribe: (onChange: () => void) => () => void;
++        getTotal: () => number;
++        carries: (itemKey: string | undefined) => boolean;
++        value: Readonly<SharedValue<number>>;
++    };
+ }
+ interface AnimatedLegendListPropsBase<ItemT> extends Omit<PropsBase<ItemT>, KeysToOmit | "refScrollView"> {
+     animatedProps?: ComponentProps<typeof Reanimated.ScrollView>["animatedProps"];
 diff --git a/node_modules/@legendapp/list/reanimated.js b/node_modules/@legendapp/list/reanimated.js
-index f1265fa..10da175 100644
+index f1265fa..1c93ee0 100644
 --- a/node_modules/@legendapp/list/reanimated.js
 +++ b/node_modules/@legendapp/list/reanimated.js
-@@ -83,57 +83,114 @@ var StickyOverlay = typedMemo(function StickyOverlayComponent({ stickyHeaderConf
+@@ -80,60 +80,149 @@ var StickyOverlay = typedMemo(function StickyOverlayComponent({ stickyHeaderConf
+     getComponent(stickyHeaderConfig == null ? void 0 : stickyHeaderConfig.backdropComponent)
+   );
+ });
++/* PATCH(watchloom): a push (sharedValues.rowPush). Rows joining above shift the ones that carry it by `total` in the
++   layout; on screen they move by `value`, which follows the list's real scroll, so they stand still while it makes
++   room. Nothing is written for it: their `top` and translate stay */
++var NO_PUSH = { subscribe: () => () => {}, getTotal: () => 0, carries: () => false, value: void 0 };
++function usePushTotal(rowPush) {
++  return React__namespace.useSyncExternalStore(rowPush.subscribe, rowPush.getTotal, rowPush.getTotal);
++}
  var ReanimatedPositionViewSticky = typedMemo(function ReanimatedPositionViewStickyComponent(props) {
    var _a;
    const ctx = useStateContext();
 -  const { id, horizontal, style, refView, stickyScrollOffset, stickyHeaderConfig, children, ...rest } = props;
 -  const [position = POSITION_OUT_OF_VIEW, headerSize = 0, stylePaddingTop = 0, itemKey, itemIndex, _totalSize = 0] = useArr$([
-+  const { id, horizontal, style, refView, stickyScrollOffset, stickyHeaderConfig, children, layoutTransitionRef, ...rest } = props;
++  const { id, horizontal, style, refView, stickyScrollOffset, stickyHeaderConfig, children, layoutTransitionRef, rowPush, ...rest } = props;
 +  const [position = POSITION_OUT_OF_VIEW, headerSize = 0, stylePaddingTop = 0, itemKey, itemIndex, _totalSize = 0, _positionsVersion = 0] = useArr$([
      `containerPosition${id}`,
      "headerSize",
@@ -156,13 +184,18 @@ index f1265fa..10da175 100644
 +     glide is on — it jumped to its new place ahead of the gliding rows. Not while pinned */
 +  const transition = layoutTransitionRef ? layoutTransitionRef.current : void 0;
 +  const glideMs = transition && transition.durationV ? transition.durationV : 0;
++  const push = rowPush || NO_PUSH;
++  const pushed = push.value;
++  const pushTotal = usePushTotal(push);
++  const carries = push.carries(itemKey);
 +  const glide = Reanimated.useSharedValue(0);
-+  const prevGlideRef = React__namespace.useRef({ pos: position, key: itemKey });
++  const prevGlideRef = React__namespace.useRef({ pos: position, key: itemKey, push: pushTotal });
 +  let jump = 0;
 +  const prevGlide = prevGlideRef.current;
-+  if (prevGlide.pos !== position || prevGlide.key !== itemKey) {
-+    if (glideMs > 0 && prevGlide.key === itemKey && prevGlide.pos !== POSITION_OUT_OF_VIEW && position !== POSITION_OUT_OF_VIEW) jump = prevGlide.pos - position;
-+    prevGlideRef.current = { pos: position, key: itemKey };
++  if (prevGlide.pos !== position || prevGlide.key !== itemKey || prevGlide.push !== pushTotal) {
++    if (glideMs > 0 && prevGlide.key === itemKey && prevGlide.pos !== POSITION_OUT_OF_VIEW && position !== POSITION_OUT_OF_VIEW) jump = prevGlide.pos - position + (carries ? pushTotal - prevGlide.push : 0);
++    if (Math.abs(jump) < 0.1) jump = 0;
++    prevGlideRef.current = { pos: position, key: itemKey, push: pushTotal };
 +  }
 +  React__namespace.useLayoutEffect(() => {
 +    if (jump !== 0) {
@@ -173,21 +206,25 @@ index f1265fa..10da175 100644
 +  /* PATCH(watchloom): the inputs reach the UI thread as a shared value — a header whose push
 +     limit changed with nothing else (no scroll) kept its old pose: a pushed-off header stayed
 +     pinned over the rows */
-+  const stickyInputs = Reanimated.useSharedValue({ position, pushLimit, stickyStart });
++  const stickyInputs = Reanimated.useSharedValue({ position, pushLimit, stickyStart, pushTotal, carries });
 +  React__namespace.useLayoutEffect(() => {
-+    stickyInputs.value = { position, pushLimit, stickyStart };
-+  }, [position, pushLimit, stickyStart]);
++    stickyInputs.value = { position, pushLimit, stickyStart, pushTotal, carries };
++  }, [position, pushLimit, stickyStart, pushTotal, carries]);
    const stickyPositionStyle = Reanimated.useAnimatedStyle(() => {
 -    const delta = Math.max(0, stickyScrollOffset.value - stickyStart);
 -    const stickyPosition = position + delta;
 -    const resolvedPosition = pushLimit !== void 0 ? Math.min(stickyPosition, pushLimit) : stickyPosition;
-+    const { position: p, pushLimit: limit, stickyStart: start } = stickyInputs.value;
-+    const delta = Math.max(0, stickyScrollOffset.value - start);
-+    const stickyPosition = p + delta + (delta > 0 ? 0 : glide.value);
-+    const resolvedPosition = limit !== void 0 ? Math.min(stickyPosition, limit) : stickyPosition;
++    const { position: p, pushLimit: limit, stickyStart: start, pushTotal: total, carries: carried } = stickyInputs.value;
++    /* PATCH(watchloom): what the scroll still has to make up. The header under this one carries the push, so the
++       limit it sets does too */
++    const owed = pushed ? total - pushed.value : 0;
++    const ownOwed = carried ? owed : 0;
++    const delta = Math.max(0, stickyScrollOffset.value - (start - ownOwed));
++    const stickyPosition = p - ownOwed + delta + (delta > 0 ? 0 : glide.value);
++    const resolvedPosition = limit !== void 0 ? Math.min(stickyPosition, limit - owed) : stickyPosition;
      return horizontal ? { transform: [{ translateX: resolvedPosition }] } : { transform: [{ translateY: resolvedPosition }] };
 -  }, [horizontal, position, pushLimit, stickyStart]);
-+  }, [horizontal, glide, stickyInputs]);
++  }, [horizontal, glide, stickyInputs, pushed]);
    const viewStyle = React__namespace.useMemo(
      () => [style, { zIndex: itemIndex + 1e3 }, stickyPositionStyle],
      [itemIndex, stickyPositionStyle, style]
@@ -205,7 +242,7 @@ index f1265fa..10da175 100644
 +     so switching it reaches every row */
    const ctx = useStateContext();
 -  const { id, horizontal, style, refView, children, recycleItems, layoutTransition, ...rest } = props;
-+  const { id, horizontal, style, refView, children, recycleItems, layoutTransition: layoutTransitionProp, layoutTransitionRef, ...rest } = props;
++  const { id, horizontal, style, refView, children, recycleItems, layoutTransition: layoutTransitionProp, layoutTransitionRef, rowPush, ...rest } = props;
    const [positionValue = POSITION_OUT_OF_VIEW] = useArr$([`containerPosition${id}`]);
 -  const prevItemKeyRef = React__namespace.useRef(void 0);
 -  let shouldSkipTransitionForRecycleReuse = false;
@@ -218,40 +255,56 @@ index f1265fa..10da175 100644
 +  const itemKey = peek$(ctx, `containerItemKey${id}`);
 +  const transition = layoutTransitionRef ? layoutTransitionRef.current : layoutTransitionProp;
 +  const glideMs = transition && transition.durationV ? transition.durationV : 0;
-+  const prevRef = React__namespace.useRef({ pos: positionValue, key: itemKey });
++  const push = rowPush || NO_PUSH;
++  const pushed = push.value;
++  const pushTotal = usePushTotal(push);
++  const carries = push.carries(itemKey);
++  const carriedTotal = carries ? pushTotal : 0;
++  const prevRef = React__namespace.useRef({ pos: positionValue, key: itemKey, push: pushTotal });
 +  /* PATCH(watchloom): the `top` React has committed. A glide leaves it and moves the row by the
 +     translate alone: a new `top` (React commit) reached the screen frames before its translate
 +     (UI thread), so rows flashed at their new place first. It's caught up when the row leaves */
 +  const drawnTopRef = React__namespace.useRef(positionValue);
-+  const offset = Reanimated.useSharedValue(0);
++  /* The translate at rest, less what the push adds to it: top + offset + push = position */
++  const offset = Reanimated.useSharedValue(-carriedTotal);
++  const restRef = React__namespace.useRef(-carriedTotal);
++  const carry = Reanimated.useSharedValue(carries);
 +  let offsetTarget;
 +  let animateOffset = false;
 +  const prev = prevRef.current;
-+  if (prev.pos !== positionValue || prev.key !== itemKey) {
++  if (prev.pos !== positionValue || prev.key !== itemKey || prev.push !== pushTotal) {
 +    const moved = prev.key === itemKey && prev.key !== void 0 && prev.pos !== POSITION_OUT_OF_VIEW && positionValue !== POSITION_OUT_OF_VIEW;
-+    const translated = drawnTopRef.current !== prev.pos;
-+    if (moved && (glideMs > 0 || translated)) {
++    if (moved && glideMs > 0) {
++      const target = positionValue - drawnTopRef.current - carriedTotal;
 +      // Under a pixel is a measuring correction: restarting the glide for it froze the rows
-+      if (Math.abs(prev.pos - positionValue) >= 1) {
-+        offsetTarget = positionValue - drawnTopRef.current;
-+        animateOffset = glideMs > 0;
++      if (Math.abs(target - restRef.current) >= 1) {
++        offsetTarget = target;
++        animateOffset = true;
 +      }
 +    } else {
-+      drawnTopRef.current = positionValue;
-+      if (prev.key !== itemKey || translated) offsetTarget = 0;
++      // At once: by its `top`, in React's commit, as the list's own scroll for it (a translate came a frame apart)
++      drawnTopRef.current = moved ? positionValue - restRef.current - carriedTotal : positionValue;
++      if (!moved && restRef.current !== -carriedTotal) offsetTarget = -carriedTotal;
      }
 -  } else {
 -    prevItemKeyRef.current = void 0;
-+    prevRef.current = { pos: positionValue, key: itemKey };
++    if (offsetTarget !== void 0) restRef.current = offsetTarget;
++    prevRef.current = { pos: positionValue, key: itemKey, push: pushTotal };
    }
 +  const drawnTop = drawnTopRef.current;
 +  React__namespace.useLayoutEffect(() => {
++    carry.value = carries;
++  }, [carries]);
++  React__namespace.useLayoutEffect(() => {
 +    if (offsetTarget === void 0) return;
 +    offset.value = animateOffset ? Reanimated.withTiming(offsetTarget, { duration: glideMs, easing: transition.easingV }) : offsetTarget;
-+  }, [positionValue, itemKey]);
++  }, [positionValue, itemKey, pushTotal]);
 +  const glideStyle = Reanimated.useAnimatedStyle(
-+    () => (horizontal ? { transform: [{ translateX: offset.value }] } : { transform: [{ translateY: offset.value }] }),
-+    [horizontal]
++    () => {
++      const moved = offset.value + (pushed && carry.value ? pushed.value : 0);
++      return horizontal ? { transform: [{ translateX: moved }] } : { transform: [{ translateY: moved }] };
++    },
++    [horizontal, pushed]
 +  );
    const viewStyle = React__namespace.useMemo(
 -    () => [style, horizontal ? { left: positionValue } : { top: positionValue }],
@@ -266,7 +319,15 @@ index f1265fa..10da175 100644
        ref: refView,
        style: viewStyle,
        ...rest
-@@ -222,9 +279,10 @@ var LegendListForwardedRef = typedMemo(
+@@ -200,6 +289,7 @@ var LegendListForwardedRef = typedMemo(
+       },
+       [refLegendList]
+     );
++    const rowPush = sharedValues == null ? void 0 : sharedValues.rowPush; /* PATCH(watchloom) */
+     const internalScrollOffset = Reanimated.useSharedValue(0);
+     const scrollOffset = (_a = sharedValues == null ? void 0 : sharedValues.scrollOffset) != null ? _a : internalScrollOffset;
+     const trackedScrollOffset = (sharedValues == null ? void 0 : sharedValues.scrollOffset) !== void 0 || ((_b = rest.stickyHeaderIndices) == null ? void 0 : _b.length) ? scrollOffset : void 0;
+@@ -222,11 +312,12 @@ var LegendListForwardedRef = typedMemo(
        },
        [renderScrollComponentForBridge, trackedScrollOffset]
      );
@@ -274,20 +335,30 @@ index f1265fa..10da175 100644
      const stickyPositionComponentInternal = React__namespace.useMemo(
        () => function StickyPositionComponent(stickyProps) {
 -        return /* @__PURE__ */ React__namespace.createElement(ReanimatedPositionViewSticky, { ...stickyProps, stickyScrollOffset: scrollOffset });
-+        return /* @__PURE__ */ React__namespace.createElement(ReanimatedPositionViewSticky, { ...stickyProps, stickyScrollOffset: scrollOffset, layoutTransitionRef: stickyGlideRef });
++        return /* @__PURE__ */ React__namespace.createElement(ReanimatedPositionViewSticky, { ...stickyProps, stickyScrollOffset: scrollOffset, layoutTransitionRef: stickyGlideRef, rowPush });
        },
-       [scrollOffset]
+-      [scrollOffset]
++      [scrollOffset, rowPush]
      );
-@@ -240,6 +298,7 @@ var LegendListForwardedRef = typedMemo(
+     const itemLayoutAnimationRef = useLatestRef(itemLayoutAnimation);
+     const hasItemLayoutAnimation = !!itemLayoutAnimation;
+@@ -240,11 +331,13 @@ var LegendListForwardedRef = typedMemo(
            {
              ...positionProps,
              layoutTransition: itemLayoutAnimationRef.current,
 +            layoutTransitionRef: itemLayoutAnimationRef, /* PATCH(watchloom) */
++            rowPush,
              recycleItems
            }
          );
+       };
+-    }, [hasItemLayoutAnimation, recycleItems]);
++    }, [hasItemLayoutAnimation, recycleItems, rowPush]);
+     const legendListProps = {
+       ...rest,
+       positionComponentInternal,
 diff --git a/node_modules/@legendapp/list/reanimated.mjs b/node_modules/@legendapp/list/reanimated.mjs
-index 29a00d5..41d41d3 100644
+index 29a00d5..6f65569 100644
 --- a/node_modules/@legendapp/list/reanimated.mjs
 +++ b/node_modules/@legendapp/list/reanimated.mjs
 @@ -1,7 +1,7 @@
@@ -299,13 +370,23 @@ index 29a00d5..41d41d3 100644
  import { internal, LegendList } from '@legendapp/list/react-native';
  
  // src/integrations/reanimated.tsx
-@@ -59,57 +59,114 @@ var StickyOverlay = typedMemo(function StickyOverlayComponent({ stickyHeaderConf
+@@ -56,60 +56,149 @@ var StickyOverlay = typedMemo(function StickyOverlayComponent({ stickyHeaderConf
+     getComponent(stickyHeaderConfig == null ? void 0 : stickyHeaderConfig.backdropComponent)
+   );
+ });
++/* PATCH(watchloom): a push (sharedValues.rowPush). Rows joining above shift the ones that carry it by `total` in the
++   layout; on screen they move by `value`, which follows the list's real scroll, so they stand still while it makes
++   room. Nothing is written for it: their `top` and translate stay */
++var NO_PUSH = { subscribe: () => () => {}, getTotal: () => 0, carries: () => false, value: void 0 };
++function usePushTotal(rowPush) {
++  return React.useSyncExternalStore(rowPush.subscribe, rowPush.getTotal, rowPush.getTotal);
++}
  var ReanimatedPositionViewSticky = typedMemo(function ReanimatedPositionViewStickyComponent(props) {
    var _a;
    const ctx = useStateContext();
 -  const { id, horizontal, style, refView, stickyScrollOffset, stickyHeaderConfig, children, ...rest } = props;
 -  const [position = POSITION_OUT_OF_VIEW, headerSize = 0, stylePaddingTop = 0, itemKey, itemIndex, _totalSize = 0] = useArr$([
-+  const { id, horizontal, style, refView, stickyScrollOffset, stickyHeaderConfig, children, layoutTransitionRef, ...rest } = props;
++  const { id, horizontal, style, refView, stickyScrollOffset, stickyHeaderConfig, children, layoutTransitionRef, rowPush, ...rest } = props;
 +  const [position = POSITION_OUT_OF_VIEW, headerSize = 0, stylePaddingTop = 0, itemKey, itemIndex, _totalSize = 0, _positionsVersion = 0] = useArr$([
      `containerPosition${id}`,
      "headerSize",
@@ -327,13 +408,18 @@ index 29a00d5..41d41d3 100644
 +     glide is on — it jumped to its new place ahead of the gliding rows. Not while pinned */
 +  const transition = layoutTransitionRef ? layoutTransitionRef.current : void 0;
 +  const glideMs = transition && transition.durationV ? transition.durationV : 0;
++  const push = rowPush || NO_PUSH;
++  const pushed = push.value;
++  const pushTotal = usePushTotal(push);
++  const carries = push.carries(itemKey);
 +  const glide = useSharedValue(0);
-+  const prevGlideRef = React.useRef({ pos: position, key: itemKey });
++  const prevGlideRef = React.useRef({ pos: position, key: itemKey, push: pushTotal });
 +  let jump = 0;
 +  const prevGlide = prevGlideRef.current;
-+  if (prevGlide.pos !== position || prevGlide.key !== itemKey) {
-+    if (glideMs > 0 && prevGlide.key === itemKey && prevGlide.pos !== POSITION_OUT_OF_VIEW && position !== POSITION_OUT_OF_VIEW) jump = prevGlide.pos - position;
-+    prevGlideRef.current = { pos: position, key: itemKey };
++  if (prevGlide.pos !== position || prevGlide.key !== itemKey || prevGlide.push !== pushTotal) {
++    if (glideMs > 0 && prevGlide.key === itemKey && prevGlide.pos !== POSITION_OUT_OF_VIEW && position !== POSITION_OUT_OF_VIEW) jump = prevGlide.pos - position + (carries ? pushTotal - prevGlide.push : 0);
++    if (Math.abs(jump) < 0.1) jump = 0;
++    prevGlideRef.current = { pos: position, key: itemKey, push: pushTotal };
 +  }
 +  React.useLayoutEffect(() => {
 +    if (jump !== 0) {
@@ -344,21 +430,25 @@ index 29a00d5..41d41d3 100644
 +  /* PATCH(watchloom): the inputs reach the UI thread as a shared value — a header whose push
 +     limit changed with nothing else (no scroll) kept its old pose: a pushed-off header stayed
 +     pinned over the rows */
-+  const stickyInputs = useSharedValue({ position, pushLimit, stickyStart });
++  const stickyInputs = useSharedValue({ position, pushLimit, stickyStart, pushTotal, carries });
 +  React.useLayoutEffect(() => {
-+    stickyInputs.value = { position, pushLimit, stickyStart };
-+  }, [position, pushLimit, stickyStart]);
++    stickyInputs.value = { position, pushLimit, stickyStart, pushTotal, carries };
++  }, [position, pushLimit, stickyStart, pushTotal, carries]);
    const stickyPositionStyle = useAnimatedStyle(() => {
 -    const delta = Math.max(0, stickyScrollOffset.value - stickyStart);
 -    const stickyPosition = position + delta;
 -    const resolvedPosition = pushLimit !== void 0 ? Math.min(stickyPosition, pushLimit) : stickyPosition;
-+    const { position: p, pushLimit: limit, stickyStart: start } = stickyInputs.value;
-+    const delta = Math.max(0, stickyScrollOffset.value - start);
-+    const stickyPosition = p + delta + (delta > 0 ? 0 : glide.value);
-+    const resolvedPosition = limit !== void 0 ? Math.min(stickyPosition, limit) : stickyPosition;
++    const { position: p, pushLimit: limit, stickyStart: start, pushTotal: total, carries: carried } = stickyInputs.value;
++    /* PATCH(watchloom): what the scroll still has to make up. The header under this one carries the push, so the
++       limit it sets does too */
++    const owed = pushed ? total - pushed.value : 0;
++    const ownOwed = carried ? owed : 0;
++    const delta = Math.max(0, stickyScrollOffset.value - (start - ownOwed));
++    const stickyPosition = p - ownOwed + delta + (delta > 0 ? 0 : glide.value);
++    const resolvedPosition = limit !== void 0 ? Math.min(stickyPosition, limit - owed) : stickyPosition;
      return horizontal ? { transform: [{ translateX: resolvedPosition }] } : { transform: [{ translateY: resolvedPosition }] };
 -  }, [horizontal, position, pushLimit, stickyStart]);
-+  }, [horizontal, glide, stickyInputs]);
++  }, [horizontal, glide, stickyInputs, pushed]);
    const viewStyle = React.useMemo(
      () => [style, { zIndex: itemIndex + 1e3 }, stickyPositionStyle],
      [itemIndex, stickyPositionStyle, style]
@@ -376,7 +466,7 @@ index 29a00d5..41d41d3 100644
 +     so switching it reaches every row */
    const ctx = useStateContext();
 -  const { id, horizontal, style, refView, children, recycleItems, layoutTransition, ...rest } = props;
-+  const { id, horizontal, style, refView, children, recycleItems, layoutTransition: layoutTransitionProp, layoutTransitionRef, ...rest } = props;
++  const { id, horizontal, style, refView, children, recycleItems, layoutTransition: layoutTransitionProp, layoutTransitionRef, rowPush, ...rest } = props;
    const [positionValue = POSITION_OUT_OF_VIEW] = useArr$([`containerPosition${id}`]);
 -  const prevItemKeyRef = React.useRef(void 0);
 -  let shouldSkipTransitionForRecycleReuse = false;
@@ -389,40 +479,56 @@ index 29a00d5..41d41d3 100644
 +  const itemKey = peek$(ctx, `containerItemKey${id}`);
 +  const transition = layoutTransitionRef ? layoutTransitionRef.current : layoutTransitionProp;
 +  const glideMs = transition && transition.durationV ? transition.durationV : 0;
-+  const prevRef = React.useRef({ pos: positionValue, key: itemKey });
++  const push = rowPush || NO_PUSH;
++  const pushed = push.value;
++  const pushTotal = usePushTotal(push);
++  const carries = push.carries(itemKey);
++  const carriedTotal = carries ? pushTotal : 0;
++  const prevRef = React.useRef({ pos: positionValue, key: itemKey, push: pushTotal });
 +  /* PATCH(watchloom): the `top` React has committed. A glide leaves it and moves the row by the
 +     translate alone: a new `top` (React commit) reached the screen frames before its translate
 +     (UI thread), so rows flashed at their new place first. It's caught up when the row leaves */
 +  const drawnTopRef = React.useRef(positionValue);
-+  const offset = useSharedValue(0);
++  /* The translate at rest, less what the push adds to it: top + offset + push = position */
++  const offset = useSharedValue(-carriedTotal);
++  const restRef = React.useRef(-carriedTotal);
++  const carry = useSharedValue(carries);
 +  let offsetTarget;
 +  let animateOffset = false;
 +  const prev = prevRef.current;
-+  if (prev.pos !== positionValue || prev.key !== itemKey) {
++  if (prev.pos !== positionValue || prev.key !== itemKey || prev.push !== pushTotal) {
 +    const moved = prev.key === itemKey && prev.key !== void 0 && prev.pos !== POSITION_OUT_OF_VIEW && positionValue !== POSITION_OUT_OF_VIEW;
-+    const translated = drawnTopRef.current !== prev.pos;
-+    if (moved && (glideMs > 0 || translated)) {
++    if (moved && glideMs > 0) {
++      const target = positionValue - drawnTopRef.current - carriedTotal;
 +      // Under a pixel is a measuring correction: restarting the glide for it froze the rows
-+      if (Math.abs(prev.pos - positionValue) >= 1) {
-+        offsetTarget = positionValue - drawnTopRef.current;
-+        animateOffset = glideMs > 0;
++      if (Math.abs(target - restRef.current) >= 1) {
++        offsetTarget = target;
++        animateOffset = true;
 +      }
 +    } else {
-+      drawnTopRef.current = positionValue;
-+      if (prev.key !== itemKey || translated) offsetTarget = 0;
++      // At once: by its `top`, in React's commit, as the list's own scroll for it (a translate came a frame apart)
++      drawnTopRef.current = moved ? positionValue - restRef.current - carriedTotal : positionValue;
++      if (!moved && restRef.current !== -carriedTotal) offsetTarget = -carriedTotal;
      }
 -  } else {
 -    prevItemKeyRef.current = void 0;
-+    prevRef.current = { pos: positionValue, key: itemKey };
++    if (offsetTarget !== void 0) restRef.current = offsetTarget;
++    prevRef.current = { pos: positionValue, key: itemKey, push: pushTotal };
    }
 +  const drawnTop = drawnTopRef.current;
 +  React.useLayoutEffect(() => {
++    carry.value = carries;
++  }, [carries]);
++  React.useLayoutEffect(() => {
 +    if (offsetTarget === void 0) return;
 +    offset.value = animateOffset ? withTiming(offsetTarget, { duration: glideMs, easing: transition.easingV }) : offsetTarget;
-+  }, [positionValue, itemKey]);
++  }, [positionValue, itemKey, pushTotal]);
 +  const glideStyle = useAnimatedStyle(
-+    () => (horizontal ? { transform: [{ translateX: offset.value }] } : { transform: [{ translateY: offset.value }] }),
-+    [horizontal]
++    () => {
++      const moved = offset.value + (pushed && carry.value ? pushed.value : 0);
++      return horizontal ? { transform: [{ translateX: moved }] } : { transform: [{ translateY: moved }] };
++    },
++    [horizontal, pushed]
 +  );
    const viewStyle = React.useMemo(
 -    () => [style, horizontal ? { left: positionValue } : { top: positionValue }],
@@ -437,7 +543,15 @@ index 29a00d5..41d41d3 100644
        ref: refView,
        style: viewStyle,
        ...rest
-@@ -198,9 +255,10 @@ var LegendListForwardedRef = typedMemo(
+@@ -176,6 +265,7 @@ var LegendListForwardedRef = typedMemo(
+       },
+       [refLegendList]
+     );
++    const rowPush = sharedValues == null ? void 0 : sharedValues.rowPush; /* PATCH(watchloom) */
+     const internalScrollOffset = useSharedValue(0);
+     const scrollOffset = (_a = sharedValues == null ? void 0 : sharedValues.scrollOffset) != null ? _a : internalScrollOffset;
+     const trackedScrollOffset = (sharedValues == null ? void 0 : sharedValues.scrollOffset) !== void 0 || ((_b = rest.stickyHeaderIndices) == null ? void 0 : _b.length) ? scrollOffset : void 0;
+@@ -198,11 +288,12 @@ var LegendListForwardedRef = typedMemo(
        },
        [renderScrollComponentForBridge, trackedScrollOffset]
      );
@@ -445,15 +559,25 @@ index 29a00d5..41d41d3 100644
      const stickyPositionComponentInternal = React.useMemo(
        () => function StickyPositionComponent(stickyProps) {
 -        return /* @__PURE__ */ React.createElement(ReanimatedPositionViewSticky, { ...stickyProps, stickyScrollOffset: scrollOffset });
-+        return /* @__PURE__ */ React.createElement(ReanimatedPositionViewSticky, { ...stickyProps, stickyScrollOffset: scrollOffset, layoutTransitionRef: stickyGlideRef });
++        return /* @__PURE__ */ React.createElement(ReanimatedPositionViewSticky, { ...stickyProps, stickyScrollOffset: scrollOffset, layoutTransitionRef: stickyGlideRef, rowPush });
        },
-       [scrollOffset]
+-      [scrollOffset]
++      [scrollOffset, rowPush]
      );
-@@ -216,6 +274,7 @@ var LegendListForwardedRef = typedMemo(
+     const itemLayoutAnimationRef = useLatestRef(itemLayoutAnimation);
+     const hasItemLayoutAnimation = !!itemLayoutAnimation;
+@@ -216,11 +307,13 @@ var LegendListForwardedRef = typedMemo(
            {
              ...positionProps,
              layoutTransition: itemLayoutAnimationRef.current,
 +            layoutTransitionRef: itemLayoutAnimationRef, /* PATCH(watchloom) */
++            rowPush,
              recycleItems
            }
          );
+       };
+-    }, [hasItemLayoutAnimation, recycleItems]);
++    }, [hasItemLayoutAnimation, recycleItems, rowPush]);
+     const legendListProps = {
+       ...rest,
+       positionComponentInternal,
