@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SIDE_GAP, SIDE_SCALE, depthOf, sidePose, sideShift } from "../src/utils/carouselDepth";
+import {
+	SIDE_GAP,
+	SIDE_SCALE,
+	depthOf,
+	overlapOf,
+	sidePose,
+	sideShift,
+} from "../src/utils/carouselDepth";
 
 test("a shrunk side card moves in until only the gap is left", () => {
 	const cardW = 340;
@@ -9,15 +16,24 @@ test("a shrunk side card moves in until only the gap is left", () => {
 	assert.equal(sideShift(10), 0);
 });
 
-test("every step away is smaller, with the same gap between all cards", () => {
+test("every step away is smaller and closer to the card before it, in the end under it", () => {
 	const cardW = 340;
 	const size = (step: number) => cardW * sidePose(step).scale;
 	const middle = (step: number) => step * cardW - sideShift(cardW, step);
-	for (const step of [1, 2, 3, 4]) {
+	const gaps: number[] = [];
+	for (const step of [1, 2, 3, 4, 5, 6, 7, 8]) {
 		assert.ok(Math.abs(size(step) / size(step - 1) - SIDE_SCALE) < 1e-9);
 		const gap = middle(step) - size(step) / 2 - (middle(step - 1) + size(step - 1) / 2);
-		assert.ok(Math.abs(gap - SIDE_GAP) < 1e-9, `gap ${gap} at step ${step}`);
+		gaps.push(gap);
+		assert.ok(
+			middle(step) + size(step) / 2 > middle(step - 1) + size(step - 1) / 2,
+			`step ${step} shows`,
+		);
 	}
+	assert.ok(Math.abs(gaps[0] - SIDE_GAP) < 1e-9);
+	assert.ok(Math.abs(gaps[1]) < 1e-9);
+	assert.ok(gaps[2] < 0 && gaps[3] < gaps[2]);
+	assert.ok(overlapOf(50) < 1);
 });
 
 test("a swipe moves cards evenly between steps, the same on both sides", () => {

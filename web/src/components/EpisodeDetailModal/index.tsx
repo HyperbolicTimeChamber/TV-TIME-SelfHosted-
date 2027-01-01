@@ -295,7 +295,12 @@ export default function EpisodeDetailModal({
 									currentNextEpisode?.season === ep.season &&
 									currentNextEpisode?.episode === ep.episode;
 								return (
-									<div key={key} className={styles.slide}>
+									<div
+										key={key}
+										className={styles.slide}
+										// The one closer to the centre lies on top
+										style={{ zIndex: -Math.round(Math.abs(distance)) }}
+									>
 										<div
 											className={`${styles.cardWrapper} ${index !== activeIndex ? styles.sideCard : ""} ${blur > 0.1 ? styles.blurred : ""} [transform:translateX(var(--tx))_scale(var(--sc))]`}
 											onClick={(e) => {
