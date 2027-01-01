@@ -1570,19 +1570,31 @@ export function useWatchlistData(userId: string | undefined) {
 			const holds = new Map<string, (saved: boolean) => void>();
 			const refs: Array<{ season: number; episode: number }> = [];
 			try {
-				const busy = range.filter((e) => {
+				const hold = (key: string) => holds.set(key, holdKey(savingMarks.current, key));
+				// Picked up now: a write leaves the map as it settles, and looking it up after
+				// waiting for another one would write it a second time
+				const busy: Array<{
+					e: (typeof range)[number];
+					key: string;
+					saving: Promise<boolean | void>;
+				}> = [];
+				for (const e of range) {
 					const key = writeKey(tmdbId, e.season, e.episode);
-					if (savingMarks.current.has(key)) return true;
-					holds.set(key, holdKey(savingMarks.current, key));
-					return false;
-				});
+					const saving = savingMarks.current.get(key);
+					if (saving) busy.push({ e, key, saving });
+					else hold(key);
+				}
 				const savedElsewhere = new Set<(typeof range)[number]>();
-				for (const e of busy) {
-					const key = writeKey(tmdbId, e.season, e.episode);
-					if ((await savingMarks.current.get(key)?.catch(() => false)) === true)
-						savedElsewhere.add(e);
+				for (const { e, key, saving } of busy) {
+					let pending: Promise<boolean | void> | undefined = saving;
+					let done = false;
+					while (pending && !done) {
+						done = (await pending.catch(() => false)) === true;
+						pending = savingMarks.current.get(key);
+					}
+					if (done) savedElsewhere.add(e);
 					// Its write failed: this one does it
-					else holds.set(key, holdKey(savingMarks.current, key));
+					else hold(key);
 				}
 				const epsToMark = range.filter((e) => !savedElsewhere.has(e));
 				refs.push(...[...savedElsewhere].map((e) => ({ season: e.season, episode: e.episode })));

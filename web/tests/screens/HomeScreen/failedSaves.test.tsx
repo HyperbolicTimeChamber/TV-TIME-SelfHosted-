@@ -212,6 +212,21 @@ describe("Watch List saves that fail", () => {
 		]);
 	});
 
+	it("mark through with two marks saving that settle together writes neither again", async () => {
+		const view = open();
+		const finishFirst = heldMark();
+		const finishSecond = heldMark();
+		await run(() => {
+			void view.current.handleCarouselMarkWatched(SHOW, 1, 1);
+			void view.current.handleCarouselMarkWatched(SHOW, 1, 2);
+			const through = view.current.handleMarkWatchedThrough(SHOW, 2, 1);
+			finishSecond();
+			finishFirst();
+			return through;
+		});
+		expect(seasonsWritten()).toEqual([2]);
+	});
+
 	it("movie rewatch swipe", async () => {
 		const view = open();
 		failOnce(writes.markMovieWatched);
