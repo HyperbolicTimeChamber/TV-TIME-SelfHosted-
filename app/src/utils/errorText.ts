@@ -10,6 +10,8 @@ const UNREACHABLE = new Set([
 ]);
 /** Server codes whose text is the SDK's own, not ours */
 const GENERIC = new Set(["internal", "unknown", "cancelled", "data-loss", "unauthenticated"]);
+/** Bugs, not refusals: their text is for developers */
+const JS_ERRORS = new Set(["TypeError", "ReferenceError", "RangeError", "SyntaxError"]);
 
 export const UNREACHABLE_TEXT = "We couldn't reach the server. Check your connection and try again.";
 
@@ -22,13 +24,14 @@ export function errorText(error: unknown, fallback: string): string {
 	const message = typeof e?.message === "string" ? e.message : "";
 	const fullCode = typeof e?.code === "string" ? e.code : "";
 	const code = fullCode.replace(/^[\w-]+\//, "") || (SDK_PREFIX.exec(message)?.[1] ?? "");
+	const text = message.replace(SDK_PREFIX, "").trim();
+	// Our Cloud Functions write their refusals for the user ("Could not reach TMDB…"); every other SDK error is technical
+	const fromFunction = fullCode.startsWith("functions/") || message.startsWith("[functions/");
+	const bare = text.toLowerCase().replace(/[\s_]/g, "-") === code;
+	if (fromFunction && code === "unavailable" && text && !bare) return text;
 	if (UNREACHABLE.has(code) || /^(network error|network request failed|failed to fetch|load failed)$/i.test(message))
 		return UNREACHABLE_TEXT;
-	if (e?.isAxiosError || e?.name === "TypeError" || e?.name === "ReferenceError" || e?.name === "RangeError") return fallback;
-	if (code) {
-		// Our Cloud Functions write their refusals for the user; every other SDK error is technical
-		const ours = fullCode.startsWith("functions/") || message.startsWith("[functions/");
-		if (!ours || GENERIC.has(code)) return fallback;
-	}
-	return message.replace(SDK_PREFIX, "").trim() || fallback;
+	if (e?.isAxiosError || JS_ERRORS.has(String(e?.name))) return fallback;
+	if (code && (!fromFunction || GENERIC.has(code))) return fallback;
+	return text || fallback;
 }

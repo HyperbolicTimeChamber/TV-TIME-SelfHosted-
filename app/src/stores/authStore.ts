@@ -19,7 +19,7 @@ import {
 } from "@react-native-firebase/firestore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { DocumentSnapshot } from "@react-native-firebase/firestore";
-import { GoogleSignin } from "@react-native-google-signin/google-signin";
+import { GoogleSignin, isCancelledResponse } from "@react-native-google-signin/google-signin";
 import { MIN_BUILD_FIELD, RELEASE_CHANNEL, ReleaseChannel, STARTUP_READ_TIMEOUT_MS } from "../enums";
 import { importDoneKey, mergeImportFlag } from "../utils/importFlag";
 import {
@@ -57,7 +57,8 @@ interface AuthState {
 	markImportDone: (userId: string) => void;
 	/** Profile settings changed: applied now, kept on the device, saved on the user doc (callers run requireOnline first) */
 	setProfilePrefs: (userId: string, patch: Partial<ProfilePrefs>) => void;
-	signInWithGoogle: () => Promise<void>;
+	/** False: the account picker was closed without choosing one */
+	signInWithGoogle: () => Promise<boolean>;
 	signInWithEmail: (email: string, password: string) => Promise<void>;
 	signUpWithEmail: (email: string, password: string) => Promise<void>;
 	signOut: () => Promise<void>;
@@ -202,11 +203,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 				showPlayServicesUpdateDialog: true,
 			});
 			const signInResult = await GoogleSignin.signIn();
+			if (isCancelledResponse(signInResult)) return false;
 			const idToken = signInResult.data?.idToken;
-			if (!idToken) throw new Error("No ID token");
+			if (!idToken) throw Object.assign(new Error("No ID token"), { code: "auth/no-id-token" });
 
 			const googleCredential = GoogleAuthProvider.credential(idToken, idToken);
 			await signInWithCredential(getAuth(), googleCredential);
+			return true;
 		} catch (error) {
 			console.error("Google sign in error:", error);
 			throw error;
