@@ -12,6 +12,12 @@
 	user-select: none;
 	/* Holds the poster's corner tag */
 	position: relative;
+
+	/* Inside the edge: the swipe wrapper clips anything outside */
+	&:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: -2px;
+	}
 }
 
 /* A rewatch's REWATCH N in the poster's bottom-left corner (app parity) */
@@ -165,7 +171,6 @@
 	font-weight: 400;
 }
 
-
 .muted {
 	color: var(--text-muted);
 }
@@ -176,9 +181,6 @@
 	/* Room before a REWATCH tag (app parity) */
 	gap: 8px;
 }
-
-
-
 
 .movieTag {
 	display: flex;

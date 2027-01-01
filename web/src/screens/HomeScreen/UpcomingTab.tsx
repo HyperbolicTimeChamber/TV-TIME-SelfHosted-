@@ -29,6 +29,7 @@ import LoadingScreen from "../../components/LoadingScreen";
 import JumpPill from "../../components/JumpPill";
 import HomeEmpty, { UPCOMING_EMPTY_ART } from "./HomeEmpty";
 import { showPath } from "../../routes/paths";
+import { pressOnKey } from "../../utils/pressOnKey";
 import card from "../../components/styles/ShowCard.module.scss";
 import styles from "./styles/HomeScreen.module.scss";
 
@@ -83,7 +84,9 @@ function UpcomingRow({
 		<div
 			className={`${card.container} ${styles.upcomingRow}`}
 			onClick={() => onPress(episode)}
+			onKeyDown={(e) => pressOnKey(e, () => onPress(episode))}
 			role="button"
+			tabIndex={0}
 		>
 			<PosterImage
 				posterPath={episode.posterPath}
