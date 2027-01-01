@@ -572,15 +572,28 @@ export function useWatchlistData(userId: string | undefined) {
 			const order = seasons.flatMap((s) =>
 				s.episodes.map((e) => ({ season: s.seasonNumber, episode: e.episodeNumber })),
 			);
-			const target = adjacentPointer(order, item.nextEpisode, { season, episode }, from, to, run);
+			// Right after a mark the card is ahead of the listener: unwatching then left the pointer where the mark put it
+			const at = optimisticCards.get(tmdbId)?.nextEpisode ?? item.nextEpisode;
+			const target = adjacentPointer(order, at, { season, episode }, from, to, run);
 			if (!target) return null;
 			const info = seasons
 				.find((s) => s.seasonNumber === target.season)
 				?.episodes.find((e) => e.episodeNumber === target.episode);
 			return { ...target, name: info?.title ?? null, airDate: info?.airDate ?? null };
 		},
-		[showMap],
+		[showMap, optimisticCards],
 	);
+
+	/** An unwatch moved the pointer back: a mark's patch must not keep showing what came after it */
+	const dropCardPatch = useCallback((tmdbId: number) => {
+		optimisticFrom.current.delete(tmdbId);
+		setOptimisticCards((prev) => {
+			if (!prev.has(tmdbId)) return prev;
+			const next = new Map(prev);
+			next.delete(tmdbId);
+			return next;
+		});
+	}, []);
 
 	/** Count a mark brings an episode to when the exact one isn't cached (see
 	 *  insertWatchedEpisodeCache): the run under way (rewatch n → n + 1), else a first watch */
@@ -2048,6 +2061,7 @@ export function useWatchlistData(userId: string | undefined) {
 		handleSkipEpisode,
 		rewatchFloor,
 		pointerFor,
+		dropCardPatch,
 		/** Loaded tracking items by tmdbId (status for the watch count sheet) */
 		showMap,
 	};
