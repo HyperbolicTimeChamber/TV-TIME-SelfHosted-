@@ -73,6 +73,7 @@ import JumpPill from "../../../components/JumpPill";
 import { useHoldWhileTouched } from "./useHoldWhileTouched";
 import { watchlistHold } from "../../../utils/listHold";
 import { useEndlessHistory } from "./useEndlessHistory";
+import { useUpNextHold } from "./useUpNextHold";
 import HistorySpinner from "./HistorySpinner";
 import { rememberedRowSize, rowSizesReady, saveRowSizes } from "./rowSizes";
 
@@ -124,8 +125,8 @@ type ListRow = WatchlistListItem & {
 	/** A card coming back on screen zooms in (CardMotion); the run's token */
 	grow?: number;
 	hideHeader?: boolean;
-	/** A Previously Watched row a mark just added: it zooms in (RowZoom) while the rows under it
-	 *  (and the "What's Up Next" header) glide down */
+	/** A Previously Watched row a mark just added: it zooms in (RowZoom) while the history above it
+	 *  slides up (useUpNextHold) */
 	zoomIn?: { token: number };
 	/** An unwatch just moved this card's episode back: it flips over (CardMotion); the run's token */
 	flipping?: number;
@@ -324,6 +325,13 @@ function upNextOnScreen(list: LegendListRef | null): boolean {
 	const state = list?.getState();
 	const top = state?.positionByKey(UP_NEXT_KEY);
 	return !!state && top !== undefined && state.scroll >= top + HISTORY_ROOM - 1;
+}
+
+/** "What's Up Next" starts on screen or above it */
+function upNextAboveEnd(list: LegendListRef | null, listH: number): boolean {
+	const state = list?.getState();
+	const top = state?.positionByKey(UP_NEXT_KEY);
+	return !!state && top !== undefined && top + LIST_PAD_TOP < state.scroll + listH;
 }
 
 /** The top of "What's Up Next" (where a marked card goes) is on screen — scrolled no further
@@ -553,6 +561,9 @@ export default function WatchlistTab() {
 	);
 	const listRef = useRef<LegendListRef | null>(null);
 
+	// Remembered row heights (rowSizes) read before the first layout
+	const [sizesReady, setSizesReady] = useState(false);
+	const listMounted = !isLoading && sizesReady && fullData.length > 0;
 	const drawnRows = useRef<readonly WatchlistListItem[]>([]);
 	const listData = fullData;
 
@@ -570,7 +581,26 @@ export default function WatchlistTab() {
 	// while it moves, and written over a newer event's value it pinned the header too high (gone
 	// or half under the tabs) until the next scroll
 	const stickyScroll = useSharedValue(0);
-	const sharedValues = useMemo(() => ({ scrollOffset: stickyScroll }), [stickyScroll]);
+	/** The user (or a fling) is scrolling the list */
+	const listMoving = useRef(false);
+	// A row joining Previously Watched slides the history up; "What's Up Next" stays where it is
+	const {
+		scrollRef,
+		rowPush,
+		arm: holdUpNext,
+		release: releaseUpNext,
+	} = useUpNextHold({
+		listRef,
+		scroll: stickyScroll,
+		headerKey: UP_NEXT_KEY,
+		mounted: listMounted,
+		durationMs: CARD_MOVE_MS,
+		easing: CARD_MOVE_EASING,
+	});
+	const sharedValues = useMemo(
+		() => ({ scrollOffset: stickyScroll, rowPush }),
+		[stickyScroll, rowPush],
+	);
 	/** stickyScroll as of the list change being synced (or our last write): a scroll event since
 	 *  changed it */
 	const stickySeen = useRef(0);
@@ -582,8 +612,6 @@ export default function WatchlistTab() {
 			stickySeen.current = scroll;
 		}
 	}, [stickyScroll]);
-	// Remembered row heights (rowSizes) read before the first layout
-	const [sizesReady, setSizesReady] = useState(false);
 	useEffect(() => {
 		let live = true;
 		rowSizesReady().then(() => live && setSizesReady(true));
@@ -681,7 +709,7 @@ export default function WatchlistTab() {
 	} | null>(null);
 	const zoomToken = useRef(0);
 	// While a row zooms in / out the list doesn't hold the view still: its correction trailed the
-	// rows (they drifted, then were pulled back — a shake). The view drifts with them and stays
+	// rows (they drifted, then were pulled back — a shake). useUpNextHold does, for a row joining
 	const rowsMoving = opening !== null || leaving.length > 0;
 	const mvcp = useMemo(
 		() => ({ data: !noAnchor && !rowsMoving, size: !rowsMoving, shouldRestorePosition: holdsPlace }),
@@ -762,6 +790,8 @@ export default function WatchlistTab() {
 		});
 		if (opened.length > 0) {
 			zoomToken.current += 1;
+			// Further up in the history the row lands under the view: nothing to hold
+			if (upNextAboveEnd(listRef.current, listH) && !listMoving.current) holdUpNext();
 			setLayoutMoving(true);
 			setOpening({ keys: new Set(opened.map(keyOf)), token: zoomToken.current });
 		}
@@ -907,10 +937,11 @@ export default function WatchlistTab() {
 	// can leave the ScrollView thinking it's still scrolling, and it then swallows every tap on the
 	// list until it's scrolled again (cards stopped opening their info modal)
 	const scrollToUpNext = useCallback(() => {
+		releaseUpNext();
 		if (upNextIndex > 0) {
 			listRef.current?.scrollToIndex({ index: upNextIndex, animated: false, viewOffset: 0 });
 		}
-	}, [upNextIndex]);
+	}, [upNextIndex, releaseUpNext]);
 
 	// A title the user just added, with the list scrolled past the top of "What's Up Next": its card landed above the
 	// view and seemed missing. Brought into view once the list is left alone. Up in the history the list stays put
@@ -1108,6 +1139,10 @@ export default function WatchlistTab() {
 	);
 
 	const { jumpTo, cancel: cancelGlide } = useListGlide(listRef);
+	const onUserScroll = useCallback(() => {
+		cancelGlide();
+		releaseUpNext();
+	}, [cancelGlide, releaseUpNext]);
 	// Older rows in: the list moves its own scroll for them. A jump under way would put the old offset over it
 	const oldestRow = listData.find((i) => i.type !== "sectionHeader");
 	const oldestKey = oldestRow && keyOf(oldestRow);
@@ -1142,16 +1177,18 @@ export default function WatchlistTab() {
 		loading: loadingMorePrevWatched,
 		load: loadMorePrevWatched,
 		reveal: revealPrevWatched,
-		cancelGlide,
+		moving: listMoving,
+		onUserScroll,
 		resetKey: filter,
 	});
 	const listHandlers = useHoldWhileTouched(history.handlers);
 	const { pause: pauseHistory } = history;
 	const backToUpNext = useCallback(() => {
+		releaseUpNext();
 		noteUpNext();
 		pauseHistory();
 		if (upNextY.value > 0) jumpTo(upNextY.value, scrollToUpNext);
-	}, [noteUpNext, pauseHistory, upNextY, jumpTo, scrollToUpNext]);
+	}, [releaseUpNext, noteUpNext, pauseHistory, upNextY, jumpTo, scrollToUpNext]);
 
 	// A switched list opens at "What's Up Next", once it has the new rows. Without history meanwhile
 	// joining above
@@ -1159,6 +1196,7 @@ export default function WatchlistTab() {
 	openUpNext.current = () => {
 		pauseHistory();
 		cancelGlide();
+		releaseUpNext();
 		listRef.current?.scrollToIndex({
 			index: Math.max(0, upNextIndex),
 			animated: false,
@@ -1207,6 +1245,7 @@ export default function WatchlistTab() {
 			    architecture. Its itemLayoutAnimation glides row moves around a mark (CARD_LAYOUT) */}
 			<AnimatedLegendList
 				ref={listRef}
+				refScrollView={scrollRef as never}
 				data={rows}
 				initialScrollIndex={initialUpNext.current ?? 0}
 				keyExtractor={keyOf}
