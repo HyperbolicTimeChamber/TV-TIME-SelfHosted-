@@ -76,6 +76,17 @@ const DARK = {
 	badgeOverlay: "rgba(0, 0, 0, 0.5)",
 	/** Cards that carry a photo collage (profile stats): dark in every theme, text on them is onImage */
 	cardDark: "#1A1A1A",
+	/** List, Watch History and calendar strip cards: they follow the theme. The face, the wash
+	 *  over a card's artwork, its text, the darker box and pills on it, and what a translucent
+	 *  status pill is mixed with */
+	cardFace: "#1A1A1A",
+	cardWash: "rgba(0, 0, 0, 0.55)",
+	onCard: "#FFFFFF",
+	onCardSecondary: "rgba(255, 255, 255, 0.75)",
+	cardWell: "rgba(0, 0, 0, 0.5)",
+	cardChip: "rgba(255, 255, 255, 0.22)",
+	cardChipStrong: "rgba(255, 255, 255, 0.4)",
+	cardPillBase: "transparent",
 	/** Text on photos / dark scrims: stays white in every theme */
 	onImage: "#FFFFFF",
 	onImageSecondary: "rgba(255, 255, 255, 0.75)",
@@ -125,6 +136,15 @@ const LIGHT = {
 	onPrimary: "#FFFFFF",
 	onAmber: "#111114",
 	cardDark: "#26262B",
+	cardFace: "#FFFFFF",
+	// Strong enough for the card's text over any artwork, black included
+	cardWash: "rgba(255, 255, 255, 0.8)",
+	onCard: "#111114",
+	onCardSecondary: "#4A4A53",
+	cardWell: "rgba(0, 0, 0, 0.06)",
+	cardChip: "rgba(0, 0, 0, 0.08)",
+	cardChipStrong: "rgba(0, 0, 0, 0.12)",
+	cardPillBase: "#26262B",
 	skeleton: "#E2E2E8",
 	skeletonCard: "#E2E2E8",
 	skeletonShine: "#ECECF1",
@@ -142,7 +162,13 @@ type RgbaKey =
 	| "overlayLight"
 	| "overlayMedium"
 	| "badgeOverlay"
-	| "onImageSecondary";
+	| "onImageSecondary"
+	| "cardWash"
+	| "onCardSecondary"
+	| "cardWell"
+	| "cardChip"
+	| "cardChipStrong"
+	| "cardPillBase";
 /** Solid colors are `#RRGGBB` (some components take that template type); scrims are rgba() */
 export type ColorPalette = Record<Exclude<ColorKey, RgbaKey>, `#${string}`> & Record<RgbaKey, string>;
 
