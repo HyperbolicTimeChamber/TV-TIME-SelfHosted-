@@ -10,6 +10,7 @@ import AccordionArrow, {
 } from "../../components/AccordionArrow";
 import { tmdbBlurredBackdropUri, tmdbLogoUri } from "../../hooks/useTmdbImage";
 import { MediaType } from "../../types";
+import { isLightTheme } from "../../theme";
 import { BLUR_RADIUS } from "../ProfileScreen/styles";
 import type { CalendarEpisode } from "../useCalendarScreen";
 import {
@@ -163,13 +164,15 @@ export default function DayList({
 				<View style={styles.epInfo}>
 					{/* Title logo when TMDB has one, else the name */}
 					{item.logoPath ? (
-						<Image
-							source={{ uri: tmdbLogoUri(item.logoPath, CARD_LOGO_W) }}
-							style={styles.logo}
-							contentFit="contain"
-							contentPosition="left center"
-							accessibilityLabel={item.showTitle}
-						/>
+						<View style={[styles.logo, isLightTheme() && styles.logoOnLight]}>
+							<Image
+								source={{ uri: tmdbLogoUri(item.logoPath, CARD_LOGO_W) }}
+								style={StyleSheet.absoluteFill}
+								contentFit="contain"
+								contentPosition="left center"
+								accessibilityLabel={item.showTitle}
+							/>
+						</View>
 					) : (
 						<Text
 							maxFontSizeMultiplier={CARD_MAX_FONT_SCALE}

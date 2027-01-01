@@ -183,7 +183,7 @@ export function ListRow({
 			) : infoLoading ? (
 				<SkeletonLine width="100%" height={CARD_FILL} style={styles.skeletonCard} />
 			) : null}
-			<View style={[StyleSheet.absoluteFill, card.cardOverlay]} />
+			<View style={[StyleSheet.absoluteFill, styles.cardOverlay]} />
 			<View style={[card.epInfo, styles.info]}>
 				{/* Fixed slot: the card never shifts as the logo / name arrives */}
 				<View style={styles.logoSlot}>
@@ -230,13 +230,13 @@ export function ListRow({
 			</View>
 			<View style={styles.rightCol}>
 				<View style={[card.epSquare, styles.square]}>
-					<Text style={card.epSquareTitle}>{square.label}</Text>
-					<View style={card.epSquareRule} />
+					<Text style={[card.epSquareTitle, styles.squareText]}>{square.label}</Text>
+					<View style={[card.epSquareRule, styles.squareRule]} />
 					{infoLoading ? (
 						<SkeletonLine width={52} height={36} style={styles.skeletonValue} />
 					) : (
 						<Text
-							style={[card.epSquareValue, styles.squareValue]}
+							style={[card.epSquareValue, styles.squareValue, styles.squareText]}
 							numberOfLines={1}
 							adjustsFontSizeToFit
 						>
@@ -445,6 +445,8 @@ const styles = themedStyles(() => StyleSheet.create({
 		height: CARD_HEIGHT,
 		minHeight: CARD_HEIGHT,
 		alignItems: "stretch",
+		// Dark in both themes (the calendar's own cards follow the theme)
+		backgroundColor: colors.cardDark,
 	},
 	// The left column fills the card: logo + meta on top, the tags (level with the button) at the bottom
 	// Logo + meta on top, the tags at the bottom (level with the add button under the square)
@@ -463,10 +465,14 @@ const styles = themedStyles(() => StyleSheet.create({
 	// Flat bottom: the button continues it
 	square: {
 		marginLeft: 0,
+		backgroundColor: colors.badgeOverlay,
 		height: SQUARE_HEIGHT,
 		borderBottomLeftRadius: 0,
 		borderBottomRightRadius: 0,
 	},
+	squareText: { color: colors.onImage },
+	squareRule: { backgroundColor: colors.onImage },
+	cardOverlay: { backgroundColor: "rgba(0, 0, 0, 0.55)" },
 	bottomRow: { height: BOTTOM_ROW_HEIGHT, justifyContent: "center" },
 	addButton: {
 		flexDirection: "row",
