@@ -18,6 +18,8 @@ interface UpdateNotificationModule {
 	/** The drawer's Update: the same foreground-service download (survives the app closing) */
 	startDownload(version: string, notes: string, apkUrl: string, size: number): void;
 	cancelDownload(): void;
+	/** Android's installer on the downloaded APK; the "downloaded" card goes, and comes back if nothing was installed */
+	openInstaller(): void;
 	/** Deletes the downloaded APK once this build is the one it held (or newer) */
 	cleanupInstalledApk(): void;
 	/** A release with this versionCode is out: deletes a downloaded APK (and its card) of an older build */
