@@ -37,12 +37,15 @@ export interface EpisodeDetailModalProps extends EpisodeCardData {
 		episode: number,
 		runtime?: number | null,
 	) => Promise<boolean | void>;
-	/** May resolve with the episodes it actually marked — the carousel mirrors exactly those
-	 *  (otherwise every episode from the current next one through the target); false = it failed */
+	/** `watched`: the episodes already watched in this run (keys "S01E02"), nothing to write for
+	 *  them. May resolve with the episodes actually saved — the carousel mirrors exactly those (a
+	 *  partial list: some failed, it stays on the card). Nothing reported = the whole range from the
+	 *  current next one through the target; false = nothing was saved */
 	onMarkWatchedThrough: (
 		tmdbId: number,
 		season: number,
 		episode: number,
+		watched: ReadonlySet<string>,
 	) => Promise<void | false | Array<{ season: number; episode: number }>>;
 	/** Resolves false when no watch came off */
 	onUnmarkWatched: (tmdbId: number, season: number, episode: number) => Promise<boolean | void>;

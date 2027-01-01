@@ -68,7 +68,12 @@ import {
 	PREV_WATCHED_CACHE_SIZE,
 } from "../../../enums";
 import { HISTORY_REVEAL_ROWS } from "../../../utils/historyScroll";
-import { coldStartHistory, historyToLoad, revealFrom, safeHistory } from "../../../utils/watchedHistory";
+import {
+	coldStartHistory,
+	historyToLoad,
+	revealFrom,
+	safeHistory,
+} from "../../../utils/watchedHistory";
 import {
 	filterSavedList,
 	filterType,
@@ -93,6 +98,8 @@ import { requireOnline } from "../../../utils/requireOnline";
 import { batchEndOffsets, staggerFinishTimes } from "../../../utils/stagger";
 import { rowKey } from "../../../utils/watchlistList";
 import { uniqueRows } from "../../../utils/uniqueRows";
+import { cardEpisodeKey } from "../../../utils/backfillCheck";
+import { skipAheadRange } from "../../../utils/skipAhead";
 import { watchlistHold } from "../../../utils/listHold";
 import { steadyList } from "../../../utils/steadyList";
 
@@ -115,6 +122,35 @@ const CARD_RELEASE_MAX_WAIT_MS = 2000;
 const ACTIVE_CACHE_LIMIT = 100;
 /** Fewer cards than this on "What's Up Next" → load the next tracking page */
 const AUTO_LOAD_MIN_CARDS = 10;
+
+/** Episode writes being saved, by `writeKey` — each resolves true once saved */
+type PendingWrites = Map<string, Promise<boolean | void>>;
+const writeKey = (tmdbId: number, season: number, episode: number) =>
+	`${tmdbId}_${cardEpisodeKey(season, episode)}`;
+
+/** One write per episode at a time: a repeat while it saves gets the same answer, no second write */
+function oncePerKey(writes: PendingWrites, key: string, write: () => Promise<boolean | void>) {
+	const pending = writes.get(key);
+	if (pending) return pending;
+	const saving: Promise<boolean | void> = write().finally(() => {
+		if (writes.get(key) === saving) writes.delete(key);
+	});
+	writes.set(key, saving);
+	return saving;
+}
+
+/** Holds an episode a batch is about to write; the returned call says whether it was saved */
+function holdKey(writes: PendingWrites, key: string): (saved: boolean) => void {
+	let done: (saved: boolean) => void = () => {};
+	const saving = new Promise<boolean>((resolve) => {
+		done = resolve;
+	});
+	writes.set(key, saving);
+	return (saved) => {
+		if (writes.get(key) === saving) writes.delete(key);
+		done(saved);
+	};
+}
 
 /** Compute remaining aired episodes after nextEp */
 function computeRemaining(item: EnrichedTrackingItem, today: string): number | null {
@@ -653,7 +689,12 @@ export function useWatchlistData(userId: string | undefined) {
 	const today = todayStr();
 
 	const epHistory = useMemo<PrevItem[]>(
-		() => watchedEps.map((ep) => ({ kind: MediaType.TV, ep, time: ep.lastWatchedAt?.toMillis?.() || 0 })),
+		() =>
+			watchedEps.map((ep) => ({
+				kind: MediaType.TV,
+				ep,
+				time: ep.lastWatchedAt?.toMillis?.() || 0,
+			})),
 		[watchedEps],
 	);
 	const movieHistory = useMemo<PrevItem[]>(
@@ -1275,11 +1316,14 @@ export function useWatchlistData(userId: string | undefined) {
 		return 40 + watchedCount * 99;
 	}, [displayList]);
 
-	const handleMarkWatched = useCallback(
+	// Marks / unwatches still saving, by episode: closing the episode card and opening it again, or
+	// the list card's own mark, must not write a second time
+	const savingMarks = useRef<PendingWrites>(new Map());
+	const savingUnmarks = useRef<PendingWrites>(new Map());
+
+	const markCard = useCallback(
 		async (item: EnrichedTrackingItem) => {
-			if (!requireOnline()) return;
 			if (!userId) return;
-			if (goneCards.current.has(item.tmdbId)) return false;
 			noteListChange(item.tmdbId);
 			// One frame for the list to arm its glide before this mark moves the cards
 			await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -1458,6 +1502,7 @@ export function useWatchlistData(userId: string | undefined) {
 						genres: item.catalogShow?.genres ?? [],
 					});
 				}
+				return true;
 			} catch (err: any) {
 				unpromote(item.tmdbId);
 				keepInUpNext(item.tmdbId);
@@ -1469,17 +1514,24 @@ export function useWatchlistData(userId: string | undefined) {
 				});
 				console.error("markEpisodeWatched failed:", err);
 				Alert.alert("Error", err.message || "Failed to mark as watched.");
+				return false;
 			}
 		},
-		[
-			noteListChange,
-			keepInUpNext,
-			userId,
-			promote,
-			unpromote,
-			queryClient,
-			markedCount,
-		],
+		[noteListChange, keepInUpNext, userId, promote, unpromote, queryClient, markedCount],
+	);
+
+	const handleMarkWatched = useCallback(
+		async (item: EnrichedTrackingItem): Promise<boolean | void> => {
+			if (!requireOnline()) return;
+			if (!userId) return;
+			if (goneCards.current.has(item.tmdbId)) return false;
+			if (item.mediaType === MediaType.MOVIE) return markCard(item);
+			const ep = item.nextEpisode ?? { season: 1, episode: 1 };
+			return oncePerKey(savingMarks.current, writeKey(item.tmdbId, ep.season, ep.episode), () =>
+				markCard(item),
+			);
+		},
+		[userId, markCard],
 	);
 
 	const handleMarkWatchedThrough = useCallback(
@@ -1487,125 +1539,148 @@ export function useWatchlistData(userId: string | undefined) {
 			tmdbId: number,
 			targetSeason: number,
 			targetEpisode: number,
-		): Promise<void | false> => {
+			watched?: ReadonlySet<string>,
+		): Promise<false | Array<{ season: number; episode: number }>> => {
 			if (!requireOnline()) return false;
 			if (!userId) return false;
 			const item = items.find((i) => i.tmdbId === tmdbId);
 			if (!item || !item.catalogShow) return false;
 
-			const currentNext = item.nextEpisode ?? { season: 1, episode: 1 };
 			const catalog = item.catalogShow;
 
-			// Collect all episodes from currentNext through target
-			const epsToMark: Array<{
-				season: number;
-				episodeNumber: number;
-				name: string;
-				runtime: number;
-			}> = [];
-			for (const s of catalog.seasons ?? []) {
-				for (const e of s.episodes) {
-					const isAfterStart =
-						s.seasonNumber > currentNext.season ||
-						(s.seasonNumber === currentNext.season && e.episodeNumber >= currentNext.episode);
-					const isBeforeEnd =
-						s.seasonNumber < targetSeason ||
-						(s.seasonNumber === targetSeason && e.episodeNumber <= targetEpisode);
-					if (isAfterStart && isBeforeEnd) {
-						epsToMark.push({
-							season: s.seasonNumber,
-							episodeNumber: e.episodeNumber,
-							name: e.title || "",
-							runtime: e.runtime || 0,
-						});
-					}
-				}
-			}
-
-			if (epsToMark.length === 0) return false;
-
-			// Find what comes after the target episode
-			const nextAfterTarget = findNextEpisodeInCatalog(catalog, targetSeason, targetEpisode);
-			const nextEpisode = nextAfterTarget
-				? { season: nextAfterTarget.season, episode: nextAfterTarget.episode }
-				: null;
-			const isComplete = !nextAfterTarget;
-
-			// Group by season for markSeasonWatchedCF
-			const bySeason = new Map<number, typeof epsToMark>();
-			for (const ep of epsToMark) {
-				const list = bySeason.get(ep.season) ?? [];
-				list.push(ep);
-				bySeason.set(ep.season, list);
-			}
-
-			// Mark each season batch — only last batch updates tracking doc. The Speedster backfill
-			// is packed: a second apart, ending now (oldest first), so the whole catch-up reads as
-			// just watched — runtime gaps put E1… hours back, behind other recent marks
-			const seasonEntries = [...bySeason.entries()].sort(([a], [b]) => a - b);
-			const endOffsets = batchEndOffsets(
-				seasonEntries.map(([, eps]) => eps.map((e) => e.runtime || 0)),
-				true,
+			// From the current next one through the target, minus what's already watched in this run
+			const range = skipAheadRange(
+				(catalog.seasons ?? []).flatMap((s) =>
+					s.episodes.map((e) => ({
+						season: s.seasonNumber,
+						episode: e.episodeNumber,
+						episodeNumber: e.episodeNumber,
+						name: e.title || "",
+						runtime: e.runtime || 0,
+					})),
+				),
+				item.nextEpisode ?? { season: 1, episode: 1 },
+				{ season: targetSeason, episode: targetEpisode },
+				new Map([...(watched ?? [])].map((k) => [k, 1])),
+				0,
 			);
-			promote(tmdbId);
-			let saved = 0;
-			try {
-				for (let i = 0; i < seasonEntries.length; i++) {
-					const [sn, eps] = seasonEntries[i];
-					const isLast = i === seasonEntries.length - 1;
-					await markSeasonWatchedCF(
-						userId,
-						tmdbId,
-						sn,
-						eps.map((e) => ({ episodeNumber: e.episodeNumber, name: e.name, runtime: e.runtime })),
-						isLast ? nextEpisode : null,
-						isLast ? isComplete : false,
-						isLast ? (nextAfterTarget?.title ?? null) : null,
-						isLast ? (nextAfterTarget?.airDate ?? null) : null,
-						{ endOffsetMs: endOffsets[i], packed: true },
-					);
-					saved++;
-				}
-			} catch (err: any) {
-				unpromote(tmdbId);
-				console.error("markWatchedThrough failed:", err);
-				Alert.alert("Error", err.message || "Failed to mark episodes.");
-			}
+			if (range.length === 0) return false;
 
-			// Insert what was saved into watched cache + update daily counter, at the same back-to-back finish
-			// times the function stores (each season ending where the next starts)
-			const nowMs = Date.now();
-			for (let i = 0; i < saved; i++) {
-				const ordered = [...seasonEntries[i][1]].sort((a, b) => a.episodeNumber - b.episodeNumber);
-				const finished = staggerFinishTimes(
-					ordered.map((e) => e.runtime || 0),
-					nowMs - endOffsets[i],
+			// An episode another mark is still saving is left to it; the rest are held for this one
+			const holds = new Map<string, (saved: boolean) => void>();
+			const refs: Array<{ season: number; episode: number }> = [];
+			try {
+				const busy = range.filter((e) => {
+					const key = writeKey(tmdbId, e.season, e.episode);
+					if (savingMarks.current.has(key)) return true;
+					holds.set(key, holdKey(savingMarks.current, key));
+					return false;
+				});
+				const savedElsewhere = new Set<(typeof range)[number]>();
+				for (const e of busy) {
+					const key = writeKey(tmdbId, e.season, e.episode);
+					if ((await savingMarks.current.get(key)?.catch(() => false)) === true)
+						savedElsewhere.add(e);
+					// Its write failed: this one does it
+					else holds.set(key, holdKey(savingMarks.current, key));
+				}
+				const epsToMark = range.filter((e) => !savedElsewhere.has(e));
+				refs.push(...[...savedElsewhere].map((e) => ({ season: e.season, episode: e.episode })));
+				if (epsToMark.length === 0) return refs;
+
+				// Find what comes after the target episode
+				const nextAfterTarget = findNextEpisodeInCatalog(catalog, targetSeason, targetEpisode);
+				const nextEpisode = nextAfterTarget
+					? { season: nextAfterTarget.season, episode: nextAfterTarget.episode }
+					: null;
+				const isComplete = !nextAfterTarget;
+
+				// Group by season for markSeasonWatchedCF
+				const bySeason = new Map<number, typeof epsToMark>();
+				for (const ep of epsToMark) {
+					const list = bySeason.get(ep.season) ?? [];
+					list.push(ep);
+					bySeason.set(ep.season, list);
+				}
+
+				// Mark each season batch — only last batch updates tracking doc. The Speedster backfill
+				// is packed: a second apart, ending now (oldest first), so the whole catch-up reads as
+				// just watched — runtime gaps put E1… hours back, behind other recent marks
+				const seasonEntries = [...bySeason.entries()].sort(([a], [b]) => a - b);
+				const endOffsets = batchEndOffsets(
+					seasonEntries.map(([, eps]) => eps.map((e) => e.runtime || 0)),
 					true,
 				);
-				ordered.forEach((ep, k) => {
-					const at = Timestamp.fromMillis(finished[k]);
-					insertWatchedEpisodeCache(queryClient, userId, {
-						id: `${tmdbId}_S${String(ep.season).padStart(2, "0")}E${String(ep.episodeNumber).padStart(2, "0")}`,
-						tmdbShowId: tmdbId,
-						season: ep.season,
-						episode: ep.episodeNumber,
-						episodeTitle: ep.name,
-						runtime: ep.runtime,
-						lastWatchedAt: at,
-						watchedAt: at,
-						watchCount: markedCount(tmdbId),
+				promote(tmdbId);
+				let saved = 0;
+				try {
+					for (let i = 0; i < seasonEntries.length; i++) {
+						const [sn, eps] = seasonEntries[i];
+						const isLast = i === seasonEntries.length - 1;
+						await markSeasonWatchedCF(
+							userId,
+							tmdbId,
+							sn,
+							eps.map((e) => ({
+								episodeNumber: e.episodeNumber,
+								name: e.name,
+								runtime: e.runtime,
+							})),
+							isLast ? nextEpisode : null,
+							isLast ? isComplete : false,
+							isLast ? (nextAfterTarget?.title ?? null) : null,
+							isLast ? (nextAfterTarget?.airDate ?? null) : null,
+							{ endOffsetMs: endOffsets[i], packed: true },
+						);
+						saved++;
+					}
+				} catch (err: any) {
+					unpromote(tmdbId);
+					console.error("markWatchedThrough failed:", err);
+					Alert.alert("Error", err.message || "Failed to mark episodes.");
+				}
+
+				// Insert what was saved into watched cache + update daily counter, at the same back-to-back finish
+				// times the function stores (each season ending where the next starts)
+				const nowMs = Date.now();
+				for (let i = 0; i < saved; i++) {
+					const ordered = [...seasonEntries[i][1]].sort(
+						(a, b) => a.episodeNumber - b.episodeNumber,
+					);
+					const finished = staggerFinishTimes(
+						ordered.map((e) => e.runtime || 0),
+						nowMs - endOffsets[i],
+						true,
+					);
+					ordered.forEach((ep, k) => {
+						const at = Timestamp.fromMillis(finished[k]);
+						insertWatchedEpisodeCache(queryClient, userId, {
+							id: `${tmdbId}_S${String(ep.season).padStart(2, "0")}E${String(ep.episodeNumber).padStart(2, "0")}`,
+							tmdbShowId: tmdbId,
+							season: ep.season,
+							episode: ep.episodeNumber,
+							episodeTitle: ep.name,
+							runtime: ep.runtime,
+							lastWatchedAt: at,
+							watchedAt: at,
+							watchCount: markedCount(tmdbId),
+						});
+						incrementDailyWatch("episode", finished[k]);
+						refs.push({ season: ep.season, episode: ep.episodeNumber });
 					});
-					incrementDailyWatch("episode", finished[k]);
-				});
+				}
+				return refs.length > 0 ? refs : false;
+			} finally {
+				// Saved or not, the held episodes are free again
+				for (const [key, release] of holds)
+					release(refs.some((r) => writeKey(tmdbId, r.season, r.episode) === key));
 			}
-			if (saved < seasonEntries.length) return false;
 		},
 		[userId, items, queryClient, markedCount, promote, unpromote],
 	);
 
-	const handleUnmarkEpisode = useCallback(
+	const unmarkEpisode = useCallback(
 		async (tmdbId: number, season: number, episode: number): Promise<boolean | void> => {
-			if (!requireOnline()) return false;
 			if (!userId) return false;
 			noteListChange(tmdbId);
 			const item = items.find((i) => i.tmdbId === tmdbId);
@@ -1701,14 +1776,23 @@ export function useWatchlistData(userId: string | undefined) {
 		[noteListChange, userId, items, queryClient, rewatchFloor, pointerFor],
 	);
 
-	const handleCarouselMarkWatched = useCallback(
+	const handleUnmarkEpisode = useCallback(
+		async (tmdbId: number, season: number, episode: number): Promise<boolean | void> => {
+			if (!requireOnline()) return false;
+			return oncePerKey(savingUnmarks.current, writeKey(tmdbId, season, episode), () =>
+				unmarkEpisode(tmdbId, season, episode),
+			);
+		},
+		[unmarkEpisode],
+	);
+
+	const markFromCarousel = useCallback(
 		async (
 			tmdbId: number,
 			season: number,
 			episode: number,
 			cardRuntime?: number | null,
 		): Promise<boolean | void> => {
-			if (!requireOnline()) return false;
 			if (!userId) return false;
 			const item = items.find((i) => i.tmdbId === tmdbId);
 			if (!item) return false;
@@ -1771,8 +1855,24 @@ export function useWatchlistData(userId: string | undefined) {
 				watchCount: markedCount(tmdbId),
 			});
 			incrementDailyWatch("episode");
+			return true;
 		},
 		[userId, items, queryClient, markedCount],
+	);
+
+	const handleCarouselMarkWatched = useCallback(
+		async (
+			tmdbId: number,
+			season: number,
+			episode: number,
+			cardRuntime?: number | null,
+		): Promise<boolean | void> => {
+			if (!requireOnline()) return false;
+			return oncePerKey(savingMarks.current, writeKey(tmdbId, season, episode), () =>
+				markFromCarousel(tmdbId, season, episode, cardRuntime),
+			);
+		},
+		[markFromCarousel],
 	);
 
 	/** Rewatch only: skip the current episode — pointer moves on, nothing marked watched */

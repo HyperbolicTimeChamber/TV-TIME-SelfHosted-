@@ -20,6 +20,7 @@ import {
 } from "@app/utils/carouselDepth";
 import { todayStr } from "@app/utils/todayStr";
 import { skipsUnwatched } from "@app/utils/backfillCheck";
+import { countsAfterMark, skipAheadLabel, skipAheadRange } from "@app/utils/skipAhead";
 import { requireOnline } from "@app/utils/requireOnline";
 import { epKey } from "./helpers";
 import styles from "./styles/EpisodeDetailModal.module.scss";
@@ -63,7 +64,14 @@ export default function EpisodeDetailModal({
 	const [enrichedEps, setEnrichedEps] = useState<EnrichedEpisode[]>([]);
 	const loadingSeasons = useRef(new Set<number>());
 	const [scrollPos, setScrollPos] = useState(initialIndex);
-	const [markingKey, setMarkingKey] = useState<string | null>(null);
+	// Cards being saved: the ref is checked at once, the state draws their spinners
+	const pendingRef = useRef(new Set<string>());
+	const [pendingKeys, setPendingKeys] = useState<ReadonlySet<string>>(() => new Set());
+	const setPending = useCallback((key: string, on: boolean) => {
+		if (on) pendingRef.current.add(key);
+		else pendingRef.current.delete(key);
+		setPendingKeys(new Set(pendingRef.current));
+	}, []);
 	const [activeIndex, setActiveIndex] = useState(initialIndex);
 	const [confirmTarget, setConfirmTarget] = useState<{ season: number; episode: number } | null>(
 		null,
@@ -172,11 +180,13 @@ export default function EpisodeDetailModal({
 		return () => window.removeEventListener("keydown", onKey);
 	}, [visible, activeIndex, enrichedEps.length, onClose, scrollTo]);
 
-	/** Runs a card's mark / unwatch; its count moves only once that's saved (app parity) */
-	const applyCount = async (key: string, delta: 1 | -1, action: Promise<boolean | void>) => {
-		setMarkingKey(key);
+	/** Runs a card's mark / unwatch; its count moves only once that's saved (app parity). A card
+	 *  already saving is left alone: the action isn't even started */
+	const applyCount = async (key: string, delta: 1 | -1, action: () => Promise<boolean | void>) => {
+		if (pendingRef.current.has(key)) return;
+		setPending(key, true);
 		try {
-			if ((await action) === false) return;
+			if ((await action()) === false) return;
 			setLocalWatched((prev) => {
 				const next = new Map(prev);
 				const count = (next.get(key) ?? 0) + delta;
@@ -185,15 +195,13 @@ export default function EpisodeDetailModal({
 				return next;
 			});
 		} finally {
-			setMarkingKey(null);
+			setPending(key, false);
 		}
 	};
 
 	const markOne = (ep: CarouselEpisode) => {
 		if (!requireOnline()) return;
-		void applyCount(
-			epKey(ep.season, ep.episode),
-			1,
+		void applyCount(epKey(ep.season, ep.episode), 1, () =>
 			onMarkWatched(tmdbId, ep.season, ep.episode, ep.runtime),
 		);
 	};
@@ -202,6 +210,7 @@ export default function EpisodeDetailModal({
 	const handleMark = (ep: CarouselEpisode) => {
 		// Offline: nothing is marked, the card stays as it is (popup from requireOnline)
 		if (!requireOnline()) return;
+		if (pendingRef.current.has(epKey(ep.season, ep.episode))) return;
 		if (skipsUnwatched(ep, currentNextEpisode, episodes, localWatched, runBase))
 			setConfirmTarget({ season: ep.season, episode: ep.episode });
 		else markOne(ep);
@@ -209,42 +218,31 @@ export default function EpisodeDetailModal({
 
 	const confirmBackfill = async () => {
 		if (!confirmTarget || !requireOnline()) return;
+		const key = epKey(confirmTarget.season, confirmTarget.episode);
+		if (pendingRef.current.has(key)) return;
 		setConfirmLoading(true);
-		setMarkingKey(epKey(confirmTarget.season, confirmTarget.episode));
+		setPending(key, true);
 		try {
-			const markedRefs = await onMarkWatchedThrough(
+			const saved = await onMarkWatchedThrough(
 				tmdbId,
 				confirmTarget.season,
 				confirmTarget.episode,
+				new Set([...localWatched].filter(([, n]) => n > runBase).map(([k]) => k)),
 			);
-			// Failed (the handler said so): the carousel stays where it is
-			if (markedRefs === false) return;
-			// Mirror the write: the episodes the handler reports, else one more watch for every
-			// episode from the current next one through the target (in a rewatch they all already
-			// have counts)
-			const from = currentNextEpisode ?? { season: 1, episode: 1 };
-			const onOrAfter = (s: number, e: number) =>
-				s > from.season || (s === from.season && e >= from.episode);
-			const onOrBefore = (s: number, e: number) =>
-				s < confirmTarget.season || (s === confirmTarget.season && e <= confirmTarget.episode);
-			const reported = markedRefs
-				? new Set(markedRefs.map((r) => epKey(r.season, r.episode)))
-				: null;
-			setLocalWatched((prev) => {
-				const next = new Map(prev);
-				for (const ep of episodes) {
-					const inRange = reported
-						? reported.has(epKey(ep.season, ep.episode))
-						: onOrAfter(ep.season, ep.episode) && onOrBefore(ep.season, ep.episode);
-					if (inRange) {
-						const k = epKey(ep.season, ep.episode);
-						next.set(k, (next.get(k) ?? 0) + 1);
-					}
-				}
-				return next;
-			});
+			// Nothing saved (the handler said why): the carousel stays where it is
+			if (saved === false) return;
+			// Mirror the write: the episodes the handler reports, else the whole range
+			setLocalWatched((prev) =>
+				countsAfterMark(
+					prev,
+					saved || skipAheadRange(episodes, currentNextEpisode, confirmTarget, prev, runBase),
+					runBase,
+				),
+			);
+			// Only part of it was saved: stay, the card is still unwatched
+			if (saved && !saved.some((r) => epKey(r.season, r.episode) === key)) return;
 		} finally {
-			setMarkingKey(null);
+			setPending(key, false);
 			setConfirmLoading(false);
 			setConfirmTarget(null);
 		}
@@ -257,7 +255,10 @@ export default function EpisodeDetailModal({
 	};
 
 	const confirmLabel = confirmTarget
-		? `E${String(currentNextEpisode?.episode ?? 1).padStart(2, "0")}–E${String(confirmTarget.episode).padStart(2, "0")}`
+		? skipAheadLabel(
+				skipAheadRange(episodes, currentNextEpisode, confirmTarget, localWatched, runBase),
+				confirmTarget,
+			)
 		: "";
 
 	return createPortal(
@@ -310,24 +311,25 @@ export default function EpisodeDetailModal({
 												isWatched={wc > runBase}
 												watchCount={wc}
 												isLoaded={!!ep.loaded}
-												isMarking={markingKey === key}
+												isMarking={pendingKeys.has(key)}
 												markLabel={markWatchedLabel(runBase)}
 												// Not aired yet: nothing to watch
 												readOnly={readOnly || (!!ep.airDate && ep.airDate > todayStr())}
 												onMarkWatched={() => handleMark(ep)}
 												onUnwatch={() => {
 													if (!requireOnline()) return;
-													void applyCount(key, -1, onUnmarkWatched(tmdbId, ep.season, ep.episode));
+													void applyCount(key, -1, () =>
+														onUnmarkWatched(tmdbId, ep.season, ep.episode),
+													);
 												}}
 												onRewatch={() => markOne(ep)}
 												onSkip={
 													onSkipEpisode && isCurrentNext && !readOnly
 														? () => {
-																if (!requireOnline()) return;
-																setMarkingKey(key);
-
+																if (!requireOnline() || pendingRef.current.has(key)) return;
+																setPending(key, true);
 																onSkipEpisode(tmdbId, ep.season, ep.episode).finally(() =>
-																	setMarkingKey(null),
+																	setPending(key, false),
 																);
 															}
 														: undefined
