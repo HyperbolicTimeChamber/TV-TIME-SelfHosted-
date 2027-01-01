@@ -21,7 +21,7 @@ import { MediaType, IconName } from "@app/enums";
 import styles from "./styles/BottomSheet.module.scss";
 import { cssVars, px } from "../utils/cssVars";
 import { useKeyboardInset } from "../hooks/useKeyboardInset";
-import { useDialogFocus } from "../hooks/useDialogFocus";
+import { isTopDialog, useDialogFocus } from "../hooks/useDialogFocus";
 
 /** Slide-in: critically damped (damping ≥ 2·√stiffness), never past its resting place — an
  *  overshoot lifted the sheet off the bottom edge and showed the page under it (app SHEET_SPRING) */
@@ -113,6 +113,17 @@ export default function BottomSheet({
 	const keyboard = useKeyboardInset(visible);
 	const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
 	useDialogFocus(trapFocus ? sheet : null, visible);
+	// Opened over a dialog with keys of its own: Escape is the sheet's (preventDefault tells the one below)
+	useEffect(() => {
+		if (!visible || !trapFocus) return;
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key !== "Escape" || e.defaultPrevented || !isTopDialog(sheet)) return;
+			e.preventDefault();
+			if (!locked) onClose();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [visible, trapFocus, sheet, locked, onClose]);
 	return createPortal(
 		<AnimatePresence>
 			{visible && (

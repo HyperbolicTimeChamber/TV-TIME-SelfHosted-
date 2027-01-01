@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import BottomSheet from "../../src/components/BottomSheet";
 import EpisodeDetailModal from "../../src/components/EpisodeDetailModal";
 import { renderWithProviders } from "../render";
 
@@ -131,5 +132,34 @@ describe("Episode card keyboard (web)", () => {
 
 		fireEvent.keyDown(window, { key: "Escape" });
 		await waitFor(() => expect(opener).toHaveFocus());
+	});
+
+	it("a sheet over the card has the keys: Escape closes only it, arrows do nothing meanwhile", async () => {
+		function WithSheet() {
+			const [sheet, setSheet] = useState(false);
+			return (
+				<>
+					<Opener />
+					<button onClick={() => setSheet(true)}>Services</button>
+					<BottomSheet visible={sheet} label="Where" onClose={() => setSheet(false)} trapFocus>
+						<button>One</button>
+					</BottomSheet>
+				</>
+			);
+		}
+		const scroll = vi.spyOn(Element.prototype, "scrollTo");
+		onClose.mockClear();
+		renderWithProviders(<WithSheet />);
+		fireEvent.click(screen.getByRole("button", { name: "Open" }));
+		fireEvent.click(screen.getByRole("button", { name: "Services" }));
+		await screen.findByRole("dialog", { name: "Where" });
+		scroll.mockClear();
+		fireEvent.keyDown(window, { key: "ArrowLeft" });
+		expect(scroll).not.toHaveBeenCalled();
+		fireEvent.keyDown(window, { key: "Escape" });
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Where" })).toBeNull());
+		expect(onClose).not.toHaveBeenCalled();
+		fireEvent.keyDown(window, { key: "Escape" });
+		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 });

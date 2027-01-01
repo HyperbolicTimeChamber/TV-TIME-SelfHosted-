@@ -4,6 +4,8 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabi
 
 /** Dialogs open now, the top one last: only it keeps Tab inside */
 const stack: HTMLElement[] = [];
+/** Whether the keys are this dialog's (none opened over it) */
+export const isTopDialog = (node: HTMLElement | null) => !!node && stack.at(-1) === node;
 
 /**
  * A dialog's keyboard focus: moves to `node` on open, Tab / Shift+Tab stay inside, and goes back to

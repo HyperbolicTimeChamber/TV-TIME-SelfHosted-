@@ -20,7 +20,7 @@ import { epKey } from "./helpers";
 import styles from "./styles/EpisodeDetailModal.module.scss";
 import { cssVars } from "../../utils/cssVars";
 import { useSwipeDownClose } from "../../hooks/useSwipeDownClose";
-import { useDialogFocus } from "../../hooks/useDialogFocus";
+import { isTopDialog, useDialogFocus } from "../../hooks/useDialogFocus";
 
 // readOnly (no watch buttons): logged-out visitors and the Calendar
 type Props = EpisodeDetailModalProps;
@@ -176,13 +176,24 @@ export default function EpisodeDetailModal({
 				if (e.key === "Escape" && !confirmLoading) setConfirmTarget(null);
 				return;
 			}
+			// Another sheet over the card (Where to Watch) has them too
+			if (e.defaultPrevented || !isTopDialog(dialog)) return;
 			if (e.key === "Escape") onClose();
 			if (e.key === "ArrowRight") scrollTo(Math.min(activeIndex + 1, enrichedEps.length - 1));
 			if (e.key === "ArrowLeft") scrollTo(Math.max(activeIndex - 1, 0));
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [visible, activeIndex, enrichedEps.length, onClose, scrollTo, confirmTarget, confirmLoading]);
+	}, [
+		visible,
+		dialog,
+		activeIndex,
+		enrichedEps.length,
+		onClose,
+		scrollTo,
+		confirmTarget,
+		confirmLoading,
+	]);
 
 	/** Runs a card's mark / unwatch; its count moves only once that's saved (app parity). A card
 	 *  already saving is left alone: the action isn't even started */
