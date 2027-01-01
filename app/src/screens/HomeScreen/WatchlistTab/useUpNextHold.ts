@@ -80,8 +80,8 @@ export function useUpNextHold({
 	/** The list's own correction is off while a marked row is taken back: the scroll follows the header by hand */
 	const following = useRef(false);
 
-	/** The scroll is the user's (or the list's) again */
-	const release = useCallback(() => {
+	/** The scroll is the user's (or the list's) again. `atOnce`: the joined row is gone, nothing is left to make up for */
+	const release = useCallback((atOnce = false) => {
 		if (timer.current) clearTimeout(timer.current);
 		timer.current = null;
 		headerAt.current = null;
@@ -95,14 +95,14 @@ export function useUpNextHold({
 			const now = pushed.value;
 			run.value = NO_RUN;
 			settled.value = now;
-			settled.value = Math.abs(to - now) < 1 ? to : withTiming(to, { duration: RELEASE_MS });
+			settled.value = atOnce || Math.abs(to - now) < 1 ? to : withTiming(to, { duration: RELEASE_MS });
 		})();
 	}, [progress, pushed, run, settled]);
 
 	const settleIn = useCallback(
 		(ms: number) => {
 			if (timer.current) clearTimeout(timer.current);
-			timer.current = setTimeout(release, ms);
+			timer.current = setTimeout(() => release(), ms);
 		},
 		[release],
 	);
@@ -124,6 +124,9 @@ export function useUpNextHold({
 		following.current = true;
 		if (!running.current) settleIn(durationMs + SETTLE_MS);
 	}, [listRef, headerKey, durationMs, settleIn]);
+
+	/** A row is joining above right now: the scroll is behind the header until it's done */
+	const holding = useCallback(() => running.current !== null || headerAt.current !== null, []);
 
 	/** The scroll made all the room it was asked for. Not a timer from its start: on a busy phone that ran out before
 	 *  the scroll had begun, and the heading stayed down by the whole row */
@@ -149,7 +152,7 @@ export function useUpNextHold({
 			if (by < 0 && following.current) {
 				const run0 = running.current;
 				const to = (run0 ? run0.from + run0.by : state.scroll) + by;
-				release();
+				release(true);
 				runOnUI((y: number) => {
 					"worklet";
 					scrollTo(scrollRef, 0, y, false);
@@ -186,5 +189,5 @@ export function useUpNextHold({
 		};
 	}, [mounted, listRef, headerKey, durationMs, easing, arrived, release, run, progress, scrollRef]);
 
-	return { scrollRef, rowPush, arm, follow, release };
+	return { scrollRef, rowPush, arm, follow, holding, release };
 }

@@ -596,6 +596,7 @@ export default function WatchlistTab() {
 		rowPush,
 		arm: holdUpNext,
 		follow: followUpNext,
+		holding: holdingUpNext,
 		release: releaseUpNext,
 	} = useUpNextHold({
 		listRef,
@@ -812,7 +813,8 @@ export default function WatchlistTab() {
 				const id = rowTmdbId(r);
 				return isWatchedRow(r) && !nextKeySet.has(keyOf(r)) && id !== null && wasJustMarked(id) && !isSwipedOff(keyOf(r));
 			});
-		if (tookBack && upNextOnTop(listRef.current) && !listMoving.current) {
+		// Refused while the row was still joining: the scroll isn't at the heading yet, and would end a row too far
+		if (tookBack && (holdingUpNext() || upNextOnTop(listRef.current)) && !listMoving.current) {
 			followUpNext();
 			setNoAnchor(true);
 			setLayoutMoving(true);
