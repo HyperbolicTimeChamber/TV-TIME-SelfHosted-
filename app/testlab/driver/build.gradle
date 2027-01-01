@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' version '8.12.0' }
+def out = findProperty('driverOut')
+if (out) layout.buildDirectory = file(out)
+android {
+	namespace 'fake.driver'
+	compileSdk 36
+	defaultConfig {
+		applicationId 'com.tvtimerevived.app.fake.driver'
+		minSdk 24
+		targetSdk 36
+		testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+	}
+	compileOptions {
+		sourceCompatibility JavaVersion.VERSION_17
+		targetCompatibility JavaVersion.VERSION_17
+	}
+	lint { abortOnError false }
+}
+dependencies {
+	implementation 'androidx.test:runner:1.6.2'
+	implementation 'androidx.test.uiautomator:uiautomator:2.3.0'
+	implementation 'junit:junit:4.13.2'
+}

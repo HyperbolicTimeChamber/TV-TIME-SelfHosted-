@@ -1,0 +1,23 @@
+// Init script of testlab/build.sh: the release build under another id, in its own build folder, with the made-up config
+gradle.beforeProject { p ->
+	if (p.path != ':app') return
+	def out = p.findProperty('fakeOut')
+	// Apart from the real build's folder: a real release could take this bundle for its own, as up to date
+	p.layout.buildDirectory = p.file("$out/build")
+	p.plugins.withId('com.android.application') {
+		def components = p.extensions.getByName('androidComponents')
+		components.finalizeDsl { android ->
+			android.defaultConfig.applicationId = 'com.tvtimerevived.app.fake'
+			android.defaultConfig.versionCode = 9999
+			android.sourceSets.getByName('main').manifest.srcFile("$out/AndroidManifest.xml")
+			android.sourceSets.getByName('main').res.srcDir("$out/res")
+			android.lint.checkReleaseBuilds = false
+		}
+	}
+	// After the plugin has set its own
+	gradle.taskGraph.whenReady { graph ->
+		graph.allTasks.findAll { it.path == ':app:processReleaseGoogleServices' }.each {
+			it.googleServicesJsonFiles.set([p.file("$out/google-services.json")])
+		}
+	}
+}

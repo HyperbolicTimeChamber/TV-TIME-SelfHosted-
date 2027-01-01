@@ -80,3 +80,9 @@ app/modules/*/android/.gradle/
 
 # Momentic MCP run output (screenshots)
 .momentic-mcp/
+
+# Fake-data app (app/testlab)
+app/testlab/fake/fixture.js
+app/testlab/out/
+app/testlab/driver/build/
+app/testlab/driver/.gradle/
