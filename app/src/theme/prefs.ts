@@ -25,16 +25,23 @@ function watchDeviceScheme() {
 export async function loadThemePrefs(): Promise<ThemePrefs> {
 	const raw = await AsyncStorage.getItem(CacheKey.THEME_PREFS).catch(() => null);
 	activePrefs = parseThemePrefs(raw);
+	themePhoneParts(activePrefs);
 	applyThemePrefs(activePrefs, deviceScheme());
 	watchDeviceScheme();
 	return activePrefs;
 }
+
+/** The phone's own parts of the app (the navigation bar behind a popup, message boxes) go by the phone's light / dark
+ *  mode unless told otherwise: a light bar stood under the dark app's popups */
+const themePhoneParts = ({ mode }: ThemePrefs) =>
+	Appearance.setColorScheme(mode === ThemeMode.SYSTEM ? "unspecified" : mode);
 
 const deviceScheme = (): "light" | "dark" => (Appearance.getColorScheme() === "light" ? "light" : "dark");
 
 /** New theme / accent: saved, applied to the palette now; the app remounts its tree on the version bump */
 export async function setThemePrefs(prefs: ThemePrefs): Promise<void> {
 	activePrefs = prefs;
+	themePhoneParts(prefs);
 	applyThemePrefs(prefs, deviceScheme());
 	await AsyncStorage.setItem(CacheKey.THEME_PREFS, JSON.stringify(prefs)).catch(() => {});
 }
