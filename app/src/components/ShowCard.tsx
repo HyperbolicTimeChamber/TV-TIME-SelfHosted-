@@ -43,7 +43,7 @@ const MARK_FLIP_EASING = Easing.inOut(Easing.cubic);
 const TIGHT_PAGE_DP = 350;
 /** A card less its episode line (margins, poster, checkmark), and the widest "S02 | E10 +12 FINALE" at font scale 1 */
 const EPISODE_LINE_AROUND_DP = 186;
-const EPISODE_LINE_DP = 172;
+const EPISODE_LINE_DP = 186;
 
 interface ShowCardItem {
 	tmdbId: number;
