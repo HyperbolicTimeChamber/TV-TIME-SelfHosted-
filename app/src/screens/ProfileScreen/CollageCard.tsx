@@ -53,9 +53,8 @@ export default function CollageCard({
 						{posters.map((p, i) => {
 							const l = layouts[i];
 							return (
-								<Image
+								<View
 									key={i}
-									source={{ uri: tmdbPosterUri(p, POSTER_W) }}
 									style={[
 										local.scatterPoster,
 										{
@@ -65,8 +64,17 @@ export default function CollageCard({
 											zIndex: l.zIndex,
 										},
 									]}
-									contentFit="cover"
-								/>
+									// Rounded while still upright and painted once into a GPU texture, then tilted: rounding a
+									// tilted picture needs a mask as big as the screen in every frame, also while a page covers
+									// Profile (Hall of Shame scrolled at 19 fps on a Z Fold6)
+									renderToHardwareTextureAndroid
+								>
+									<Image
+										source={{ uri: tmdbPosterUri(p, POSTER_W) }}
+										style={local.scatterImage}
+										contentFit="cover"
+									/>
+								</View>
 							);
 						})}
 					</View>
@@ -113,6 +121,9 @@ const local = themedStyles(() => StyleSheet.create({
 		position: "absolute",
 		width: POSTER_W,
 		height: POSTER_H,
+	},
+	scatterImage: {
+		flex: 1,
 		borderRadius: 3,
 		borderWidth: 1,
 		borderColor: "rgba(255,255,255,0.15)",

@@ -125,7 +125,7 @@ public class FakeDataRun {
 			sleep(1200);
 			int y = headingY();
 			Rect finale = null;
-			for (int i = 0; i < 4 && finale == null; i++) {
+			for (int i = 0; i < 9 && finale == null; i++) {
 				finale = bounds(text("FINALE"));
 				if (finale != null && finale.bottom > height() * .85f) finale = null;
 				if (finale == null) {

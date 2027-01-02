@@ -40,4 +40,4 @@ Run on the Android emulator with the **full on-screen keyboard** (AVD `hw.keyboa
 
 ## Android navigation bar
 
-The system colours it after the phone's light / dark mode. `App.tsx` sets it after the app's theme (`expo-navigation-bar`, `setStyle`, also applied to modals); `plugins/withDarkNavigationBar.js` covers the time before the app's code runs on Android 8 and 9.
+The system colours it after the phone's light / dark mode. `App.tsx` sets it after the app's theme (`expo-navigation-bar`, `setStyle`). React Native colours a popup's own bar after the phone's mode again on every update, so `theme/prefs.ts` also tells the phone's side the app's theme (`Appearance.setColorScheme`; `unspecified` on System): message boxes, keyboards and pickers follow it too; `plugins/withDarkNavigationBar.js` covers the time before the app's code runs on Android 8 and 9.
